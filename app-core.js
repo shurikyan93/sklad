@@ -146,7 +146,7 @@ function openModule(mod) {
   document.getElementById('mod-' + mod).classList.remove('hidden');
   if (mod === 'tools') { document.getElementById('t-hdr').innerHTML = makeHdr('🧰 Инструмент и расходники'); document.getElementById('nav-tools').classList.remove('hidden'); if (typeof showToolTab === 'function') showToolTab('tools'); }
   else if (mod === 'projects') { document.getElementById('p-hdr').innerHTML = makeHdr('🏗️ Объекты, этапы и смета'); if (typeof backToObjList === 'function') backToObjList(); }
-  else if (mod === 'salary') { document.getElementById('s-hdr').innerHTML = makeHdr('💰 Работы и зарплата'); if (typeof renderSalaryMod === 'function') renderSalaryMod(); }
+  else if (mod === 'salary') { document.getElementById('s-hdr').innerHTML = makeHdr('💰 Работы и зарплата'); document.getElementById('nav-salary').classList.remove('hidden'); if (typeof showSalTab === 'function') showSalTab('works'); }
   else if (mod === 'overhead') { document.getElementById('o-hdr').innerHTML = makeHdr('🧾 Накладные расходы'); if (typeof renderOverheads === 'function') renderOverheads(); }
   else if (mod === 'reports') { document.getElementById('r-hdr').innerHTML = makeHdr('📊 Отчёты'); if (typeof initReports === 'function') initReports(); }
   else if (mod === 'references') { document.getElementById('ref-hdr').innerHTML = makeHdr('📚 Справочники'); renderRefs(); }

@@ -48,25 +48,17 @@ function renderLoginUsers() {
 }
 
 async function login() {
-  const pin = document.getElementById('pin-input').value.trim();
   const sel = document.getElementById('login-emp-sel');
   const err = document.getElementById('login-err');
   err.textContent = '';
-  if (!pin) { err.textContent = 'Введите ПИН-код'; return; }
+  if (!sel || !sel.value) { err.textContent = 'Выберите сотрудника из списка'; return; }
   try {
-    let found = null;
-    if (sel && sel.value) {
-      found = emps.find(e => Number(e.id) === Number(sel.value) && String(e.pin) === pin);
-    } else {
-      const rows = await api(`employees?pin=eq.${encodeURIComponent(pin)}`);
-      if (rows && rows.length) found = rows.at(0);
-    }
-    if (!found) { err.textContent = 'Неверный ПИН-код'; return; }
+    const found = emps.find(e => Number(e.id) === Number(sel.value));
+    if (!found) { err.textContent = 'Сотрудник не найден'; return; }
     saveSession(found);
     await refresh();
     openHub();
     document.getElementById('login-screen').classList.add('hidden');
-    document.getElementById('pin-input').value = '';
   } catch (e) {
     clearSession();
     document.getElementById('login-screen').classList.remove('hidden');

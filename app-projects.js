@@ -1,4 +1,4 @@
-let curObjId = null, curStageId = null, curEstType = 'prelim', projFilter = 'all';
+let curObjId = null, curStageId = null, curEstType = 'fact', projFilter = 'all', curSalTab = 'works';
 let workMode = 'piece', recStream = null, recTimer = null, lastReceiptQR = '';
 
 function renderProjectsMod() {
@@ -28,7 +28,8 @@ function getObjStatus(oid) {
 
 function renderProjList() {
   const stNames = { work: 'В работе', wait_pay: 'Ожидает оплаты', done: 'Завершён' };
-  const list = objs.filter(o => o.id !== 1).filter(o => projFilter === 'all' || getObjStatus(o.id) === projFilter);
+    const q = (document.getElementById('p-search')?.value || '').trim().toLowerCase();
+  const list = objs.filter(o => o.id !== 1).filter(o => (projFilter === 'all' || getObjStatus(o.id) === projFilter) && (!q || o.name.toLowerCase().includes(q)));
   document.getElementById('p-list').innerHTML = list.map(o => {
     const st = getObjStatus(o.id);
     const oStages = stages.filter(s => s.object_id === o.id);
@@ -72,7 +73,7 @@ async function addStage() {
 }
 function openStage(sid) {
   curStageId = sid; stopReceiptCam();
-  curEstType = (user.role === 'worker') ? 'fact' : 'prelim';
+  curEstType = 'fact';
   document.getElementById('p-view-stages').classList.add('hidden');
   document.getElementById('p-view-stage-detail').classList.remove('hidden');
   renderStageDetail();
@@ -89,9 +90,23 @@ function renderStageDetail() {
   const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const totalWorker = items.filter(i => i.item_kind === 'work').reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
   const paidSum = pays.reduce((a, b) => a + Number(b.amount || 0), 0);
-  const debt = Math.max(0, totalClient - paidSum);
+  const diff = totalClient - paidSum;
+  const balHtml = diff < 0
+    ? `Переплата: <strong style="color:#059669;">+${Math.abs(diff).toLocaleString('ru-RU')} ₽</strong>`
+    : `Остаток: <strong style="color:${diff > 0 ? '#e11d48' : '#059669'};">${diff.toLocaleString('ru-RU')} ₽</strong>`;
 
-  let html = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;"><div><small style="color:#64748b;">${o.name}</small><h3>${s.name}</h3></div><button onclick="openObj(${curObjId})" class="btn-sm btn-dark">← Этапы</button></div>${!isWorker ? `<div class="row" style="margin-bottom:8px;"><button onclick="setEstTab('prelim')" class="btn-sm ${curEstType === 'prelim' ? '' : 'btn-dark'}" style="flex:1;opacity:${curEstType === 'prelim' ? 1 : 0.7}">📋 КП (предвар.)</button><button onclick="setEstTab('fact')" class="btn-sm ${curEstType === 'fact' ? 'btn-green' : 'btn-dark'}" style="flex:1;opacity:${curEstType === 'fact' ? 1 : 0.7}">📑 Отчёт (факт)</button></div><div class="row" style="margin-bottom:8px;"><button onclick="exportStagePDF('prelim')" class="btn-sm btn-amber" style="flex:1;">📄 КП в PDF</button><button onclick="exportStagePDF('fact')" class="btn-sm btn-purple" style="flex:1;">📄 Отчёт в PDF</button></div><div style="font-size:13px;background:#f8fafc;padding:8px;border-radius:10px;">Итого для заказчика: <strong>${totalClient.toLocaleString('ru-RU')} ₽</strong> · Оплачено: <strong style="color:#059669;">${paidSum.toLocaleString('ru-RU')} ₽</strong> · Остаток: <strong style="color:#e11d48;">${debt.toLocaleString('ru-RU')} ₽</strong></div>` : `<div style="font-size:13px;background:#f0fdf4;padding:8px;border-radius:10px;color:#065f46;">📑 Фактически выполненные работы и материалы (ваша ЗП по работам: <strong>${totalWorker.toLocaleString('ru-RU')} ₽</strong>)</div>`}</div>`;
+  const modeSwitcher = !isWorker ? `
+    <div style="background:#e2e8f0;padding:4px;border-radius:12px;display:flex;gap:4px;margin-bottom:8px;">
+      <button onclick="setEstTab('fact')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;background:${curEstType === 'fact' ? '#059669' : 'transparent'};color:${curEstType === 'fact' ? '#fff' : '#475569'};">📑 Отчёт (факт)</button>
+      <button onclick="setEstTab('prelim')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;background:${curEstType === 'prelim' ? '#2563eb' : 'transparent'};color:${curEstType === 'prelim' ? '#fff' : '#475569'};">📋 КП (предвар.)</button>
+    </div>
+    <div style="font-size:12px;font-weight:bold;color:${curEstType === 'fact' ? '#059669' : '#2563eb'};margin-bottom:8px;">
+      Сейчас открыт режим: ${curEstType === 'fact' ? '📑 ОТЧЁТ О ВЫПОЛНЕННЫХ РАБОТАХ (ФАКТ)' : '📋 КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ (ПЛАН)'}
+    </div>
+    <div class="row" style="margin-bottom:8px;"><button onclick="exportStagePDF('fact')" class="btn-sm btn-purple" style="flex:1;">📄 Отчёт в PDF</button><button onclick="exportStagePDF('prelim')" class="btn-sm btn-amber" style="flex:1;">📄 КП в PDF</button></div>
+    <div style="font-size:13px;background:#f8fafc;padding:8px;border-radius:10px;">Итого для заказчика: <strong>${totalClient.toLocaleString('ru-RU')} ₽</strong> · Оплачено: <strong style="color:#059669;">${paidSum.toLocaleString('ru-RU')} ₽</strong> · ${balHtml}</div>` : `<div style="font-size:13px;background:#f0fdf4;padding:8px;border-radius:10px;color:#065f46;">📑 Фактически выполненные работы и материалы (ваша ЗП по работам: <strong>${totalWorker.toLocaleString('ru-RU')} ₽</strong>)</div>`;
+
+  let html = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px;"><div><small style="color:#64748b;">${o.name}</small><h3>${s.name}</h3></div><button onclick="openObj(${curObjId})" class="btn-sm btn-dark">← Этапы</button></div>${modeSwitcher}</div>`;
 
   html += `<div class="card"><h4>➕ Добавить работу из прайса</h4><select id="si-wt"></select><div class="row"><input id="si-wt-qty" type="number" step="any" value="1" placeholder="Кол-во"><button onclick="addStageWorkItem()" class="btn-sm btn-green" style="padding:10px 14px;">Добавить</button></div><hr style="margin:10px 0;border:none;border-top:1px solid #e2e8f0;"><h4>➕ Добавить материал / расход</h4><input id="si-m-name" placeholder="Наименование материала"><div class="row"><input id="si-m-qty" type="number" step="any" placeholder="Кол-во"><select id="si-m-unit" style="max-width:110px;"><option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option><option value="комплекс">комплекс</option><option value="услуга">услуга</option></select></div><div class="row"><input id="si-m-cost" type="number" step="any" placeholder="${isWorker ? 'Ваша ставка/сумма, ₽' : 'Закупка, ₽'}">${!isWorker ? `<input id="si-m-client" type="number" step="any" placeholder="Цена клиенту, ₽">` : ''}</div><button onclick="addStageMatItem()" class="btn-green">Сохранить позицию</button>${curEstType === 'fact' ? `<div style="margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1;"><button onclick="toggleReceiptScan()" class="btn-amber">📷 Сканировать QR чека (добавить материал)</button><div id="rec-scan-box" class="hidden" style="margin-top:8px;"><video id="rec-video" style="width:100%;border-radius:10px;margin-bottom:6px;"></video><input id="rec-qr-txt" placeholder="Данные QR чека"><input id="rec-sum" type="number" step="any" placeholder="Сумма по чеку, ₽"><button onclick="saveReceiptItem()" class="btn-green">Добавить материал по чеку</button></div></div>` : ''}</div>`;
 
@@ -494,5 +509,15 @@ function exportReportExcel() {
   const inc = pays.reduce((s, p) => s + Number(p.amount || 0), 0), wSum = works.reduce((s, w) => s + Number(w.total || 0), 0), ohSum = oh.reduce((s, o) => s + Number(o.amount || 0), 0);
   const ws = XLSX.utils.aoa_to_sheet([['Показатель', 'Сумма, ₽'], ['Поступило от заказчиков', inc], ['Подтверждённая ЗП работникам', wSum], ['Накладные расходы', ohSum], ['Итоговый баланс', inc - wSum - ohSum]]);
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Отчёт'); XLSX.writeFile(wb, 'Финансовый_отчет.xlsx');
+}
+function showSalTab(t) {
+  curSalTab = t;
+  ['works', 'pays'].forEach(x => {
+    const sec = document.getElementById('s-sec-' + x);
+    const btn = document.getElementById('ns-' + x);
+    if (sec) sec.classList.toggle('hidden', x !== t);
+    if (btn) btn.classList.toggle('active', x === t);
+  });
+  renderSalaryMod();
 }
 

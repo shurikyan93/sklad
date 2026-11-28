@@ -6,15 +6,23 @@ let emps = [], objs = [], wTypes = [], stages = [], stageItems = [], stagePays =
 let wLogs = [], salPays = [], overheads = [];
 let tools = [], cons = [], tLogs = [];
 
-async function api(path, method = 'GET', body = null) {
+async function api(path, method = 'GET', body = null, attempt = 1) {
   const headers = { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' };
   if (SB_KEY.startsWith('eyJ')) headers.Authorization = 'Bearer ' + SB_KEY;
   const opts = { method, headers };
   if (body) opts.body = JSON.stringify(body);
-  const res = await fetch(`${SB_URL}/rest/v1/${path}`, opts);
-  const txt = await res.text();
-  if (!res.ok) throw new Error(`${res.status}: ${txt}`);
-  return txt ? JSON.parse(txt) : null;
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/${path}`, opts);
+    const txt = await res.text();
+    if (!res.ok) throw new Error(`${res.status}: ${txt}`);
+    return txt ? JSON.parse(txt) : null;
+  } catch (e) {
+    if (attempt < 3 && String(e.message).includes('Failed to fetch')) {
+      await new Promise(r => setTimeout(r, 1200));
+      return api(path, method, body, attempt + 1);
+    }
+    throw e;
+  }
 }
 
 const roleName = r => r === 'admin' ? 'Руководитель' : r === 'foreman' ? 'Прораб' : 'Монтажник';
@@ -76,15 +84,19 @@ function logout() {
   renderLoginUsers();
 }
 async function refresh() {
-  const [e, o, wt, st, si, sp, wl, sal, oh, tl, cn, tlg] = await Promise.all([
+  const [e, o, wt, st] = await Promise.all([
     api('employees?order=name.asc'),
     api('objects?order=id.desc'),
     api('work_types?order=id.asc'),
-    api('object_stages?order=id.asc'),
+    api('object_stages?order=id.asc')
+  ]);
+  const [si, sp, wl, sal] = await Promise.all([
     api('stage_items?order=id.asc'),
     api('stage_payments?order=id.desc'),
     api('work_logs?order=created_at.desc'),
-    api('salary_payments?order=created_at.desc'),
+    api('salary_payments?order=created_at.desc')
+  ]);
+  const [oh, tl, cn, tlg] = await Promise.all([
     api('overhead_expenses?order=expense_date.desc,id.desc'),
     api('tools?order=id.desc'),
     api('consumables?order=id.asc'),

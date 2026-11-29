@@ -15,10 +15,11 @@
     .btn-green { background: #059669; } .btn-amber { background: #d97706; } .btn-red { background: #e11d48; } .btn-dark { background: #1e293b; } .btn-purple { background: #7c3aed; }
     .btn-sm { width: auto; padding: 6px 10px; font-size: 12px; margin: 0; }
     .row { display: flex; gap: 8px; align-items: center; }
-    .hub-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; border-radius: 18px; margin-bottom: 12px; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.08); cursor: pointer; border: none; }
-    .hub-btn span { font-size: 40px; margin-bottom: 8px; line-height: 1; }
-    .hub-btn strong { font-size: 18px; margin-bottom: 3px; }
-    .hub-btn small { font-size: 12px; opacity: 0.9; font-weight: normal; }
+     .hub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+ .hub-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 8px; border-radius: 14px; margin-bottom: 0; min-height: 78px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.08); cursor: pointer; border: none; }
+ .hub-btn span { font-size: 24px; margin-bottom: 5px; line-height: 1; }
+ .hub-btn strong { font-size: 13px; line-height: 1.2; margin-bottom: 0; }
+ .hub-btn small { display: none; }
     .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
     .stat-box { background: rgba(255,255,255,0.1); padding: 10px; border-radius: 10px; }
     .stat-box small { display: block; font-size: 11px; opacity: 0.8; margin-bottom: 3px; }
@@ -66,12 +67,12 @@
     <p id="login-err" style="color:#e11d48;text-align:center;font-size:13px;"></p>
   </div>
 
-  <!-- ГЛАВНОЕ МЕНЮ (ХАБ) -->
+    <!-- ГЛАВНОЕ МЕНЮ (ХАБ) -->
   <div id="hub-screen" class="hidden">
-    <div class="card" style="background:#1e293b;color:#fff;">
+    <div class="card" style="background:#1e293b;color:#fff;padding:12px;">
       <div class="row" style="justify-content:space-between;">
         <div>
-          <div id="hub-user" style="font-size:18px;font-weight:bold;"></div>
+          <div id="hub-user" style="font-size:17px;font-weight:bold;"></div>
           <div id="hub-role" style="font-size:12px;color:#94a3b8;margin-top:2px;"></div>
         </div>
         <button onclick="logout()" class="btn-sm" style="background:#334155;">Выйти</button>
@@ -79,41 +80,38 @@
       <div id="admin-hub-stats" class="stat-grid hidden"></div>
     </div>
 
-    <button onclick="openModule('tools')" class="hub-btn btn-green">
-      <span>🧰</span>
-      <strong>Инструмент и расходники</strong>
-      <small>Приёмка, выдача, списание, QR-коды и склад</small>
-    </button>
+    <div class="hub-grid">
+      <button onclick="openModule('tools')" class="hub-btn btn-green">
+        <span>🧰</span>
+        <strong>Инструмент и расходники</strong>
+      </button>
 
-    <button onclick="openModule('projects')" class="hub-btn" style="background:#2563eb;color:#fff;">
-      <span>🏗️</span>
-      <strong>Объекты, этапы и смета</strong>
-      <small id="hub-proj-sub">Этапы работ, КП/Отчёт в PDF, чеки и оплаты</small>
-    </button>
+      <button onclick="openModule('projects')" class="hub-btn" style="background:#2563eb;color:#fff;">
+        <span>🏗️</span>
+        <strong>Объекты и этапы</strong>
+        <small id="hub-proj-sub"></small>
+      </button>
 
-    <button id="hub-salary-btn" onclick="openModule('salary')" class="hub-btn btn-amber">
-      <span>💰</span>
-      <strong>Работы и зарплата</strong>
-      <small>Сдельная выработка, смены, проверка и выплаты</small>
-    </button>
+      <button id="hub-salary-btn" onclick="openModule('salary')" class="hub-btn btn-amber">
+        <span>💰</span>
+        <strong>Работы и зарплаты</strong>
+      </button>
 
-    <button id="hub-overhead-btn" onclick="openModule('overhead')" class="hub-btn btn-purple hidden">
-      <span>🧾</span>
-      <strong>Накладные расходы</strong>
-      <small>Бензин, гараж, авто, спецодежда и гистограмма</small>
-    </button>
+      <button id="hub-overhead-btn" onclick="openModule('overhead')" class="hub-btn btn-purple hidden">
+        <span>🧾</span>
+        <strong>Накладные расходы</strong>
+      </button>
 
-    <button id="hub-reports-btn" onclick="openModule('reports')" class="hub-btn btn-dark hidden">
-      <span>📊</span>
-      <strong>Отчёты</strong>
-      <small>Сводная прибыль, доходы и расходы</small>
-    </button>
+      <button id="hub-reports-btn" onclick="openModule('reports')" class="hub-btn btn-dark hidden">
+        <span>📊</span>
+        <strong>Отчеты</strong>
+      </button>
 
-    <button id="hub-ref-btn" onclick="openModule('references')" class="hub-btn hidden" style="background:#0f766e;color:#fff;">
-      <span>📚</span>
-      <strong>Справочники</strong>
-      <small>Сотрудники и оклады, объекты, прайс-лист на работы</small>
-    </button>
+      <button id="hub-ref-btn" onclick="openModule('references')" class="hub-btn hidden" style="background:#0f766e;color:#fff;">
+        <span>📚</span>
+        <strong>Справочники</strong>
+      </button>
+    </div>
   </div>
 
   <!-- МОДУЛЬ 1: ИНСТРУМЕНТ И РАСХОДНИКИ -->

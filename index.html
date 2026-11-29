@@ -141,13 +141,14 @@
       </div>
       <div id="t-list" class="card" style="padding:6px 12px;"></div>
     </div>
-    <div id="t-sec-cons" class="hidden">
-            <div id="c-admin-add" class="card hidden">
+        <div id="t-sec-cons" class="hidden">
+      <div id="c-admin-add" class="card hidden">
         <details>
           <summary style="font-weight:bold;cursor:pointer;">📦 Поступление / новый расходник</summary>
           <div style="margin-top:10px;">
             <input id="c-name" placeholder="Название (напр. Кабель ВВГнг 3x2.5)">
             <div class="row"><input id="c-qty" type="number" step="any" placeholder="Кол-во"><input id="c-unit" placeholder="Ед. (м, шт, бухта)"></div>
+            <input id="c-price" type="number" step="any" placeholder="Цена за 1 ед., ₽">
             <button onclick="addCons()" class="btn-green">Добавить на склад</button>
             <div class="row" style="margin-top:4px;">
               <button onclick="downloadConsTemplate()" class="btn-sm btn-amber" style="flex:1;">📥 Шаблон Excel</button>
@@ -157,6 +158,10 @@
         </details>
       </div>
       <div class="card" style="padding:10px;">
+        <div id="c-total-box" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:8px 10px;border-radius:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;font-size:13px;">
+          <span style="color:#065f46;">💰 Общая стоимость склада:</span>
+          <strong id="c-total-sum" style="color:#059669;font-size:15px;">0 ₽</strong>
+        </div>
         <input id="c-search" placeholder="🔍 Поиск материала на складе..." oninput="renderToolsMod()" style="margin:0;">
       </div>
       <div id="c-list" class="card" style="padding:6px 12px;"></div>

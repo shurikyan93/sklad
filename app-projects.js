@@ -480,43 +480,151 @@ function editOverheadModal(id) {
 async function saveOverhead(id) { await api('overhead_expenses?id=eq.' + id, 'PATCH', { category: document.getElementById('ed-oh-cat').value, amount: Number(document.getElementById('ed-oh-amt').value) || 0, expense_date: document.getElementById('ed-oh-date').value, comment: document.getElementById('ed-oh-note').value.trim() }); closeModal(); await refresh(); }
 async function delOverhead(id) { if (confirm('Удалить запись о расходе?')) { await api('overhead_expenses?id=eq.' + id, 'DELETE'); await refresh(); } }
 
-function initReports() {
-  document.getElementById('rep-obj').innerHTML = '<option value="all">Все объекты</option>' + objs.filter(o => o.id !== 1).map(o => `<option value="${o.id}">${o.name}</option>`).join('');
-  document.getElementById('rep-emp').innerHTML = '<option value="all">Все сотрудники</option>' + emps.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+let repCalYear = new Date().getFullYear(), repCalMonth = new Date().getMonth();
+let repDateFrom = '', repDateTo = '';
+
+function toggleRepCal() {
+  const box = document.getElementById('rep-cal-box');
+  box.classList.toggle('hidden');
+  if (!box.classList.contains('hidden')) renderRepCalendar();
+}
+
+function changeRepMonth(delta) {
+  repCalMonth += delta;
+  if (repCalMonth < 0) { repCalMonth = 11; repCalYear--; }
+  if (repCalMonth > 11) { repCalMonth = 0; repCalYear++; }
+  renderRepCalendar();
+}
+
+function pickRepDate(iso) {
+  if (!repDateFrom || (repDateFrom && repDateTo)) {
+    repDateFrom = iso;
+    repDateTo = '';
+  } else {
+    if (iso < repDateFrom) { repDateTo = repDateFrom; repDateFrom = iso; }
+    else if (iso === repDateFrom) { repDateTo = ''; }
+    else { repDateTo = iso; }
+  }
+  updateRepDateLabel();
+  renderRepCalendar();
   renderReports();
 }
 
+function clearRepDates() {
+  repDateFrom = ''; repDateTo = '';
+  updateRepDateLabel();
+  renderRepCalendar();
+  renderReports();
+}
+
+function updateRepDateLabel() {
+  const lbl = document.getElementById('rep-date-lbl');
+  if (!lbl) return;
+  const fmt = d => d.split('-').reverse().join('.');
+  if (!repDateFrom) lbl.textContent = '📅 Весь период';
+  else if (!repDateTo) lbl.textContent = `📅 День: ${fmt(repDateFrom)}`;
+  else lbl.textContent = `📅 Период: ${fmt(repDateFrom)} — ${fmt(repDateTo)}`;
+}
+
+function renderRepCalendar() {
+  const box = document.getElementById('rep-cal-box');
+  if (!box) return;
+  const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const firstDay = (new Date(repCalYear, repCalMonth, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(repCalYear, repCalMonth + 1, 0).getDate();
+  const dEnd = repDateTo || repDateFrom;
+
+  let grid = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(d => `<div style="text-align:center;font-size:11px;color:#64748b;font-weight:bold;">${d}</div>`).join('');
+  for (let i = 0; i < firstDay; i++) grid += '<div></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${repCalYear}-${String(repCalMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const isEdge = iso === repDateFrom || (repDateTo && iso === repDateTo);
+    const inRange = repDateFrom && dEnd && iso > repDateFrom && iso < dEnd;
+    const bg = isEdge ? '#2563eb' : (inRange ? '#dbeafe' : '#fff');
+    const col = isEdge ? '#fff' : '#1e293b';
+    grid += `<button type="button" onclick="pickRepDate('${iso}')" style="margin:0;padding:6px 0;font-size:12px;border-radius:8px;background:${bg};color:${col};border:1px solid ${isEdge ? '#2563eb' : '#cbd5e1'};">${d}</button>`;
+  }
+  box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="changeRepMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[repCalMonth]} ${repCalYear}</strong><button type="button" onclick="changeRepMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div><div class="row" style="justify-content:space-between;margin-top:8px;"><button type="button" onclick="clearRepDates()" class="btn-sm btn-red">Сбросить (весь период)</button><button type="button" onclick="toggleRepCal()" class="btn-sm btn-green">Готово</button></div>`;
+}
+
+function onReportObjChange() {
+  const oid = document.getElementById('rep-obj').value;
+  const stSel = document.getElementById('rep-stage');
+  if (oid === 'all') {
+    stSel.classList.add('hidden');
+    stSel.innerHTML = '<option value="all">Все этапы</option>';
+  } else {
+    const list = stages.filter(s => Number(s.object_id) === Number(oid));
+    stSel.classList.remove('hidden');
+    stSel.innerHTML = '<option value="all">Все этапы объекта</option>' + list.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  }
+  renderReports();
+}
+
+function initReports() {
+  document.getElementById('rep-obj').innerHTML = '<option value="all">Все объекты</option>' + objs.filter(o => o.id !== 1).map(o => `<option value="${o.id}">${o.name}</option>`).join('');
+  document.getElementById('rep-emp').innerHTML = '<option value="all">Все сотрудники</option>' + emps.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+  updateRepDateLabel();
+  onReportObjChange();
+}
+
 function getFilteredReportData() {
-  const from = document.getElementById('rep-from').value, to = document.getElementById('rep-to').value, oid = document.getElementById('rep-obj').value, eid = document.getElementById('rep-emp').value;
+  const from = repDateFrom, to = repDateTo || repDateFrom;
+  const oid = document.getElementById('rep-obj').value, sid = document.getElementById('rep-stage')?.value || 'all', eid = document.getElementById('rep-emp').value;
   const inRange = d => { if (!d) return true; const day = String(d).slice(0, 10); return (!from || day >= from) && (!to || day <= to); };
-  return {
-    pays: stagePays.filter(p => inRange(p.created_at) && (oid === 'all' || Number(p.object_id) === Number(oid))),
-    works: wLogs.filter(w => w.status === 'approved' && inRange(w.created_at) && (oid === 'all' || Number(w.object_id) === Number(oid)) && (eid === 'all' || Number(w.employee_id) === Number(eid))),
-    oh: overheads.filter(o => inRange(o.expense_date))
-  };
+  const matchObj = id => oid === 'all' || Number(id) === Number(oid);
+  const matchStage = id => sid === 'all' || Number(id) === Number(sid);
+  const isFiltered = oid !== 'all' || sid !== 'all' || eid !== 'all';
+
+  const pays = stagePays.filter(p => inRange(p.created_at) && matchObj(p.object_id) && matchStage(p.stage_id));
+  const works = wLogs.filter(w => w.status === 'approved' && inRange(w.created_at) && matchObj(w.object_id) && matchStage(w.stage_id) && (eid === 'all' || Number(w.employee_id) === Number(eid)));
+  const mats = stageItems.filter(i => {
+    if (i.estimate_type !== 'fact' || i.item_kind !== 'mat') return false;
+    const st = stages.find(s => Number(s.id) === Number(i.stage_id));
+    if (!st) return false;
+    return inRange(st.created_at) && matchObj(st.object_id) && matchStage(st.id);
+  });
+  const oh = !isFiltered ? overheads.filter(o => inRange(o.expense_date || o.created_at)) : [];
+  return { pays, works, mats, oh, isFiltered };
 }
 
 function renderReports() {
-  const { pays, works, oh } = getFilteredReportData();
-  const inc = pays.reduce((s, p) => s + Number(p.amount || 0), 0), wSum = works.reduce((s, w) => s + Number(w.total || 0), 0), ohSum = oh.reduce((s, o) => s + Number(o.amount || 0), 0), bal = inc - wSum - ohSum;
-  document.getElementById('rep-summary').innerHTML = `<h3>📈 Финансовая сводка</h3><div class="list-row"><span>Поступило от заказчиков:</span><strong style="color:#059669;">${inc.toLocaleString('ru-RU')} ₽</strong></div><div class="list-row"><span>Подтверждённая ЗП работникам:</span><strong>${wSum.toLocaleString('ru-RU')} ₽</strong></div><div class="list-row"><span>Накладные расходы:</span><strong>${ohSum.toLocaleString('ru-RU')} ₽</strong></div><div class="list-row"><span>Итоговый баланс за период:</span><strong style="color:${bal >= 0 ? '#059669' : '#e11d48'};">${bal.toLocaleString('ru-RU')} ₽</strong></div>`;
+  const { pays, works, mats, oh, isFiltered } = getFilteredReportData();
+  const inc = pays.reduce((s, p) => s + Number(p.amount || 0), 0);
+  const wSum = works.reduce((s, w) => s + Number(w.total || 0), 0);
+  const mSum = mats.reduce((s, m) => s + Number(m.qty || 0) * Number(m.cost_price || 0), 0);
+  const ohSum = oh.reduce((s, o) => s + Number(o.amount || 0), 0);
+  const bal = inc - wSum - mSum - ohSum;
+
+  document.getElementById('rep-summary').innerHTML = `
+    <h3>📈 Финансовая сводка</h3>
+    <div class="list-row"><span>Поступило от заказчиков:</span><strong style="color:#059669;">${inc.toLocaleString('ru-RU')} ₽</strong></div>
+    <div class="list-row"><span>Закупка материалов (факт):</span><strong>${mSum.toLocaleString('ru-RU')} ₽</strong></div>
+    <div class="list-row"><span>Подтверждённая ЗП работникам:</span><strong>${wSum.toLocaleString('ru-RU')} ₽</strong></div>
+    ${!isFiltered ? `<div class="list-row"><span>Накладные расходы компании:</span><strong>${ohSum.toLocaleString('ru-RU')} ₽</strong></div>` : ''}
+    <div class="list-row" style="border-top:2px solid #e2e8f0;margin-top:6px;padding-top:10px;">
+      <strong>${isFiltered ? 'Прибыль по выбранному фильтру:' : 'Итоговый баланс за период:'}</strong>
+      <strong style="color:${bal >= 0 ? '#059669' : '#e11d48'};font-size:15px;">${bal.toLocaleString('ru-RU')} ₽</strong>
+    </div>`;
 }
 
 function exportReportExcel() {
   if (typeof XLSX === 'undefined') return alert('Excel библиотека не загружена');
-  const { pays, works, oh } = getFilteredReportData();
-  const inc = pays.reduce((s, p) => s + Number(p.amount || 0), 0), wSum = works.reduce((s, w) => s + Number(w.total || 0), 0), ohSum = oh.reduce((s, o) => s + Number(o.amount || 0), 0);
-  const ws = XLSX.utils.aoa_to_sheet([['Показатель', 'Сумма, ₽'], ['Поступило от заказчиков', inc], ['Подтверждённая ЗП работникам', wSum], ['Накладные расходы', ohSum], ['Итоговый баланс', inc - wSum - ohSum]]);
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Отчёт'); XLSX.writeFile(wb, 'Финансовый_отчет.xlsx');
+  const { pays, works, mats, oh, isFiltered } = getFilteredReportData();
+  const inc = pays.reduce((s, p) => s + Number(p.amount || 0), 0);
+  const wSum = works.reduce((s, w) => s + Number(w.total || 0), 0);
+  const mSum = mats.reduce((s, m) => s + Number(m.qty || 0) * Number(m.cost_price || 0), 0);
+  const ohSum = oh.reduce((s, o) => s + Number(o.amount || 0), 0);
+  const rows = [
+    ['Показатель', 'Сумма, ₽'],
+    ['Поступило от заказчиков', inc],
+    ['Закупка материалов (факт)', mSum],
+    ['Подтверждённая ЗП работникам', wSum]
+  ];
+  if (!isFiltered) rows.push(['Накладные расходы', ohSum]);
+  rows.push(['Итоговый результат', inc - wSum - mSum - ohSum]);
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Отчёт');
+  XLSX.writeFile(wb, 'Финансовый_отчет.xlsx');
 }
-function showSalTab(t) {
-  curSalTab = t;
-  ['works', 'pays'].forEach(x => {
-    const sec = document.getElementById('s-sec-' + x);
-    const btn = document.getElementById('ns-' + x);
-    if (sec) sec.classList.toggle('hidden', x !== t);
-    if (btn) btn.classList.toggle('active', x === t);
-  });
-  renderSalaryMod();
-}
-

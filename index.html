@@ -221,7 +221,12 @@
         </div>
       </div>
     </div>
-        <div id="t-sec-logs" class="hidden"><div id="t-logs-list"></div></div>
+        <div id="t-sec-logs" class="hidden">
+  <div class="card" style="padding:10px;">
+    <input id="t-log-search" placeholder="🔍 Поиск по инструменту, сотруднику, объекту или действию..." oninput="renderToolsMod()" style="margin:0;">
+  </div>
+  <div id="t-logs-list" class="card" style="padding:6px 12px;"></div>
+</div>
   </div>
 
   <!-- МОДУЛЬ 2: ОБЪЕКТЫ, ЭТАПЫ И СМЕТА -->

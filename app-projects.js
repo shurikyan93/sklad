@@ -628,3 +628,13 @@ function exportReportExcel() {
   XLSX.utils.book_append_sheet(wb, ws, 'Отчёт');
   XLSX.writeFile(wb, 'Финансовый_отчет.xlsx');
 }
+function showSalTab(t) {
+  curSalTab = t;
+  ['works', 'pays'].forEach(x => {
+    const sec = document.getElementById('s-sec-' + x);
+    const btn = document.getElementById('ns-' + x);
+    if (sec) sec.classList.toggle('hidden', x !== t);
+    if (btn) btn.classList.toggle('active', x === t);
+  });
+  renderSalaryMod();
+}

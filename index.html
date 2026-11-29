@@ -339,18 +339,20 @@
     </div>
   </div>
 
-  <!-- МОДУЛЬ 5: ОТЧЁТЫ -->
+    <!-- МОДУЛЬ 5: ОТЧЁТЫ -->
   <div id="mod-reports" class="hidden">
     <div id="r-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
     <div class="card">
-      <h3>📅 Фильтр отчёта</h3>
-      <div class="row"><input id="rep-from" type="date"><input id="rep-to" type="date"></div>
-      <select id="rep-obj"></select>
-      <select id="rep-emp"></select>
-      <div class="row">
-        <button onclick="renderReports()">Показать</button>
-        <button onclick="exportReportExcel()" class="btn-green">📥 В Excel</button>
-      </div>
+      <h3>📊 Фильтры отчёта</h3>
+      <button type="button" id="rep-date-btn" onclick="toggleRepCal()" style="background:#f8fafc;color:#1e293b;border:1px solid #cbd5e1;text-align:left;font-weight:normal;display:flex;justify-content:space-between;align-items:center;">
+        <span id="rep-date-lbl">📅 Весь период</span>
+        <span style="color:#64748b;font-size:12px;">▼</span>
+      </button>
+      <div id="rep-cal-box" class="hidden" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
+      <select id="rep-obj" onchange="onReportObjChange()"></select>
+      <select id="rep-stage" class="hidden" onchange="renderReports()"></select>
+      <select id="rep-emp" onchange="renderReports()"></select>
+      <button onclick="exportReportExcel()" class="btn-green">📥 Скачать отчёт в Excel</button>
     </div>
     <div id="rep-summary" class="card"></div>
   </div>

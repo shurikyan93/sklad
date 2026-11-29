@@ -248,61 +248,33 @@
     <div id="p-view-stage-detail" class="hidden"></div>
   </div>
 
-      <!-- МОДУЛЬ 3: РАБОТЫ И ЗАРПЛАТА -->
+        <!-- МОДУЛЬ 3: РАБОТЫ И ЗАРПЛАТА -->
   <div id="mod-salary" class="hidden">
     <div id="s-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
 
-    <div id="s-sec-works">
-      <div id="s-worker-form" class="card hidden">
-        <h3>📝 Сдать выполненную работу</h3>
-        <div id="sw-emp-box" class="hidden">
-          <label style="font-size:12px;color:#64748b;">Исполнитель:</label>
-          <select id="sw-emp" onchange="onWorkEmpChange()"></select>
-        </div>
-        <select id="sw-obj" onchange="fillWorkStages()"></select>
-        <select id="sw-stage"></select>
-        <div class="row" style="margin-bottom:8px;">
-          <button id="sw-mode-piece" onclick="setWorkMode('piece')" class="btn-sm" style="flex:1;">Сдельно (прайс)</button>
-          <button id="sw-mode-shift" onclick="setWorkMode('shift')" class="btn-sm btn-green" style="flex:1;">📅 Смена (оклад/день)</button>
-        </div>
-        <div id="sw-piece-box">
-          <select id="sw-type" onchange="calcWorkSum()"></select>
-          <input id="sw-qty" type="number" step="any" placeholder="Количество" oninput="calcWorkSum()">
-        </div>
-        <div id="sw-shift-box" class="hidden">
-          <div id="sw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
-          <label style="font-size:12px;color:#64748b;">Цена за 1 смену, ₽ (можно скорректировать):</label>
-          <input id="sw-shift-rate" type="number" step="any" placeholder="Цена за смену, ₽" oninput="calcWorkSum()">
-        </div>
-        <div id="sw-calc-info" style="font-weight:bold;color:#059669;margin-bottom:8px;font-size:13px;"></div>
-        <input id="sw-note" placeholder="Комментарий (необязательно)">
-        <button onclick="submitWork()" class="btn-green">Отправить на проверку</button>
-      </div>
+    <div id="s-worker-summary" class="card hidden"></div>
 
-      <div id="s-approve-box" class="card hidden">
-        <h3>⏳ На подтверждении</h3>
-        <div id="s-pending-list"></div>
-      </div>
+    <div id="s-approve-box" class="card hidden">
+      <h3>⏳ На подтверждении</h3>
+      <div id="s-pending-list"></div>
     </div>
 
-    <div id="s-sec-pays" class="hidden">
-      <div id="s-debt-box" class="card hidden">
-        <div class="row" style="justify-content:space-between;margin-bottom:6px;">
-          <h3>💳 Фактический долг по ЗП</h3>
-          <strong id="s-total-debt" style="color:#e11d48;font-size:15px;">0 ₽</strong>
-        </div>
-        <small style="display:block;color:#64748b;margin-bottom:8px;">Нажмите на сотрудника, чтобы оформить выплату</small>
-        <div id="s-debt-list"></div>
+    <div id="s-debt-box" class="card hidden">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+        <h3>💳 Фактический долг по ЗП</h3>
+        <strong id="s-total-debt" style="color:#e11d48;font-size:15px;">0 ₽</strong>
       </div>
+      <small style="display:block;color:#64748b;margin-bottom:8px;">Нажмите на сотрудника, чтобы оформить выплату</small>
+      <div id="s-debt-list"></div>
+    </div>
 
-      <div id="s-history-box" class="card hidden">
-        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-          <h3 id="s-hist-title">📜 Журнал выплат</h3>
-          <select id="sp-filter-emp" onchange="resetPayLimit();renderSalaryMod()" style="width:auto;max-width:170px;margin:0;padding:6px;font-size:12px;"></select>
-        </div>
-        <div id="s-pay-history"></div>
-        <button id="sp-more-btn" onclick="showMorePays()" class="btn-sm btn-dark hidden" style="width:100%;margin-top:8px;">Показать ещё</button>
+    <div id="s-history-box" class="card hidden">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <h3 id="s-hist-title">📜 Журнал выплат</h3>
+        <select id="sp-filter-emp" onchange="resetPayLimit();renderSalaryMod()" style="width:auto;max-width:170px;margin:0;padding:6px;font-size:12px;"></select>
       </div>
+      <div id="s-pay-history"></div>
+      <button id="sp-more-btn" onclick="showMorePays()" class="btn-sm btn-dark hidden" style="width:100%;margin-top:8px;">Показать ещё</button>
     </div>
   </div>
 
@@ -433,11 +405,7 @@
   <button id="nt-scan" class="nb-amber" onclick="showToolTab('scan')"><span>📷</span>Сканер</button>
   <button id="nt-logs" class="nb-purple" onclick="showToolTab('logs')"><span>📜</span>Журнал</button>
 </nav>
-  <nav id="nav-salary" class="hidden">
-  <button id="ns-works" class="nb-green active" onclick="showSalTab('works')"><span>📝</span>Работы</button>
-  <button id="ns-pays" class="nb-blue" onclick="showSalTab('pays')"><span>💰</span>Оплата и долг</button>
-</nav>
-
+  
 <!-- МОДАЛЬНОЕ ОКНО -->
 <div id="modal" class="modal hidden" onclick="if(event.target===this)closeModal()">
   <div id="modal-body" class="card" style="width:100%;max-width:440px;max-height:90vh;overflow-y:auto;"></div>

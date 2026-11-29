@@ -1,4 +1,5 @@
 let curObjId = null, curStageId = null, curEstType = 'fact', projFilter = 'all', curSalTab = 'works';
+function stopReceiptCam() {}
 let workMode = 'piece', recStream = null, recTimer = null, lastReceiptQR = '';
 
 function renderProjectsMod() {

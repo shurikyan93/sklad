@@ -97,8 +97,19 @@ function renderToolsMod() {
         <span class="badge ${Number(c.qty) > 0 ? 'stock' : 'repair'}">${c.qty} ${c.unit || 'шт'}</span>
       </div>`;
     }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Материалы не найдены</div>';
-  } else if (curToolTab === 'logs') {
-    document.getElementById('t-logs-list').innerHTML = (tLogs || []).map(l => {
+    } else if (curToolTab === 'logs') {
+    const q = (document.getElementById('t-log-search')?.value || '').trim().toLowerCase();
+    const list = (tLogs || []).filter(l => {
+      if (!q) return true;
+      const tl = tools.find(x => x.id === l.tool_id);
+      const em = emps.find(x => x.id === l.employee_id);
+      const ob = objs.find(x => x.id === l.object_id);
+      const place = ob && ob.id !== 1 ? ob.name : 'Склад / на руках';
+      const hay = [tl?.inv_number, tl?.name, l.action, em?.name, place, l.comment].filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+
+    document.getElementById('t-logs-list').innerHTML = list.map(l => {
       const tl = tools.find(x => x.id === l.tool_id);
       const em = emps.find(x => x.id === l.employee_id);
       const ob = objs.find(x => x.id === l.object_id);
@@ -112,7 +123,7 @@ function renderToolsMod() {
         </div>
         <div style="color:#475569;">${em ? em.name : ''}: ${tl ? l.action : ''} (${place}) ${l.comment ? '— ' + l.comment : ''}</div>
       </div>`;
-    }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Журнал пуст</div>';
+    }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Записей не найдено</div>';
   }
 }
 

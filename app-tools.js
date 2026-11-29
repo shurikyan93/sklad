@@ -38,7 +38,7 @@ function showToolTab(t) {
     if (sec) sec.classList.toggle('hidden', x !== t);
     if (btn) btn.classList.toggle('active', x === t);
   });
-  renderToolsMod();
+  ;
 }
 
 function renderToolsMod() {
@@ -79,14 +79,24 @@ function renderToolsMod() {
         <span class="badge ${status}">${st[status] || 'На складе'}</span>
       </div>`;
     }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Ничего не найдено</div>';
-  } else if (curToolTab === 'cons') {
+    } else if (curToolTab === 'cons') {
     const q = (document.getElementById('c-search')?.value || '').trim().toLowerCase();
     const list = cons.filter(c => !q || c.name.toLowerCase().includes(q));
-    document.getElementById('c-list').innerHTML = list.map(c => `
-      <div class="list-row" style="cursor:pointer;" onclick="openConsCard(${c.id})">
-        <strong>${c.name}</strong>
+    const totalStockSum = list.reduce((s, c) => s + (Number(c.qty) || 0) * (Number(c.price) || 0), 0);
+    const sumEl = document.getElementById('c-total-sum');
+    if (sumEl) sumEl.textContent = `${totalStockSum.toLocaleString('ru-RU')} ₽`;
+
+    document.getElementById('c-list').innerHTML = list.map(c => {
+      const pr = Number(c.price) || 0;
+      const rowSum = (Number(c.qty) || 0) * pr;
+      return `<div class="list-row" style="cursor:pointer;" onclick="openConsCard(${c.id})">
+        <div style="padding-right:8px;">
+          <strong>${c.name}</strong><br>
+          <small style="color:#64748b;">Цена: ${pr > 0 ? pr.toLocaleString('ru-RU') + ' ₽/' + (c.unit || 'шт') : 'не указана'}${rowSum > 0 ? ' · Сумма: <strong style="color:#1e293b;">' + rowSum.toLocaleString('ru-RU') + ' ₽</strong>' : ''}</small>
+        </div>
         <span class="badge ${Number(c.qty) > 0 ? 'stock' : 'repair'}">${c.qty} ${c.unit || 'шт'}</span>
-      </div>`).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Материалы не найдены</div>';
+      </div>`;
+    }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Материалы не найдены</div>';
   } else if (curToolTab === 'logs') {
     document.getElementById('t-logs-list').innerHTML = (tLogs || []).map(l => {
       const tl = tools.find(x => x.id === l.tool_id);
@@ -278,7 +288,8 @@ function editConsModal(id) {
   openModal(`
     <h3>✏️ Редактировать материал</h3>
     <input id="ed-c-name" value="${c.name}">
-    <div class="row"><input id="ed-c-qty" type="number" step="any" value="${c.qty}"><input id="ed-c-unit" value="${c.unit || 'шт'}"></div>
+    <div class="row"><input id="ed-c-qty" type="number" step="any" value="${c.qty}" placeholder="Кол-во"><input id="ed-c-unit" value="${c.unit || 'шт'}" placeholder="Ед."></div>
+    <input id="ed-c-price" type="number" step="any" value="${c.price || ''}" placeholder="Цена за 1 ед., ₽">
     <div class="row"><button onclick="saveCons(${id})" class="btn-green">Сохранить</button><button onclick="openConsCard(${id})" class="btn-red">Отмена</button></div>
   `);
 }
@@ -287,7 +298,8 @@ async function saveCons(id) {
   await api('consumables?id=eq.' + id, 'PATCH', {
     name: document.getElementById('ed-c-name').value.trim(),
     qty: Number(document.getElementById('ed-c-qty').value) || 0,
-    unit: document.getElementById('ed-c-unit').value.trim() || 'шт'
+    unit: document.getElementById('ed-c-unit').value.trim() || 'шт',
+    price: Number(document.getElementById('ed-c-price').value) || 0
   });
   closeModal(); await refresh();
 }
@@ -315,10 +327,11 @@ async function consDel(id) {
 }
 
 async function addCons() {
-  const name = document.getElementById('c-name').value.trim(), qty = Number(document.getElementById('c-qty').value) || 0, unit = document.getElementById('c-unit').value.trim() || 'шт';
+  const name = document.getElementById('c-name').value.trim(), qty = Number(document.getElementById('c-qty').value) || 0, unit = document.getElementById('c-unit').value.trim() || 'шт', price = Number(document.getElementById('c-price')?.value) || 0;
   if (!name) return alert('Введите название');
-  await api('consumables', 'POST', { name, qty, unit });
+  await api('consumables', 'POST', { name, qty, unit, price });
   document.getElementById('c-name').value = ''; document.getElementById('c-qty').value = '';
+  if (document.getElementById('c-price')) document.getElementById('c-price').value = '';
   await refresh();
 }
 
@@ -360,9 +373,9 @@ function stopCam() {
 function downloadConsTemplate() {
   if (typeof XLSX === 'undefined') return alert('Excel библиотека не загружена');
   const ws = XLSX.utils.aoa_to_sheet([
-    ['Наименование', 'Количество', 'Ед. изм.'],
-    ['Кабель ВВГнг-LS 3х2.5', 200, 'м'],
-    ['Автомат 1П 16А', 15, 'шт']
+    ['Наименование', 'Количество', 'Ед. изм.', 'Цена за ед., ₽'],
+    ['Кабель ВВГнг-LS 3х2.5', 200, 'м', 115],
+    ['Автомат 1П 16А', 15, 'шт', 320]
   ]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Расходники');
@@ -380,11 +393,14 @@ async function importConsExcel(input) {
     const name = String(r.at(0)).trim();
     const qty = Number(r.at(1)) || 0;
     const unit = String(r.at(2) || 'шт').trim();
+    const price = Number(r.at(3)) || 0;
     const existing = cons.find(c => c.name.toLowerCase() === name.toLowerCase() && (c.unit || 'шт').toLowerCase() === unit.toLowerCase());
     if (existing) {
-      await api('consumables?id=eq.' + existing.id, 'PATCH', { qty: Number(existing.qty) + qty });
+      const upd = { qty: Number(existing.qty) + qty };
+      if (price > 0) upd.price = price;
+      await api('consumables?id=eq.' + existing.id, 'PATCH', upd);
     } else {
-      await api('consumables', 'POST', { name, qty, unit });
+      await api('consumables', 'POST', { name, qty, unit, price });
     }
     count++;
   }

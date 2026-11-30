@@ -115,6 +115,7 @@ function openHub() {
   document.getElementById('hub-role').textContent = roleName(user.role);
 
   const isAdmin = user.role === 'admin', isForeman = user.role === 'foreman', isWorker = user.role === 'worker';
+  document.getElementById('hub-proj-btn')?.classList.toggle('hidden', isWorker);
   document.getElementById('hub-overhead-btn').classList.toggle('hidden', !isAdmin);
   document.getElementById('hub-reports-btn').classList.toggle('hidden', !isAdmin);
   document.getElementById('hub-ref-btn').classList.toggle('hidden', !isAdmin);

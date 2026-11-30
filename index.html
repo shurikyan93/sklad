@@ -166,8 +166,8 @@
       </div>
       <div id="c-list" class="card" style="padding:6px 12px;"></div>
     </div>
-           <div id="t-sec-scan" class="hidden">
-      <div class="row" style="margin-bottom:10px;">
+               <div id="t-sec-scan" class="hidden">
+      <div id="sc-mode-bar" class="row" style="margin-bottom:10px;">
         <button id="sc-mode-single" onclick="setScanMode('single')" class="btn-sm btn-amber" style="flex:1;">🔍 Одиночный поиск</button>
         <button id="sc-mode-inv" onclick="setScanMode('inv')" class="btn-sm btn-dark" style="flex:1;opacity:0.7;">📋 Инвентаризация</button>
       </div>
@@ -180,7 +180,7 @@
           <p id="scan-status" style="font-size:12px;color:#64748b;text-align:center;">или введите код вручную:</p>
           <div class="row"><input id="manual-code" placeholder="TOOL-1"><button onclick="manualScan()" class="btn-sm" style="padding:10px 14px;">Найти</button></div>
         </div>
-        <div class="card">
+        <div id="sc-print-box" class="card">
           <h3>🖨️ Печать QR-наклеек</h3>
           <button onclick="printAllQR()" class="btn-green">Распечатать все наклейки</button>
         </div>

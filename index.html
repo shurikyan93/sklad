@@ -319,55 +319,27 @@
     <div id="rep-summary" class="card"></div>
   </div>
 
-    <!-- МОДУЛЬ 6: СПРАВОЧНИКИ -->
+     <!-- МОДУЛЬ 6: СПРАВОЧНИКИ -->
   <div id="mod-references" class="hidden">
     <div id="ref-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
 
     <div id="ref-sec-emps" class="card">
       <h3>👷 Сотрудники и оклады</h3>
-      <div style="margin-top:10px;">
-        <input id="ref-emp-name" placeholder="ФИО сотрудника">
-        <div class="row">
-          <input id="ref-emp-pin" placeholder="ПИН-код">
-          <select id="ref-emp-role">
-            <option value="worker">Монтажник</option>
-            <option value="foreman">Прораб</option>
-            <option value="admin">Руководитель</option>
-          </select>
-        </div>
-        <div class="row">
-          <select id="ref-emp-saltype">
-            <option value="month">Оклад в месяц</option>
-            <option value="day">Оклад в день (смена)</option>
-          </select>
-          <input id="ref-emp-sal" type="number" placeholder="Сумма оклада, ₽">
-        </div>
-        <button onclick="addEmp()" class="btn-green">Добавить сотрудника</button>
-        <div id="ref-emp-list" style="margin-top:10px;"></div>
-      </div>
+      <div id="ref-emp-list" style="margin-top:8px;"></div>
+      <button onclick="openAddEmpModal()" title="Добавить сотрудника" style="position:fixed;right:18px;bottom:76px;width:56px;height:56px;border-radius:50%;background:#059669;color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(5,150,105,.45);z-index:900;margin:0;padding:0;display:flex;align-items:center;justify-content:center;">+</button>
     </div>
 
     <div id="ref-sec-price" class="card hidden">
-      <h3>📑 Прайс-лист на работы</h3>
-      <div style="margin-top:10px;">
-        <input id="ref-wt-name" placeholder="Наименование работы">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <h3>📑 Прайс-лист</h3>
         <div class="row">
-          <select id="ref-wt-unit">
-            <option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option>
-            <option value="комплекс">комплекс</option><option value="услуга">услуга</option>
-            <option value="выезд">выезд</option><option value="пролет">пролет</option>
-          </select>
-          <input id="ref-wt-rate" type="number" placeholder="ЗП работнику, ₽">
-          <input id="ref-wt-client" type="number" placeholder="Цена заказчику, ₽">
-        </div>
-        <div class="row">
-          <button onclick="addWorkType()" class="btn-green">Добавить</button>
           <button onclick="downloadPriceTemplate()" class="btn-sm btn-amber">📥 Шаблон</button>
-          <label class="btn-sm btn-dark" style="cursor:pointer;border-radius:10px;">📤 Excel<input type="file" accept=".xlsx,.xls" class="hidden" onchange="importPriceExcel(this)"></label>
+          <label class="btn-sm btn-dark" style="cursor:pointer;border-radius:10px;margin:0;">📤 Excel<input type="file" accept=".xlsx,.xls" class="hidden" onchange="importPriceExcel(this)"></label>
         </div>
-        <input id="ref-wt-search" placeholder="🔍 Поиск по прайсу..." oninput="renderRefPriceList()" style="margin-top:6px;">
-        <div id="ref-wt-list"></div>
       </div>
+      <input id="ref-wt-search" placeholder="🔍 Поиск по прайсу..." oninput="renderRefPriceList()" style="margin-bottom:6px;">
+      <div id="ref-wt-list"></div>
+      <button onclick="openAddWorkTypeModal()" title="Добавить работу в прайс" style="position:fixed;right:18px;bottom:76px;width:56px;height:56px;border-radius:50%;background:#2563eb;color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(37,99,235,.45);z-index:900;margin:0;padding:0;display:flex;align-items:center;justify-content:center;">+</button>
     </div>
   </div>
 </div>

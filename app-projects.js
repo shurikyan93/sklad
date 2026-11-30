@@ -556,6 +556,25 @@ function renderWorkerShiftCal() {
   box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="changeWorkerShiftMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[shiftCalMonth]} ${shiftCalYear}</strong><button type="button" onclick="changeWorkerShiftMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div>`;
 }
 
+function openWorkerWorkModal() {
+  const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
+  openModal(`<h3>➕ Сдать работу или смену</h3>
+    <select id="sw-obj" onchange="onWorkerObjChange()">${activeObjs.length ? activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('') : '<option value="">Нет активных объектов</option>'}</select>
+    <select id="sw-stage"></select>
+    <select id="sw-mode" onchange="toggleWorkerWorkMode()"><option value="piece">Сдельно (по прайсу)</option><option value="shift">📅 Смена (оклад за день)</option></select>
+    <div id="sw-piece-box">
+      <select id="sw-wt">${wTypes.map(w => `<option value="${w.id}">${w.name} (${w.rate} ₽/${w.unit || 'шт'})</option>`).join('')}</select>
+      <input id="sw-qty" type="number" step="any" placeholder="Количество">
+    </div>
+    <div id="sw-shift-box" class="hidden">
+      <div id="sw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
+      <div id="sw-shift-info" style="font-weight:bold;color:#059669;font-size:13px;margin-bottom:6px;"></div>
+      <input id="sw-shift-note" placeholder="Комментарий к сменам (необязательно)">
+    </div>
+    <div class="row"><button onclick="submitWorkerWork()" class="btn-green">Отправить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  onWorkerObjChange();
+}
+
 async function submitWorkerWork() {
   const oid = Number(document.getElementById('sw-obj')?.value || 0);
   const sid = Number(document.getElementById('sw-stage')?.value || 0);
@@ -570,6 +589,7 @@ async function submitWorkerWork() {
     const comment = ['Даты: ' + daysList.join(', '), note].filter(Boolean).join(' · ');
     await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: 'Смена (оклад за день)', unit: 'смена', qty: daysList.length, rate, total: daysList.length * rate, comment, status: 'pending' });
     shiftSelectedDates = new Set([new Date().toISOString().slice(0, 10)]);
+    closeModal();
     return await refresh();
   }
 
@@ -580,25 +600,20 @@ async function submitWorkerWork() {
   const rate = Number(w.rate || 0), cRate = Number(w.client_rate || 0);
   await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: w.name, unit: w.unit || 'шт', qty, rate, total: qty * rate, comment: '', status: 'pending' });
   await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: w.name, unit: w.unit || 'шт', qty, cost_price: rate, client_price: cRate });
+  closeModal();
   await refresh();
 }
+
 let journalTypeFilter = 'all';
 function setJournalTypeFilter(t) { journalTypeFilter = t; renderStaffWorkJournal(); }
 
 function showSalTab(t) {
   curSalTab = t;
-  const isWorker = user && user.role === 'worker';
-  const nav = document.getElementById('nav-salary');
-  if (nav) nav.classList.toggle('hidden', isWorker);
-  if (isWorker) {
-    document.getElementById('s-sec-pays')?.classList.remove('hidden');
-    document.getElementById('s-sec-journal')?.classList.add('hidden');
-  } else {
-    ['pays', 'journal'].forEach(x => {
-      document.getElementById('s-sec-' + x)?.classList.toggle('hidden', x !== t);
-      document.getElementById('ns-' + x)?.classList.toggle('active', x === t);
-    });
-  }
+  document.getElementById('nav-salary')?.classList.remove('hidden');
+  ['pays', 'journal'].forEach(x => {
+    document.getElementById('s-sec-' + x)?.classList.toggle('hidden', x !== t);
+    document.getElementById('ns-' + x)?.classList.toggle('active', x === t);
+  });
   renderSalaryMod();
 }
 
@@ -750,31 +765,20 @@ async function saveQuickWork() {
 }
 function renderSalaryMod() {
   const isWorker = user.role === 'worker', isForeman = user.role === 'foreman', isAdmin = user.role === 'admin';
-  document.getElementById('s-worker-form')?.classList.toggle('hidden', !isWorker);
-  document.getElementById('s-worker-summary')?.classList.toggle('hidden', !isWorker);
-  document.getElementById('s-worker-logs')?.classList.toggle('hidden', !isWorker);
+  document.getElementById('s-worker-form')?.classList.add('hidden');
+  document.getElementById('s-worker-summary')?.classList.toggle('hidden', !isWorker || curSalTab !== 'pays');
+  document.getElementById('s-worker-logs')?.classList.add('hidden');
   document.getElementById('s-approve-box').classList.toggle('hidden', !isAdmin && !isForeman);
   document.getElementById('s-debt-box').classList.toggle('hidden', !isAdmin);
   document.getElementById('s-history-box').classList.remove('hidden');
 
-  if (isWorker) {
-    const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
-    document.getElementById('s-worker-form').innerHTML = `<h3>➕ Сдать работу или смену</h3>
-      <select id="sw-obj" onchange="onWorkerObjChange()">${activeObjs.length ? activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('') : '<option value="">Нет активных объектов</option>'}</select>
-      <select id="sw-stage"></select>
-      <select id="sw-mode" onchange="toggleWorkerWorkMode()"><option value="piece">Сдельно (по прайсу)</option><option value="shift">📅 Смена (оклад за день)</option></select>
-      <div id="sw-piece-box">
-        <select id="sw-wt">${wTypes.map(w => `<option value="${w.id}">${w.name} (${w.rate} ₽/${w.unit || 'шт'})</option>`).join('')}</select>
-        <input id="sw-qty" type="number" step="any" placeholder="Количество">
-      </div>
-      <div id="sw-shift-box" class="hidden">
-        <div id="sw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
-        <div id="sw-shift-info" style="font-weight:bold;color:#059669;font-size:13px;margin-bottom:6px;"></div>
-        <input id="sw-shift-note" placeholder="Комментарий к сменам (необязательно)">
-      </div>
-      <button onclick="submitWorkerWork()" class="btn-green">Отправить на проверку</button>`;
-    onWorkerObjChange();
+  const fabWork = document.getElementById('fab-add-work');
+  if (fabWork) fabWork.setAttribute('onclick', isWorker ? 'openWorkerWorkModal()' : 'openQuickWorkModal()');
 
+  const filterCard = document.querySelector('#s-sec-journal > .card');
+  if (filterCard) filterCard.classList.toggle('hidden', isWorker);
+
+  if (isWorker) {
     const myLogs = wLogs.filter(w => Number(w.employee_id) === Number(user.id));
     const earned = myLogs.filter(w => w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
     const pendingSum = myLogs.filter(w => w.status === 'pending').reduce((s, w) => s + Number(w.total || 0), 0);
@@ -787,12 +791,12 @@ function renderSalaryMod() {
       <div class="list-row"><span>Выплачено:</span><strong style="color:#059669;">${paid.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="list-row"><strong>Остаток к выплате:</strong><strong style="color:${debt > 0 ? '#e11d48' : '#059669'};font-size:15px;">${debt.toLocaleString('ru-RU')} ₽</strong></div>`;
 
-    document.getElementById('s-worker-logs').innerHTML = `<h3>📋 Журнал моих работ и смен</h3>` + (myLogs.slice(0, 40).map(w => {
+    document.getElementById('s-journal-list').innerHTML = `<div class="card"><h3>📋 Журнал моих работ и смен</h3>` + (myLogs.slice(0, 50).map(w => {
       const ob = objs.find(o => Number(o.id) === Number(w.object_id)), st = stages.find(s => Number(s.id) === Number(w.stage_id));
       const dt = w.created_at ? new Date(w.created_at).toLocaleDateString('ru-RU') : '';
       const badge = w.status === 'approved' ? '<span class="badge done">Подтверждено</span>' : '<span class="badge wait_pay">На проверке</span>';
       return `<div class="list-row"><div><strong>${w.work_name}</strong> (${w.qty} ${w.unit || 'шт'}) · <strong>${Number(w.total || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${dt}${ob ? ' · ' + ob.name : ''}${st ? ' · ' + st.name : ''}${w.comment ? ' · ' + w.comment : ''}</small></div>${badge}</div>`;
-    }).join('') || '<div style="font-size:12px;color:#94a3b8;">Записей пока нет</div>');
+    }).join('') || '<div style="font-size:12px;color:#94a3b8;">Записей пока нет</div>') + `</div>`;
   }
 
   if (isAdmin || isForeman) {

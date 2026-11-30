@@ -434,23 +434,132 @@ let payVisibleLimit = 20;
 function resetPayLimit() { payVisibleLimit = 20; }
 function showMorePays() { payVisibleLimit += 20; renderSalaryMod(); }
 
+function onWorkerObjChange() {
+  const oid = Number(document.getElementById('sw-obj')?.value || 0);
+  const stSel = document.getElementById('sw-stage');
+  if (!stSel) return;
+  const list = stages.filter(s => Number(s.object_id) === oid && s.status !== 'done');
+  stSel.innerHTML = list.length
+    ? list.map(s => `<option value="${s.id}">${s.name}</option>`).join('')
+    : '<option value="">Нет активных этапов</option>';
+}
+
+function toggleWorkerWorkMode() {
+  const mode = document.getElementById('sw-mode')?.value || 'piece';
+  document.getElementById('sw-piece-box')?.classList.toggle('hidden', mode !== 'piece');
+  document.getElementById('sw-shift-box')?.classList.toggle('hidden', mode !== 'shift');
+  if (mode === 'shift') { renderWorkerShiftCal(); updateWorkerShiftInfo(); }
+}
+
+function changeWorkerShiftMonth(d) {
+  shiftCalMonth += d;
+  if (shiftCalMonth < 0) { shiftCalMonth = 11; shiftCalYear--; }
+  if (shiftCalMonth > 11) { shiftCalMonth = 0; shiftCalYear++; }
+  renderWorkerShiftCal();
+}
+
+function toggleWorkerShiftDate(iso) {
+  if (shiftSelectedDates.has(iso)) shiftSelectedDates.delete(iso);
+  else shiftSelectedDates.add(iso);
+  renderWorkerShiftCal();
+  updateWorkerShiftInfo();
+}
+
+function updateWorkerShiftInfo() {
+  const info = document.getElementById('sw-shift-info');
+  if (!info) return;
+  const cnt = shiftSelectedDates.size;
+  const rate = user.salary_type === 'day' ? Number(user.base_salary || 0) : 0;
+  info.textContent = `Выбрано смен: ${cnt}${rate > 0 ? ` × ${rate.toLocaleString('ru-RU')} ₽ = ${(cnt * rate).toLocaleString('ru-RU')} ₽` : ''}`;
+}
+
+function renderWorkerShiftCal() {
+  const box = document.getElementById('sw-cal-box');
+  if (!box) return;
+  const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const firstDay = (new Date(shiftCalYear, shiftCalMonth, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(shiftCalYear, shiftCalMonth + 1, 0).getDate();
+  let grid = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(d => `<div style="text-align:center;font-size:11px;color:#64748b;font-weight:bold;">${d}</div>`).join('');
+  for (let i = 0; i < firstDay; i++) grid += '<div></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${shiftCalYear}-${String(shiftCalMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const active = shiftSelectedDates.has(iso);
+    grid += `<button type="button" onclick="toggleWorkerShiftDate('${iso}')" style="margin:0;padding:6px 0;font-size:12px;border-radius:8px;background:${active ? '#059669' : '#fff'};color:${active ? '#fff' : '#1e293b'};border:1px solid ${active ? '#059669' : '#cbd5e1'};">${d}</button>`;
+  }
+  box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="changeWorkerShiftMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[shiftCalMonth]} ${shiftCalYear}</strong><button type="button" onclick="changeWorkerShiftMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div>`;
+}
+
+async function submitWorkerWork() {
+  const oid = Number(document.getElementById('sw-obj')?.value || 0);
+  const sid = Number(document.getElementById('sw-stage')?.value || 0);
+  const mode = document.getElementById('sw-mode')?.value || 'piece';
+  if (!oid || !sid) return alert('Выберите объект и активный этап');
+
+  if (mode === 'shift') {
+    const daysList = Array.from(shiftSelectedDates).sort();
+    if (!daysList.length) return alert('Выберите хотя бы один день в календаре');
+    const rate = user.salary_type === 'day' ? Number(user.base_salary || 0) : 0;
+    const note = document.getElementById('sw-shift-note')?.value.trim() || '';
+    const comment = ['Даты: ' + daysList.join(', '), note].filter(Boolean).join(' · ');
+    await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: 'Смена (оклад за день)', unit: 'смена', qty: daysList.length, rate, total: daysList.length * rate, comment, status: 'pending' });
+    shiftSelectedDates = new Set([new Date().toISOString().slice(0, 10)]);
+    return await refresh();
+  }
+
+  const wid = Number(document.getElementById('sw-wt')?.value || 0);
+  const qty = Number(document.getElementById('sw-qty')?.value || 0);
+  const w = wTypes.find(x => Number(x.id) === wid);
+  if (!w || qty <= 0) return alert('Выберите вид работы и укажите количество');
+  const rate = Number(w.rate || 0), cRate = Number(w.client_rate || 0);
+  await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: w.name, unit: w.unit || 'шт', qty, rate, total: qty * rate, comment: '', status: 'pending' });
+  await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: w.name, unit: w.unit || 'шт', qty, cost_price: rate, client_price: cRate });
+  await refresh();
+}
 function renderSalaryMod() {
   const isWorker = user.role === 'worker', isForeman = user.role === 'foreman', isAdmin = user.role === 'admin';
-  document.getElementById('s-worker-summary').classList.toggle('hidden', !isWorker);
+  document.getElementById('s-worker-form')?.classList.toggle('hidden', !isWorker);
+  document.getElementById('s-worker-summary')?.classList.toggle('hidden', !isWorker);
+  document.getElementById('s-worker-logs')?.classList.toggle('hidden', !isWorker);
   document.getElementById('s-approve-box').classList.toggle('hidden', !isAdmin && !isForeman);
   document.getElementById('s-debt-box').classList.toggle('hidden', !isAdmin);
   document.getElementById('s-history-box').classList.remove('hidden');
 
   if (isWorker) {
-    const earned = wLogs.filter(w => Number(w.employee_id) === Number(user.id) && w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
-    const pendingSum = wLogs.filter(w => Number(w.employee_id) === Number(user.id) && w.status === 'pending').reduce((s, w) => s + Number(w.total || 0), 0);
+    const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
+    document.getElementById('s-worker-form').innerHTML = `<h3>➕ Сдать работу или смену</h3>
+      <select id="sw-obj" onchange="onWorkerObjChange()">${activeObjs.length ? activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('') : '<option value="">Нет активных объектов</option>'}</select>
+      <select id="sw-stage"></select>
+      <select id="sw-mode" onchange="toggleWorkerWorkMode()"><option value="piece">Сдельно (по прайсу)</option><option value="shift">📅 Смена (оклад за день)</option></select>
+      <div id="sw-piece-box">
+        <select id="sw-wt">${wTypes.map(w => `<option value="${w.id}">${w.name} (${w.rate} ₽/${w.unit || 'шт'})</option>`).join('')}</select>
+        <input id="sw-qty" type="number" step="any" placeholder="Количество">
+      </div>
+      <div id="sw-shift-box" class="hidden">
+        <div id="sw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
+        <div id="sw-shift-info" style="font-weight:bold;color:#059669;font-size:13px;margin-bottom:6px;"></div>
+        <input id="sw-shift-note" placeholder="Комментарий к сменам (необязательно)">
+      </div>
+      <button onclick="submitWorkerWork()" class="btn-green">Отправить на проверку</button>`;
+    onWorkerObjChange();
+
+    const myLogs = wLogs.filter(w => Number(w.employee_id) === Number(user.id));
+    const earned = myLogs.filter(w => w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
+    const pendingSum = myLogs.filter(w => w.status === 'pending').reduce((s, w) => s + Number(w.total || 0), 0);
     const paid = salPays.filter(p => Number(p.employee_id) === Number(user.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
     const debt = earned - paid;
+
     document.getElementById('s-worker-summary').innerHTML = `<h3>💰 Мой баланс по ЗП</h3>
       <div class="list-row"><span>Подтверждено (начислено):</span><strong>${earned.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="list-row"><span>На проверке у прораба:</span><strong style="color:#d97706;">${pendingSum.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="list-row"><span>Выплачено:</span><strong style="color:#059669;">${paid.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="list-row"><strong>Остаток к выплате:</strong><strong style="color:${debt > 0 ? '#e11d48' : '#059669'};font-size:15px;">${debt.toLocaleString('ru-RU')} ₽</strong></div>`;
+
+    document.getElementById('s-worker-logs').innerHTML = `<h3>📋 Журнал моих работ и смен</h3>` + (myLogs.slice(0, 40).map(w => {
+      const ob = objs.find(o => Number(o.id) === Number(w.object_id)), st = stages.find(s => Number(s.id) === Number(w.stage_id));
+      const dt = w.created_at ? new Date(w.created_at).toLocaleDateString('ru-RU') : '';
+      const badge = w.status === 'approved' ? '<span class="badge done">Подтверждено</span>' : '<span class="badge wait_pay">На проверке</span>';
+      return `<div class="list-row"><div><strong>${w.work_name}</strong> (${w.qty} ${w.unit || 'шт'}) · <strong>${Number(w.total || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${dt}${ob ? ' · ' + ob.name : ''}${st ? ' · ' + st.name : ''}${w.comment ? ' · ' + w.comment : ''}</small></div>${badge}</div>`;
+    }).join('') || '<div style="font-size:12px;color:#94a3b8;">Записей пока нет</div>');
   }
 
   if (isAdmin || isForeman) {

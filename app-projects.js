@@ -210,22 +210,21 @@ async function confirmCompleteStage(stageId) {
     const actualRet = Math.min(retQty, curQty);
     const newItemQty = Math.max(0, curQty - actualRet);
 
-    if (newItemQty > 0) await api('stage_items', 'PATCH', { qty: newItemQty }, `?id=eq.${item.id}`);
-    else await api('stage_items', 'DELETE', null, `?id=eq.${item.id}`);
+    if (newItemQty > 0) await api(`stage_items?id=eq.${item.id}`, 'PATCH', { qty: newItemQty });
+    else await api(`stage_items?id=eq.${item.id}`, 'DELETE');
 
     const cItem = cons.find(x => x.name.trim().toLowerCase() === item.name.trim().toLowerCase());
     if (cItem) {
       const nextStockQty = (Number(cItem.qty) || 0) + actualRet;
       const stockPrice = Number(cItem.price) || Number(item.cost_price) || 0;
-      await api('consumables', 'PATCH', { qty: nextStockQty, price: stockPrice }, `?id=eq.${cItem.id}`);
-      await api('tool_logs', 'POST', { employee_id: user.id, object_id: st?.object_id || curObjId, action: `Возврат остатка (${actualRet} ${item.unit || 'шт'}) — ${item.name}`, comment: `Этап: ${st?.name || stageId}` });
+      await api(`consumables?id=eq.${cItem.id}`, 'PATCH', { qty: nextStockQty, price: stockPrice });
     } else {
       const stockPrice = Number(item.cost_price) || 0;
       await api('consumables', 'POST', { name: item.name, qty: actualRet, unit: item.unit || 'шт', price: stockPrice });
-      await api('tool_logs', 'POST', { employee_id: user.id, object_id: st?.object_id || curObjId, action: `Возврат остатка (${actualRet} ${item.unit || 'шт'}) — ${item.name}`, comment: `Этап: ${st?.name || stageId}` });
     }
+    await api('logs', 'POST', { employee_id: user.id, object_id: st?.object_id || curObjId, action: `Возврат остатка (${actualRet} ${item.unit || 'шт'}) — ${item.name}`, comment: `Этап: ${st?.name || stageId}` });
   }
-  await api('stages', 'PATCH', { status: 'done' }, `?id=eq.${stageId}`);
+  await api(`object_stages?id=eq.${stageId}`, 'PATCH', { status: 'done' });
   document.getElementById('stage-close-modal')?.remove();
   await refresh();
 }

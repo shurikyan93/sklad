@@ -863,8 +863,67 @@ function editPayModal(id) { const p = salPays.find(x => Number(x.id) === Number(
 async function updatePay(id) { await api('salary_payments?id=eq.' + id, 'PATCH', { amount: Number(document.getElementById('epm-amt').value) || 0, pay_date: document.getElementById('epm-date').value, comment: document.getElementById('epm-note').value.trim() }); closeModal(); await refresh(); }
 async function delPay(id) { if (!confirm('Удалить выплату?')) return; await api('salary_payments?id=eq.' + id, 'DELETE'); await refresh(); }
 
+let ohCalYear = new Date().getFullYear(), ohCalMonth = new Date().getMonth(), ohDateFrom = '', ohDateTo = '';
+
+function updateOhDateLabel() {
+  const lbl = document.getElementById('oh-date-lbl');
+  if (!lbl) return;
+  lbl.textContent = (!ohDateFrom && !ohDateTo)
+    ? '📅 Весь период'
+    : (ohDateFrom && (!ohDateTo || ohDateFrom === ohDateTo))
+      ? `📅 ${ohDateFrom}`
+      : `📅 ${ohDateFrom || '...'} — ${ohDateTo || '...'}`;
+}
+
+function toggleOhCal() {
+  const box = document.getElementById('oh-cal-box');
+  if (!box) return;
+  box.classList.toggle('hidden');
+  if (!box.classList.contains('hidden')) renderOhCal();
+}
+
+function changeOhCalMonth(d) {
+  ohCalMonth += d;
+  if (ohCalMonth < 0) { ohCalMonth = 11; ohCalYear--; }
+  if (ohCalMonth > 11) { ohCalMonth = 0; ohCalYear++; }
+  renderOhCal();
+}
+
+function pickOhDate(iso) {
+  if (!ohDateFrom || (ohDateFrom && ohDateTo)) { ohDateFrom = iso; ohDateTo = ''; }
+  else if (iso < ohDateFrom) { ohDateTo = ohDateFrom; ohDateFrom = iso; }
+  else { ohDateTo = iso; }
+  updateOhDateLabel();
+  renderOhCal();
+  renderOverheads();
+}
+
+function clearOhDates() {
+  ohDateFrom = ''; ohDateTo = '';
+  updateOhDateLabel();
+  renderOhCal();
+  renderOverheads();
+}
+
+function renderOhCal() {
+  const box = document.getElementById('oh-cal-box');
+  if (!box) return;
+  const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const firstDay = (new Date(ohCalYear, ohCalMonth, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(ohCalYear, ohCalMonth + 1, 0).getDate();
+  let grid = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(d => `<div style="text-align:center;font-size:11px;color:#64748b;font-weight:bold;">${d}</div>`).join('');
+  for (let i = 0; i < firstDay; i++) grid += '<div></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${ohCalYear}-${String(ohCalMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const inSel = (ohDateFrom && iso === ohDateFrom) || (ohDateTo && iso === ohDateTo) || (ohDateFrom && ohDateTo && iso > ohDateFrom && iso < ohDateTo);
+    grid += `<button type="button" onclick="pickOhDate('${iso}')" style="margin:0;padding:6px 0;font-size:12px;border-radius:8px;background:${inSel ? '#7c3aed' : '#fff'};color:${inSel ? '#fff' : '#1e293b'};border:1px solid ${inSel ? '#7c3aed' : '#cbd5e1'};">${d}</button>`;
+  }
+  box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="changeOhCalMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[ohCalMonth]} ${ohCalYear}</strong><button type="button" onclick="changeOhCalMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div><div class="row" style="justify-content:space-between;margin-top:8px;"><button type="button" onclick="clearOhDates()" class="btn-sm btn-dark">Сбросить даты</button><button type="button" onclick="toggleOhCal()" class="btn-sm btn-green">Готово</button></div>`;
+}
+
 function renderOverheads() {
-  const from = document.getElementById('oh-from')?.value || '', to = document.getElementById('oh-to')?.value || '';
+  updateOhDateLabel();
+  const from = ohDateFrom, to = ohDateTo || ohDateFrom;
   const inRange = d => { if (!d) return true; const day = String(d).slice(0, 10); return (!from || day >= from) && (!to || day <= to); };
   const periodOh = overheads.filter(o => inRange(o.expense_date || o.created_at));
   const cats = ['Бензин/ГСМ', 'Аренда гаража', 'Расходы на авто', 'Спецодежда', 'Ремонт инструмента', 'Прочее'];
@@ -876,6 +935,7 @@ function renderOverheads() {
   const filtered = periodOh.filter(o => !q || (o.category || '').toLowerCase().includes(q) || (o.comment || '').toLowerCase().includes(q));
   document.getElementById('oh-list').innerHTML = filtered.map(o => `<div class="list-row"><div><strong>${o.category}</strong> · <strong>${Number(o.amount).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${o.expense_date || ''} ${o.comment ? '· ' + o.comment : ''}</small></div><div class="row"><button onclick="editOverheadModal(${o.id})" class="btn-sm">✏️</button><button onclick="delOverhead(${o.id})" class="btn-sm btn-red">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">Расходов не найдено</div>';
 }
+
 
 function openAddOverheadModal() {
   const cats = ['Бензин/ГСМ', 'Аренда гаража', 'Расходы на авто', 'Спецодежда', 'Ремонт инструмента', 'Прочее'];

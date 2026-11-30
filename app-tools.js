@@ -79,20 +79,27 @@ function renderToolsMod() {
         <span class="badge ${status}">${st[status] || 'На складе'}</span>
       </div>`;
     }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Ничего не найдено</div>';
-    } else if (curToolTab === 'cons') {
+      } else if (curToolTab === 'cons') {
     const q = (document.getElementById('c-search')?.value || '').trim().toLowerCase();
     const list = cons.filter(c => !q || c.name.toLowerCase().includes(q));
-    const totalStockSum = list.reduce((s, c) => s + (Number(c.qty) || 0) * (Number(c.price) || 0), 0);
-    const sumEl = document.getElementById('c-total-sum');
-    if (sumEl) sumEl.textContent = `${totalStockSum.toLocaleString('ru-RU')} ₽`;
+    const totalBox = document.getElementById('c-total-box');
+    if (totalBox) totalBox.classList.toggle('hidden', !isStaff);
+
+    if (isStaff) {
+      const totalStockSum = list.reduce((s, c) => s + (Number(c.qty) || 0) * (Number(c.price) || 0), 0);
+      const sumEl = document.getElementById('c-total-sum');
+      if (sumEl) sumEl.textContent = `${totalStockSum.toLocaleString('ru-RU')} ₽`;
+    }
 
     document.getElementById('c-list').innerHTML = list.map(c => {
       const pr = Number(c.price) || 0;
       const rowSum = (Number(c.qty) || 0) * pr;
+      const priceSub = isStaff
+        ? `<br><small style="color:#64748b;">Цена: ${pr > 0 ? pr.toLocaleString('ru-RU') + ' ₽/' + (c.unit || 'шт') : 'не указана'}${rowSum > 0 ? ' · Сумма: <strong style="color:#1e293b;">' + rowSum.toLocaleString('ru-RU') + ' ₽</strong>' : ''}</small>`
+        : '';
       return `<div class="list-row" style="cursor:pointer;" onclick="openConsCard(${c.id})">
         <div style="padding-right:8px;">
-          <strong>${c.name}</strong><br>
-          <small style="color:#64748b;">Цена: ${pr > 0 ? pr.toLocaleString('ru-RU') + ' ₽/' + (c.unit || 'шт') : 'не указана'}${rowSum > 0 ? ' · Сумма: <strong style="color:#1e293b;">' + rowSum.toLocaleString('ru-RU') + ' ₽</strong>' : ''}</small>
+          <strong>${c.name}</strong>${priceSub}
         </div>
         <span class="badge ${Number(c.qty) > 0 ? 'stock' : 'repair'}">${c.qty} ${c.unit || 'шт'}</span>
       </div>`;
@@ -176,19 +183,24 @@ function openToolCard(id) {
     <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong style="color:#2563eb;">${code}</strong><button onclick="closeModal()" class="btn-sm" style="background:#e2e8f0;color:#000;">✕</button></div>
     <h3 style="margin-bottom:6px;">${t.name}</h3>
     ${t.photo_url ? `<img src="${t.photo_url}" class="thumb">` : ''}
+      const isStaff = user.role === 'admin' || user.role === 'foreman';
+  openModal(`
+    <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong style="color:#2563eb;">${code}</strong><button onclick="closeModal()" class="btn-sm" style="background:#e2e8f0;color:#000;">✕</button></div>
+    <h3 style="margin-bottom:6px;">${t.name}</h3>
+    ${t.photo_url ? `<img src="${t.photo_url}" class="thumb">` : ''}
     <p style="font-size:13px;color:#475569;margin-bottom:10px;">
       Место: <strong>${place}</strong> · У кого: <strong>${h ? h.name : 'Никого'}</strong><br>
-      Поступил: <strong>${dtText}</strong> · Стоимость: <strong>${prText}</strong>${t.serial_number ? '<br>S/N: ' + t.serial_number : ''}
+      Поступил: <strong>${dtText}</strong>${isStaff ? ` · Стоимость: <strong>${prText}</strong>` : ''}${t.serial_number ? '<br>S/N: ' + t.serial_number : ''}
     </p>
     ${actions}
     ${user.role === 'admin' ? `<div class="row" style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;">
       <button onclick="editToolModal(${id})" class="btn-dark btn-sm" style="flex:1;">✏️ Редактировать</button>
       <button onclick="delTool(${id})" class="btn-red btn-sm" style="flex:1;">🗑️ Удалить</button>
     </div>` : ''}
-    <div style="text-align:center;margin-top:12px;">
+    ${isStaff ? `<div style="text-align:center;margin-top:12px;">
       <img src="${makeQR(code)}" style="width:110px;height:110px;border:1px solid #cbd5e1;padding:4px;border-radius:8px;">
       <div style="margin-top:6px;"><button onclick="printOneQR(${id})" class="btn-dark btn-sm">🖨️ Печать QR</button></div>
-    </div>
+    </div>` : ''}
   `);
 }
 

@@ -49,6 +49,11 @@ function renderToolsMod() {
   const addC = document.getElementById('c-admin-add');
   if (addT) addT.classList.toggle('hidden', !isAdmin);
   if (addC) addC.classList.toggle('hidden', !isStaff);
+  const scBar = document.getElementById('sc-mode-bar');
+  const scPrint = document.getElementById('sc-print-box');
+  if (scBar) scBar.classList.toggle('hidden', !isStaff);
+  if (scPrint) scPrint.classList.toggle('hidden', !isStaff);
+  if (!isStaff && typeof setScanMode === 'function') setScanMode('single');
 
   if (curToolTab === 'tools') {
     ['all', 'stock', 'work', 'repair'].forEach(f => {

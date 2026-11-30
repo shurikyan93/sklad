@@ -230,20 +230,24 @@
   </div>
 
   <!-- МОДУЛЬ 2: ОБЪЕКТЫ, ЭТАПЫ И СМЕТА -->
+    <!-- МОДУЛЬ 2: ОБЪЕКТЫ, ЭТАПЫ И СМЕТА -->
   <div id="mod-projects" class="hidden">
     <div id="p-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
-        <div id="p-view-list">
+
+    <div id="p-view-list">
       <div class="card" style="padding:10px;">
-        <input id="p-search" placeholder="🔍 Поиск объекта по названию..." oninput="renderProjList()" style="margin-bottom:8px;">
-          <div class="row">
+        <input id="p-search" placeholder="🔍 Поиск объекта..." oninput="renderProjList()" style="margin-bottom:8px;">
+        <div class="row">
           <button onclick="setProjFilter('all')" class="btn-sm" style="flex:1;">Все</button>
           <button onclick="setProjFilter('work')" class="btn-sm btn-green" style="flex:1;">В работе</button>
           <button onclick="setProjFilter('done')" class="btn-sm btn-dark" style="flex:1;">Завершены</button>
         </div>
       </div>
       <div id="p-list"></div>
+      <button id="fab-add-obj" onclick="openAddObjModal()" class="hidden" title="Добавить объект" style="position:fixed;right:18px;bottom:22px;width:56px;height:56px;border-radius:50%;background:#2563eb;color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(37,99,235,.45);z-index:900;margin:0;padding:0;display:flex;align-items:center;justify-content:center;">+</button>
     </div>
-        <div id="p-view-stages" class="hidden"></div>
+
+    <div id="p-view-stages" class="hidden"></div>
     <div id="p-view-stage-detail" class="hidden"></div>
   </div>
 
@@ -330,71 +334,55 @@
     <div id="rep-summary" class="card"></div>
   </div>
 
-  <!-- МОДУЛЬ 6: СПРАВОЧНИКИ -->
+    <!-- МОДУЛЬ 6: СПРАВОЧНИКИ -->
   <div id="mod-references" class="hidden">
     <div id="ref-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
-    <div class="card">
-      <details open>
-        <summary style="font-weight:bold;cursor:pointer;">👷 Сотрудники и оклады</summary>
-        <div style="margin-top:10px;">
-          <input id="ref-emp-name" placeholder="ФИО сотрудника">
-          <div class="row">
-            <input id="ref-emp-pin" placeholder="ПИН-код">
-            <select id="ref-emp-role">
-              <option value="worker">Монтажник</option>
-              <option value="foreman">Прораб</option>
-              <option value="admin">Руководитель</option>
-            </select>
-          </div>
-          <div class="row">
-            <select id="ref-emp-saltype">
-              <option value="month">Оклад в месяц</option>
-              <option value="day">Оклад в день (смена)</option>
-            </select>
-            <input id="ref-emp-sal" type="number" placeholder="Сумма оклада, ₽">
-          </div>
-          <button onclick="addEmp()" class="btn-green">Добавить сотрудника</button>
-          <div id="ref-emp-list" style="margin-top:8px;"></div>
+
+    <div id="ref-sec-emps" class="card">
+      <h3>👷 Сотрудники и оклады</h3>
+      <div style="margin-top:10px;">
+        <input id="ref-emp-name" placeholder="ФИО сотрудника">
+        <div class="row">
+          <input id="ref-emp-pin" placeholder="ПИН-код">
+          <select id="ref-emp-role">
+            <option value="worker">Монтажник</option>
+            <option value="foreman">Прораб</option>
+            <option value="admin">Руководитель</option>
+          </select>
         </div>
-      </details>
+        <div class="row">
+          <select id="ref-emp-saltype">
+            <option value="month">Оклад в месяц</option>
+            <option value="day">Оклад в день (смена)</option>
+          </select>
+          <input id="ref-emp-sal" type="number" placeholder="Сумма оклада, ₽">
+        </div>
+        <button onclick="addEmp()" class="btn-green">Добавить сотрудника</button>
+        <div id="ref-emp-list" style="margin-top:10px;"></div>
+      </div>
     </div>
 
-    <div class="card">
-      <details>
-        <summary style="font-weight:bold;cursor:pointer;">🏢 Объекты</summary>
-        <div style="margin-top:10px;">
-          <div class="row">
-            <input id="ref-obj-name" placeholder="Название / адрес объекта">
-            <button onclick="addObj()" class="btn-sm btn-green" style="padding:10px 14px;">+</button>
-          </div>
-          <div id="ref-obj-list"></div>
+    <div id="ref-sec-price" class="card hidden">
+      <h3>📑 Прайс-лист на работы</h3>
+      <div style="margin-top:10px;">
+        <input id="ref-wt-name" placeholder="Наименование работы">
+        <div class="row">
+          <select id="ref-wt-unit">
+            <option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option>
+            <option value="комплекс">комплекс</option><option value="услуга">услуга</option>
+            <option value="выезд">выезд</option><option value="пролет">пролет</option>
+          </select>
+          <input id="ref-wt-rate" type="number" placeholder="ЗП работнику, ₽">
+          <input id="ref-wt-client" type="number" placeholder="Цена заказчику, ₽">
         </div>
-      </details>
-    </div>
-
-    <div class="card">
-      <details>
-        <summary style="font-weight:bold;cursor:pointer;">📑 Прайс-лист на работы</summary>
-        <div style="margin-top:10px;">
-          <input id="ref-wt-name" placeholder="Наименование работы">
-          <div class="row">
-            <select id="ref-wt-unit">
-              <option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option>
-              <option value="комплекс">комплекс</option><option value="услуга">услуга</option>
-              <option value="выезд">выезд</option><option value="пролет">пролет</option>
-            </select>
-            <input id="ref-wt-rate" type="number" placeholder="ЗП работнику, ₽">
-            <input id="ref-wt-client" type="number" placeholder="Цена заказчику, ₽">
-          </div>
-          <div class="row">
-            <button onclick="addWorkType()" class="btn-green">Добавить</button>
-            <button onclick="downloadPriceTemplate()" class="btn-sm btn-amber">📥 Шаблон</button>
-            <label class="btn-sm btn-dark" style="cursor:pointer;border-radius:10px;">📤 Excel<input type="file" accept=".xlsx,.xls" class="hidden" onchange="importPriceExcel(this)"></label>
-          </div>
-          <input id="ref-wt-search" placeholder="🔍 Поиск по прайсу..." oninput="renderRefPriceList()" style="margin-top:6px;">
-          <div id="ref-wt-list" style="max-height:320px;overflow-y:auto;"></div>
+        <div class="row">
+          <button onclick="addWorkType()" class="btn-green">Добавить</button>
+          <button onclick="downloadPriceTemplate()" class="btn-sm btn-amber">📥 Шаблон</button>
+          <label class="btn-sm btn-dark" style="cursor:pointer;border-radius:10px;">📤 Excel<input type="file" accept=".xlsx,.xls" class="hidden" onchange="importPriceExcel(this)"></label>
         </div>
-      </details>
+        <input id="ref-wt-search" placeholder="🔍 Поиск по прайсу..." oninput="renderRefPriceList()" style="margin-top:6px;">
+        <div id="ref-wt-list"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -405,6 +393,12 @@
   <button id="nt-cons" class="nb-blue" onclick="showToolTab('cons')"><span>📦</span>Склад</button>
   <button id="nt-scan" class="nb-amber" onclick="showToolTab('scan')"><span>📷</span>Сканер</button>
   <button id="nt-logs" class="nb-purple" onclick="showToolTab('logs')"><span>📜</span>Журнал</button>
+</nav>
+
+<!-- НИЖНЯЯ ПАНЕЛЬ СПРАВОЧНИКОВ -->
+<nav id="nav-references" class="hidden">
+  <button id="nr-emps" class="nb-green active" onclick="showRefTab('emps')"><span>👷</span>Сотрудники</button>
+  <button id="nr-price" class="nb-blue" onclick="showRefTab('price')"><span>📑</span>Прайс-лист</button>
 </nav>
   
 <!-- МОДАЛЬНОЕ ОКНО -->

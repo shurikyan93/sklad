@@ -45,10 +45,10 @@ function renderToolsMod() {
   if (!user) return;
   const isAdmin = user.role === 'admin';
   const isStaff = isAdmin || user.role === 'foreman';
-  const addT = document.getElementById('t-admin-add');
-  const addC = document.getElementById('c-admin-add');
-  if (addT) addT.classList.toggle('hidden', !isAdmin);
-  if (addC) addC.classList.toggle('hidden', !isStaff);
+  const fabT = document.getElementById('fab-add-tool');
+  const fabC = document.getElementById('fab-add-cons');
+  if (fabT) fabT.classList.toggle('hidden', !isAdmin);
+  if (fabC) fabC.classList.toggle('hidden', !isStaff);
   const scBar = document.getElementById('sc-mode-bar');
   const scPrint = document.getElementById('sc-print-box');
   if (scBar) scBar.classList.toggle('hidden', !isStaff);
@@ -269,6 +269,16 @@ async function delTool(id) {
   closeModal(); await refresh();
 }
 
+afunction openAddToolModal() {
+  openModal(`<h3>🧰 Добавить инструмент</h3>
+    <input id="t-name" placeholder="Название (напр. Перфоратор Bosch)">
+    <input id="t-sn" placeholder="Серийный номер">
+    <div class="row"><input id="t-date" type="date" value="${new Date().toISOString().slice(0, 10)}" title="Дата поступления"><input id="t-cost" type="number" placeholder="Стоимость, ₽"></div>
+    <label style="font-size:12px;color:#64748b;">Фото инструмента:</label>
+    <input type="file" id="t-photo" accept="image/*">
+    <div class="row"><button id="btn-add-tool" onclick="addTool()" class="btn-green">Сохранить и создать QR</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
 async function addTool() {
   const name = document.getElementById('t-name').value.trim();
   const serial_number = document.getElementById('t-sn').value.trim();
@@ -279,13 +289,10 @@ async function addTool() {
   if (btn) btn.textContent = 'Сохранение...';
   const photo_url = await uploadToolPhoto('t-photo');
   await api('tools', 'POST', { name, serial_number, purchase_date, price, photo_url, status: 'stock', object_id: 1 });
-  document.getElementById('t-name').value = ''; document.getElementById('t-sn').value = '';
-  if (document.getElementById('t-date')) document.getElementById('t-date').value = '';
-  document.getElementById('t-cost').value = '';
-  if (document.getElementById('t-photo')) document.getElementById('t-photo').value = '';
-  if (btn) btn.textContent = 'Сохранить и создать QR';
+  closeModal();
   await refresh();
 }
+
 
 function openConsCard(id) {
   const c = cons.find(x => x.id === id);
@@ -350,12 +357,23 @@ async function consDel(id) {
   closeModal(); await refresh();
 }
 
+function openAddConsModal() {
+  openModal(`<h3>📦 Поступление / новый расходник</h3>
+    <input id="c-name" placeholder="Название (напр. Кабель ВВГнг 3x2.5)">
+    <div class="row"><input id="c-qty" type="number" step="any" placeholder="Кол-во"><input id="c-unit" placeholder="Ед. (м, шт, бухта)"></div>
+    <input id="c-price" type="number" step="any" placeholder="Цена за 1 ед., ₽">
+    <div class="row"><button onclick="addCons()" class="btn-green">Добавить на склад</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>
+    <div class="row" style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;">
+      <button onclick="downloadConsTemplate()" class="btn-sm btn-amber" style="flex:1;">📥 Шаблон Excel</button>
+      <label class="btn-sm btn-dark" style="flex:1;text-align:center;cursor:pointer;border-radius:10px;">📤 Загрузить Excel<input type="file" accept=".xlsx,.xls" class="hidden" onchange="importConsExcel(this)"></label>
+    </div>`);
+}
+
 async function addCons() {
   const name = document.getElementById('c-name').value.trim(), qty = Number(document.getElementById('c-qty').value) || 0, unit = document.getElementById('c-unit').value.trim() || 'шт', price = Number(document.getElementById('c-price')?.value) || 0;
   if (!name) return alert('Введите название');
   await api('consumables', 'POST', { name, qty, unit, price });
-  document.getElementById('c-name').value = ''; document.getElementById('c-qty').value = '';
-  if (document.getElementById('c-price')) document.getElementById('c-price').value = '';
+  closeModal();
   await refresh();
 }
 

@@ -187,12 +187,33 @@ function renderRefPriceList() {
   document.getElementById('ref-wt-list').innerHTML = list.map(w => `<div class="list-row"><div><strong>${w.name}</strong> <small style="color:#64748b;">(${w.unit || 'шт'})</small><br><small style="color:#059669;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ · Клиент: ${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</small></div><div class="row"><button onclick="editWorkTypeModal(${w.id})" class="btn-sm">✏️</button><button onclick="delWorkType(${w.id})" class="btn-sm btn-red">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Ничего не найдено</div>';
 }
 
+function openAddEmpModal() {
+  openModal(`<h3>👷 Новый сотрудник</h3>
+    <input id="ref-emp-name" placeholder="ФИО сотрудника">
+    <div class="row">
+      <input id="ref-emp-pin" placeholder="ПИН-код">
+      <select id="ref-emp-role">
+        <option value="worker">Монтажник</option>
+        <option value="foreman">Прораб</option>
+        <option value="admin">Руководитель</option>
+      </select>
+    </div>
+    <div class="row">
+      <select id="ref-emp-saltype">
+        <option value="month">Оклад в месяц</option>
+        <option value="day">Оклад в день (смена)</option>
+      </select>
+      <input id="ref-emp-sal" type="number" placeholder="Сумма оклада, ₽">
+    </div>
+    <div class="row"><button onclick="addEmp()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
 async function addEmp() {
   const name = document.getElementById('ref-emp-name').value.trim(), pin = document.getElementById('ref-emp-pin').value.trim();
   const role = document.getElementById('ref-emp-role').value, salary_type = document.getElementById('ref-emp-saltype').value, base_salary = Number(document.getElementById('ref-emp-sal').value) || 0;
   if (!name || !pin) return alert('Укажите ФИО и ПИН-код');
   await api('employees', 'POST', { name, pin, role, salary_type, base_salary });
-  document.getElementById('ref-emp-name').value = ''; document.getElementById('ref-emp-pin').value = ''; document.getElementById('ref-emp-sal').value = '';
+  closeModal();
   await refresh();
 }
 
@@ -203,16 +224,27 @@ function editEmpModal(id) {
 
 async function saveEmp(id) { await api('employees?id=eq.' + id, 'PATCH', { name: document.getElementById('ed-emp-name').value.trim(), pin: document.getElementById('ed-emp-pin').value.trim(), role: document.getElementById('ed-emp-role').value, salary_type: document.getElementById('ed-emp-stype').value, base_salary: Number(document.getElementById('ed-emp-sal').value) || 0 }); closeModal(); await refresh(); }
 async function delEmp(id) { if (confirm('Удалить сотрудника?')) { await api('employees?id=eq.' + id, 'DELETE'); await refresh(); } }
-async function addObj() { const name = document.getElementById('ref-obj-name').value.trim(); if (name) { await api('objects', 'POST', { name, is_active: true }); document.getElementById('ref-obj-name').value = ''; await refresh(); } }
-function editObjModal(id) { const o = objs.find(x => x.id === id); if (o) openModal(`<h3>✏️ Редактировать объект</h3><input id="ed-obj-name" value="${o.name}"><div class="row"><button onclick="saveObj(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`); }
-async function saveObj(id) { await api('objects?id=eq.' + id, 'PATCH', { name: document.getElementById('ed-obj-name').value.trim() }); closeModal(); await refresh(); }
-async function delObj(id) { if (confirm('Удалить объект?')) { await api('objects?id=eq.' + id, 'DELETE'); await refresh(); } }
+
+function openAddWorkTypeModal() {
+  openModal(`<h3>📑 Новая работа в прайсе</h3>
+    <input id="ref-wt-name" placeholder="Наименование работы">
+    <div class="row">
+      <select id="ref-wt-unit">
+        <option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option>
+        <option value="комплекс">комплекс</option><option value="услуга">услуга</option>
+        <option value="выезд">выезд</option><option value="пролет">пролет</option>
+      </select>
+      <input id="ref-wt-rate" type="number" placeholder="ЗП работнику, ₽">
+      <input id="ref-wt-client" type="number" placeholder="Цена заказчику, ₽">
+    </div>
+    <div class="row"><button onclick="addWorkType()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
 
 async function addWorkType() {
   const name = document.getElementById('ref-wt-name').value.trim(), unit = document.getElementById('ref-wt-unit').value, rate = Number(document.getElementById('ref-wt-rate').value) || 0, client_rate = Number(document.getElementById('ref-wt-client').value) || 0;
   if (!name) return alert('Укажите название работы');
   await api('work_types', 'POST', { name, unit, rate, client_rate });
-  document.getElementById('ref-wt-name').value = ''; document.getElementById('ref-wt-rate').value = ''; document.getElementById('ref-wt-client').value = '';
+  closeModal();
   await refresh();
 }
 

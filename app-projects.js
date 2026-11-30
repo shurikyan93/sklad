@@ -513,3 +513,6 @@ function exportReportExcel() {
   XLSX.utils.book_append_sheet(wb, ws, 'Отчёт');
   XLSX.writeFile(wb, 'Финансовый_отчет.xlsx');
 }
+async function delStageItem(id) { if (!confirm('Удалить позицию?')) return; await api('stage_items?id=eq.' + id, 'DELETE'); await refresh(); }
+async function addStagePay() { const amount = Number(document.getElementById('st-pay-amt').value) || 0, comment = document.getElementById('st-pay-note').value.trim(); if (amount <= 0) return alert('Укажите сумму оплаты'); await api('stage_payments', 'POST', { object_id: curObjId, stage_id: curStageId, amount, comment }); document.getElementById('st-pay-amt').value = ''; document.getElementById('st-pay-note').value = ''; await refresh(); }
+async function delStagePay(id) { if (!confirm('Удалить запись об оплате?')) return; await api('stage_payments?id=eq.' + id, 'DELETE'); await refresh(); }

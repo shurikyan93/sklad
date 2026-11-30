@@ -280,37 +280,25 @@
     </div>
   </div>
 
-  <!-- МОДУЛЬ 4: НАКЛАДНЫЕ РАСХОДЫ -->
+    <!-- МОДУЛЬ 4: НАКЛАДНЫЕ РАСХОДЫ -->
   <div id="mod-overhead" class="hidden">
-    <div id="o-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
+    <div id="oh-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
+
     <div class="card">
-      <h3>➕ Добавить расход</h3>
-      <select id="oh-cat">
-        <option value="Бензин/ГСМ">Бензин/ГСМ</option>
-        <option value="Аренда гаража">Аренда гаража</option>
-        <option value="Расходы на авто">Расходы на авто</option>
-        <option value="Спецодежда">Спецодежда</option>
-        <option value="Ремонт инструмента">Ремонт инструмента</option>
-        <option value="Прочее">Прочее</option>
-      </select>
-      <div class="row"><input id="oh-amount" type="number" placeholder="Сумма, ₽"><input id="oh-date" type="date"></div>
-      <input id="oh-note" placeholder="Комментарий (напр. Заправка Лукойл)">
-      <button onclick="addOverhead()" class="btn-purple">Сохранить расход</button>
-    </div>
-        <div class="card">
-      <h3>📊 Структура расходов</h3>
-      <div class="row" style="margin-bottom:8px;">
+      <h3>📊 Структура расходов за период</h3>
+      <div class="row" style="margin:8px 0;">
         <input id="oh-from" type="date" onchange="renderOverheads()" style="margin:0;">
         <input id="oh-to" type="date" onchange="renderOverheads()" style="margin:0;">
-        <button onclick="document.getElementById('oh-from').value='';document.getElementById('oh-to').value='';renderOverheads()" class="btn-sm btn-dark" style="padding:10px;">✕</button>
       </div>
       <div id="oh-chart"></div>
     </div>
+
     <div class="card">
-      <h3>📋 Список расходов</h3>
-      <input id="oh-search" placeholder="🔍 Поиск по категории или комментарию..." oninput="renderOverheads()">
+      <input id="oh-search" placeholder="🔍 Поиск по расходам..." oninput="renderOverheads()">
       <div id="oh-list"></div>
     </div>
+
+    <button id="fab-add-oh" onclick="openAddOverheadModal()" title="Добавить расход" style="position:fixed;right:18px;bottom:22px;width:56px;height:56px;border-radius:50%;background:#7c3aed;color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(124,58,237,.45);z-index:900;margin:0;padding:0;display:flex;align-items:center;justify-content:center;">+</button>
   </div>
 
     <!-- МОДУЛЬ 5: ОТЧЁТЫ -->

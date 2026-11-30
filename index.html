@@ -251,35 +251,56 @@
     <div id="p-view-stage-detail" class="hidden"></div>
   </div>
 
-            <!-- МОДУЛЬ 3: РАБОТЫ И ЗАРПЛАТА -->
+              <!-- МОДУЛЬ 3: РАБОТЫ И ЗАРПЛАТА -->
   <div id="mod-salary" class="hidden">
     <div id="s-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
 
+    <!-- Блоки монтажника -->
     <div id="s-worker-form" class="card hidden"></div>
     <div id="s-worker-summary" class="card hidden"></div>
     <div id="s-worker-logs" class="card hidden"></div>
 
-    <div id="s-approve-box" class="card hidden">
-      <h3>⏳ На подтверждении</h3>
-      <div id="s-pending-list"></div>
+    <!-- Вкладка 1 (Руководитель/Прораб): Проверка и выплаты -->
+    <div id="s-sec-pays">
+      <div id="s-approve-box" class="card hidden">
+        <h3>⏳ На подтверждении</h3>
+        <div id="s-pending-list"></div>
+      </div>
+
+      <div id="s-debt-box" class="card hidden">
+        <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+          <h3>💳 Фактический долг по ЗП</h3>
+          <strong id="s-total-debt" style="color:#e11d48;font-size:15px;">0 ₽</strong>
+        </div>
+        <small style="display:block;color:#64748b;margin-bottom:8px;">Нажмите на сотрудника, чтобы оформить выплату</small>
+        <div id="s-debt-list"></div>
+      </div>
+
+      <div id="s-history-box" class="card hidden">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <h3 id="s-hist-title">📜 Журнал выплат</h3>
+          <select id="sp-filter-emp" onchange="resetPayLimit();renderSalaryMod()" style="width:auto;max-width:170px;margin:0;padding:6px;font-size:12px;"></select>
+        </div>
+        <div id="s-pay-history"></div>
+        <button id="sp-more-btn" onclick="showMorePays()" class="btn-sm btn-dark hidden" style="width:100%;margin-top:8px;">Показать ещё</button>
+      </div>
     </div>
 
-    <div id="s-debt-box" class="card hidden">
-      <div class="row" style="justify-content:space-between;margin-bottom:6px;">
-        <h3>💳 Фактический долг по ЗП</h3>
-        <strong id="s-total-debt" style="color:#e11d48;font-size:15px;">0 ₽</strong>
+    <!-- Вкладка 2 (Руководитель/Прораб): Сводный журнал работ и смен -->
+    <div id="s-sec-journal" class="hidden">
+      <div class="card" style="padding:10px;">
+        <div class="row" style="margin-bottom:6px;">
+          <select id="sj-filter-emp" onchange="renderStaffWorkJournal()" style="margin:0;padding:7px;font-size:12px;"></select>
+          <select id="sj-filter-obj" onchange="renderStaffWorkJournal()" style="margin:0;padding:7px;font-size:12px;"></select>
+        </div>
+        <div class="row">
+          <button id="sj-t-all" onclick="setJournalTypeFilter('all')" class="btn-sm" style="flex:1;">Все</button>
+          <button id="sj-t-shift" onclick="setJournalTypeFilter('shift')" class="btn-sm btn-green" style="flex:1;">Смены</button>
+          <button id="sj-t-piece" onclick="setJournalTypeFilter('piece')" class="btn-sm btn-amber" style="flex:1;">Сдельные</button>
+        </div>
       </div>
-      <small style="display:block;color:#64748b;margin-bottom:8px;">Нажмите на сотрудника, чтобы оформить выплату</small>
-      <div id="s-debt-list"></div>
-    </div>
-
-    <div id="s-history-box" class="card hidden">
-      <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-        <h3 id="s-hist-title">📜 Журнал выплат</h3>
-        <select id="sp-filter-emp" onchange="resetPayLimit();renderSalaryMod()" style="width:auto;max-width:170px;margin:0;padding:6px;font-size:12px;"></select>
-      </div>
-      <div id="s-pay-history"></div>
-      <button id="sp-more-btn" onclick="showMorePays()" class="btn-sm btn-dark hidden" style="width:100%;margin-top:8px;">Показать ещё</button>
+      <div id="s-journal-list"></div>
+      <button id="fab-add-work" onclick="openQuickWorkModal()" title="Записать смену или работу" style="position:fixed;right:18px;bottom:76px;width:56px;height:56px;border-radius:50%;background:#059669;color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(5,150,105,.45);z-index:900;margin:0;padding:0;display:flex;align-items:center;justify-content:center;">+</button>
     </div>
   </div>
 
@@ -399,6 +420,11 @@
 <nav id="nav-references" class="hidden">
   <button id="nr-emps" class="nb-green active" onclick="showRefTab('emps')"><span>👷</span>Сотрудники</button>
   <button id="nr-price" class="nb-blue" onclick="showRefTab('price')"><span>📑</span>Прайс-лист</button>
+</nav>
+  <!-- НИЖНЯЯ ПАНЕЛЬ ЗАРПЛАТЫ -->
+<nav id="nav-salary" class="hidden">
+  <button id="ns-pays" class="nb-amber active" onclick="showSalTab('pays')"><span>💳</span>Выплаты и долг</button>
+  <button id="ns-journal" class="nb-green" onclick="showSalTab('journal')"><span>📋</span>Журнал работ</button>
 </nav>
   
 <!-- МОДАЛЬНОЕ ОКНО -->

@@ -269,7 +269,7 @@ async function delTool(id) {
   closeModal(); await refresh();
 }
 
-afunction openAddToolModal() {
+function openAddToolModal() {
   openModal(`<h3>🧰 Добавить инструмент</h3>
     <input id="t-name" placeholder="Название (напр. Перфоратор Bosch)">
     <input id="t-sn" placeholder="Серийный номер">

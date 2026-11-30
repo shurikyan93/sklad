@@ -582,6 +582,172 @@ async function submitWorkerWork() {
   await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: w.name, unit: w.unit || 'шт', qty, cost_price: rate, client_price: cRate });
   await refresh();
 }
+let journalTypeFilter = 'all';
+function setJournalTypeFilter(t) { journalTypeFilter = t; renderStaffWorkJournal(); }
+
+function showSalTab(t) {
+  curSalTab = t;
+  const isWorker = user && user.role === 'worker';
+  const nav = document.getElementById('nav-salary');
+  if (nav) nav.classList.toggle('hidden', isWorker);
+  if (isWorker) {
+    document.getElementById('s-sec-pays')?.classList.remove('hidden');
+    document.getElementById('s-sec-journal')?.classList.add('hidden');
+  } else {
+    ['pays', 'journal'].forEach(x => {
+      document.getElementById('s-sec-' + x)?.classList.toggle('hidden', x !== t);
+      document.getElementById('ns-' + x)?.classList.toggle('active', x === t);
+    });
+  }
+  renderSalaryMod();
+}
+
+function renderStaffWorkJournal() {
+  const empSel = document.getElementById('sj-filter-emp');
+  const objSel = document.getElementById('sj-filter-obj');
+  if (!empSel || !objSel) return;
+
+  const curE = empSel.value || 'all', curO = objSel.value || 'all';
+  empSel.innerHTML = '<option value="all">Все сотрудники</option>' + emps.map(e => `<option value="${e.id}" ${String(e.id) === curE ? 'selected' : ''}>${e.name}</option>`).join('');
+  objSel.innerHTML = '<option value="all">Все объекты</option>' + objs.filter(o => o.id !== 1).map(o => `<option value="${o.id}" ${String(o.id) === curO ? 'selected' : ''}>${o.name}</option>`).join('');
+
+  ['all', 'shift', 'piece'].forEach(k => {
+    const b = document.getElementById('sj-t-' + k);
+    if (b) b.style.opacity = journalTypeFilter === k ? '1' : '0.6';
+  });
+
+  const fEmp = empSel.value || 'all', fObj = objSel.value || 'all';
+  const isAdmin = user.role === 'admin';
+  const rows = [];
+
+  wLogs.filter(w => w.status === 'approved').forEach(w => {
+    if (fEmp !== 'all' && String(w.employee_id) !== fEmp) return;
+    if (fObj !== 'all' && String(w.object_id) !== fObj) return;
+    const isShift = w.unit === 'смена';
+    if (journalTypeFilter === 'shift' && !isShift) return;
+    if (journalTypeFilter === 'piece' && isShift) return;
+
+    const matchDates = isShift && w.comment ? w.comment.match(/\d{4}-\d{2}-\d{2}/g) : null;
+    if (matchDates && matchDates.length) {
+      const perDayRate = Number(w.rate || 0) || (Number(w.total || 0) / matchDates.length);
+      matchDates.forEach(d => rows.push({ date: d, log: w, qtyText: '1 смена', sum: perDayRate }));
+    } else {
+      const d = w.created_at ? String(w.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10);
+      rows.push({ date: d, log: w, qtyText: `${w.qty} ${w.unit || 'шт'}`, sum: Number(w.total || 0) });
+    }
+  });
+
+  rows.sort((a, b) => b.date.localeCompare(a.date) || Number(b.log.id) - Number(a.log.id));
+
+  const byDate = {};
+  rows.forEach(r => { if (!byDate[r.date]) byDate[r.date] = []; byDate[r.date].push(r); });
+  const dates = Object.keys(byDate).sort((a, b) => b.localeCompare(a));
+
+  const monthsGen = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const daysWeek = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+  const colors = ['#059669', '#2563eb', '#d97706', '#7c3aed', '#e11d48', '#0891b2'];
+
+  document.getElementById('s-journal-list').innerHTML = dates.map(d => {
+    const dtObj = new Date(d + 'T12:00:00');
+    const title = isNaN(dtObj) ? d : `${dtObj.getDate()} ${monthsGen[dtObj.getMonth()]}, ${daysWeek[dtObj.getDay()]}`;
+    const itemsHtml = byDate[d].map(r => {
+      const w = r.log;
+      const emp = emps.find(e => Number(e.id) === Number(w.employee_id));
+      const ob = objs.find(o => Number(o.id) === Number(w.object_id));
+      const st = stages.find(s => Number(s.id) === Number(w.stage_id));
+      const eName = emp ? emp.name : 'Сотрудник';
+      const parts = eName.trim().split(/\s+/);
+      const ini = ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase();
+      const bg = colors[Number(w.employee_id || 0) % colors.length];
+      const subWork = w.unit === 'смена' ? '' : ` · ${w.work_name}`;
+      return `<div class="list-row" style="gap:10px;">
+        <div style="width:36px;height:36px;border-radius:50%;background:${bg};color:#fff;font-weight:bold;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${ini}</div>
+        <div style="flex:1;min-width:0;">
+          <strong>${eName}</strong><br>
+          <small style="color:#64748b;">${ob ? ob.name : 'Без объекта'}${st ? ' · ' + st.name : ''}${subWork}</small>
+        </div>
+        <div style="text-align:right;white-space:nowrap;">
+          <strong style="font-size:13px;">${r.qtyText}</strong><br>
+          <small style="color:#059669;">${Math.round(r.sum).toLocaleString('ru-RU')} ₽</small>
+        </div>
+        ${isAdmin ? `<button onclick="delWorkLog(${w.id})" class="btn-sm btn-red" style="padding:4px 8px;">✕</button>` : ''}
+      </div>`;
+    }).join('');
+    return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #f1f5f9;"><strong>📅 ${title}</strong><small style="color:#64748b;">Записей: ${byDate[d].length}</small></div>${itemsHtml}</div>`;
+  }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Записей в журнале пока нет</div>';
+}
+
+async function delWorkLog(id) {
+  if (!confirm('Удалить запись из журнала и снять начисление?')) return;
+  await api('work_logs?id=eq.' + id, 'DELETE');
+  await refresh();
+}
+function openQuickWorkModal() {
+  const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
+  openModal(`<h3>➕ Записать смену или работу</h3>
+    <select id="qw-emp" onchange="onQuickWorkEmpChange()">${emps.map(e => `<option value="${e.id}" ${Number(e.id) === Number(user.id) ? 'selected' : ''}>${e.name}</option>`).join('')}</select>
+    <select id="qw-obj" onchange="onQuickWorkObjChange()">${activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}</select>
+    <select id="qw-stage"></select>
+    <select id="qw-mode" onchange="toggleQuickWorkMode()"><option value="shift">📅 Смена (оклад за день)</option><option value="piece">🛠️ Сдельно (из прайса)</option></select>
+    <div id="qw-shift-box">
+      <input id="qw-date" type="date" value="${new Date().toISOString().slice(0, 10)}">
+      <input id="qw-rate" type="number" step="any" placeholder="Ставка за смену, ₽">
+      <input id="qw-note" placeholder="Комментарий">
+    </div>
+    <div id="qw-piece-box" class="hidden">
+      <select id="qw-wt">${wTypes.map(w => `<option value="${w.id}">${w.name} (${w.rate} ₽/${w.unit || 'шт'})</option>`).join('')}</select>
+      <input id="qw-qty" type="number" step="any" placeholder="Количество">
+    </div>
+    <div class="row"><button onclick="saveQuickWork()" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  onQuickWorkEmpChange();
+  onQuickWorkObjChange();
+}
+
+function onQuickWorkEmpChange() {
+  const emp = emps.find(e => Number(e.id) === Number(document.getElementById('qw-emp')?.value));
+  const rInp = document.getElementById('qw-rate');
+  if (rInp) rInp.value = (emp && emp.salary_type === 'day') ? Number(emp.base_salary || 0) : 0;
+}
+
+function onQuickWorkObjChange() {
+  const oid = Number(document.getElementById('qw-obj')?.value || 0);
+  const stSel = document.getElementById('qw-stage');
+  if (!stSel) return;
+  const list = stages.filter(s => Number(s.object_id) === oid && s.status !== 'done');
+  stSel.innerHTML = list.length ? list.map(s => `<option value="${s.id}">${s.name}</option>`).join('') : '<option value="">Нет активных этапов</option>';
+}
+
+function toggleQuickWorkMode() {
+  const m = document.getElementById('qw-mode')?.value || 'shift';
+  document.getElementById('qw-shift-box')?.classList.toggle('hidden', m !== 'shift');
+  document.getElementById('qw-piece-box')?.classList.toggle('hidden', m !== 'piece');
+}
+
+async function saveQuickWork() {
+  const eid = Number(document.getElementById('qw-emp')?.value || 0);
+  const oid = Number(document.getElementById('qw-obj')?.value || 0);
+  const sid = Number(document.getElementById('qw-stage')?.value || 0);
+  const m = document.getElementById('qw-mode')?.value || 'shift';
+  if (!eid || !oid || !sid) return alert('Выберите сотрудника, объект и этап');
+
+  if (m === 'shift') {
+    const dt = document.getElementById('qw-date')?.value || new Date().toISOString().slice(0, 10);
+    const rate = Number(document.getElementById('qw-rate')?.value) || 0;
+    const note = document.getElementById('qw-note')?.value.trim() || '';
+    const comment = ['Даты: ' + dt, note].filter(Boolean).join(' · ');
+    await api('work_logs', 'POST', { employee_id: eid, object_id: oid, stage_id: sid, work_name: 'Смена (оклад за день)', unit: 'смена', qty: 1, rate, total: rate, comment, status: 'approved' });
+  } else {
+    const wid = Number(document.getElementById('qw-wt')?.value || 0);
+    const qty = Number(document.getElementById('qw-qty')?.value) || 0;
+    const w = wTypes.find(x => Number(x.id) === wid);
+    if (!w || qty <= 0) return alert('Выберите работу и количество');
+    const rate = Number(w.rate || 0), cRate = Number(w.client_rate || 0);
+    await api('work_logs', 'POST', { employee_id: eid, object_id: oid, stage_id: sid, work_name: w.name, unit: w.unit || 'шт', qty, rate, total: qty * rate, comment: '', status: 'approved' });
+    await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: w.name, unit: w.unit || 'шт', qty, cost_price: rate, client_price: cRate });
+  }
+  closeModal();
+  await refresh();
+}
 function renderSalaryMod() {
   const isWorker = user.role === 'worker', isForeman = user.role === 'foreman', isAdmin = user.role === 'admin';
   document.getElementById('s-worker-form')?.classList.toggle('hidden', !isWorker);
@@ -665,6 +831,7 @@ function renderSalaryMod() {
     return `<div class="list-row"><div><strong>${isWorker ? '' : (e ? e.name + ' · ' : '')}${Number(p.amount || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${p.pay_date || new Date(p.created_at).toLocaleDateString('ru-RU')}${p.comment ? ' · ' + p.comment : ''}</small></div>${isAdmin ? `<div class="row"><button onclick="editPayModal(${p.id})" class="btn-sm">✏️</button><button onclick="delPay(${p.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`;
   }).join('') || '<div style="font-size:12px;color:#94a3b8;">Выплат пока нет</div>';
   document.getElementById('sp-more-btn').classList.toggle('hidden', filteredPays.length <= payVisibleLimit);
+  if (!isWorker) renderStaffWorkJournal();
 }
 
 function editPendingWorkModal(id) {

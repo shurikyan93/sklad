@@ -864,7 +864,6 @@ async function updatePay(id) { await api('salary_payments?id=eq.' + id, 'PATCH',
 async function delPay(id) { if (!confirm('Удалить выплату?')) return; await api('salary_payments?id=eq.' + id, 'DELETE'); await refresh(); }
 
 function renderOverheads() {
-  if (!document.getElementById('oh-date').value) document.getElementById('oh-date').value = new Date().toISOString().slice(0, 10);
   const from = document.getElementById('oh-from')?.value || '', to = document.getElementById('oh-to')?.value || '';
   const inRange = d => { if (!d) return true; const day = String(d).slice(0, 10); return (!from || day >= from) && (!to || day <= to); };
   const periodOh = overheads.filter(o => inRange(o.expense_date || o.created_at));
@@ -877,7 +876,27 @@ function renderOverheads() {
   const filtered = periodOh.filter(o => !q || (o.category || '').toLowerCase().includes(q) || (o.comment || '').toLowerCase().includes(q));
   document.getElementById('oh-list').innerHTML = filtered.map(o => `<div class="list-row"><div><strong>${o.category}</strong> · <strong>${Number(o.amount).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${o.expense_date || ''} ${o.comment ? '· ' + o.comment : ''}</small></div><div class="row"><button onclick="editOverheadModal(${o.id})" class="btn-sm">✏️</button><button onclick="delOverhead(${o.id})" class="btn-sm btn-red">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">Расходов не найдено</div>';
 }
-async function addOverhead() { const category = document.getElementById('oh-cat').value, amount = Number(document.getElementById('oh-amount').value) || 0, expense_date = document.getElementById('oh-date').value || new Date().toISOString().slice(0, 10), comment = document.getElementById('oh-note').value.trim(); if (amount <= 0) return alert('Укажите сумму расхода'); await api('overhead_expenses', 'POST', { category, amount, expense_date, comment }); document.getElementById('oh-amount').value = ''; document.getElementById('oh-note').value = ''; await refresh(); }
+
+function openAddOverheadModal() {
+  const cats = ['Бензин/ГСМ', 'Аренда гаража', 'Расходы на авто', 'Спецодежда', 'Ремонт инструмента', 'Прочее'];
+  openModal(`<h3>🧾 Новый расход</h3>
+    <select id="oh-cat">${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+    <div class="row"><input id="oh-amount" type="number" step="any" placeholder="Сумма, ₽"><input id="oh-date" type="date" value="${new Date().toISOString().slice(0, 10)}"></div>
+    <input id="oh-note" placeholder="Комментарий (необязательно)">
+    <div class="row"><button onclick="addOverhead()" class="btn-green">Добавить расход</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+async function addOverhead() {
+  const category = document.getElementById('oh-cat').value;
+  const amount = Number(document.getElementById('oh-amount').value) || 0;
+  const expense_date = document.getElementById('oh-date').value || new Date().toISOString().slice(0, 10);
+  const comment = document.getElementById('oh-note').value.trim();
+  if (amount <= 0) return alert('Укажите сумму расхода');
+  await api('overhead_expenses', 'POST', { category, amount, expense_date, comment });
+  closeModal();
+  await refresh();
+}
+
 function editOverheadModal(id) { const o = overheads.find(x => x.id === id); if (!o) return; const cats = ['Бензин/ГСМ', 'Аренда гаража', 'Расходы на авто', 'Спецодежда', 'Ремонт инструмента', 'Прочее']; openModal(`<h3>✏️ Редактировать расход</h3><select id="ed-oh-cat">${cats.map(c => `<option value="${c}" ${o.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select><input id="ed-oh-amt" type="number" value="${Number(o.amount)}"><input id="ed-oh-date" type="date" value="${o.expense_date || ''}"><input id="ed-oh-note" value="${o.comment || ''}" placeholder="Комментарий"><div class="row"><button onclick="saveOverhead(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`); }
 async function saveOverhead(id) { await api('overhead_expenses?id=eq.' + id, 'PATCH', { category: document.getElementById('ed-oh-cat').value, amount: Number(document.getElementById('ed-oh-amt').value) || 0, expense_date: document.getElementById('ed-oh-date').value, comment: document.getElementById('ed-oh-note').value.trim() }); closeModal(); await refresh(); }
 async function delOverhead(id) { if (confirm('Удалить запись о расходе?')) { await api('overhead_expenses?id=eq.' + id, 'DELETE'); await refresh(); } }

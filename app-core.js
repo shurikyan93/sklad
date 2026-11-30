@@ -154,7 +154,7 @@ function openModule(mod) {
   else if (mod === 'salary') { document.getElementById('s-hdr').innerHTML = makeHdr('💰 Зарплата и проверка работ'); if (typeof renderSalaryMod === 'function') renderSalaryMod(); }
   else if (mod === 'overhead') { document.getElementById('o-hdr').innerHTML = makeHdr('🧾 Накладные расходы'); if (typeof renderOverheads === 'function') renderOverheads(); }
   else if (mod === 'reports') { document.getElementById('r-hdr').innerHTML = makeHdr('📊 Отчёты'); if (typeof initReports === 'function') initReports(); }
-  else if (mod === 'references') { document.getElementById('ref-hdr').innerHTML = makeHdr('📚 Справочники'); renderRefs(); }
+  else if (mod === 'references') { document.getElementById('ref-hdr').innerHTML = makeHdr('📚 Справочники'); document.getElementById('nav-references')?.classList.remove('hidden'); showRefTab('emps'); }
 }
 function renderActiveView() {
   if (!user || !activeMod) return;

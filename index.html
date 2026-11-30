@@ -111,6 +111,11 @@
         <span>📚</span>
         <strong>Справочники</strong>
       </button>
+      <button id="hub-proj-btn" onclick="openModule('projects')" class="hub-btn" style="background:#2563eb;color:#fff;">
+        <span>🏗️</span>
+        <strong>Объекты и этапы</strong>
+        <small id="hub-proj-sub"></small>
+      </button>
     </div>
   </div>
 
@@ -247,11 +252,13 @@
     <div id="p-view-stage-detail" class="hidden"></div>
   </div>
 
-          <!-- МОДУЛЬ 3: РАБОТЫ И ЗАРПЛАТА -->
+            <!-- МОДУЛЬ 3: РАБОТЫ И ЗАРПЛАТА -->
   <div id="mod-salary" class="hidden">
     <div id="s-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
 
+    <div id="s-worker-form" class="card hidden"></div>
     <div id="s-worker-summary" class="card hidden"></div>
+    <div id="s-worker-logs" class="card hidden"></div>
 
     <div id="s-approve-box" class="card hidden">
       <h3>⏳ На подтверждении</h3>

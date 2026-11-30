@@ -19,34 +19,52 @@ function backToObjList() {
   renderProjList();
 }
 
+function getStageStatus(s) {
+  if (s.status !== 'done') return 'work';
+  const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
+  const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+  const paidSum = stagePays.filter(p => Number(p.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.amount || 0), 0);
+  return paidSum < totalClient ? 'wait_pay' : 'done';
+}
+
 function getObjStatus(oid) {
-  const st = stages.filter(s => s.object_id === oid);
-  if (!st.length) return 'work';
-  if (st.some(s => s.status === 'work')) return 'work';
-  if (st.some(s => s.status === 'wait_pay')) return 'wait_pay';
-  return 'done';
+  const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
+  if (!oStages.length) return 'work';
+  return oStages.every(s => getStageStatus(s) === 'done') ? 'done' : 'work';
 }
 
 function renderProjList() {
-  const stNames = { work: 'В работе', wait_pay: 'Ожидает оплаты', done: 'Завершён' };
-    const q = (document.getElementById('p-search')?.value || '').trim().toLowerCase();
+  const stNames = { work: 'В работе', done: 'Завершён' };
+  const q = (document.getElementById('p-search')?.value || '').trim().toLowerCase();
   const list = objs.filter(o => o.id !== 1).filter(o => (projFilter === 'all' || getObjStatus(o.id) === projFilter) && (!q || o.name.toLowerCase().includes(q)));
   document.getElementById('p-list').innerHTML = list.map(o => {
     const st = getObjStatus(o.id);
-    const oStages = stages.filter(s => s.object_id === o.id);
-    return `<div class="card" onclick="openObj(${o.id})" style="cursor:pointer;">
-      <div class="row" style="justify-content:space-between;"><strong>🏗️ ${o.name}</strong><span class="badge ${st}">${stNames[st]}</span></div>
-      <div style="font-size:12px;color:#64748b;margin-top:6px;">Этапов: ${oStages.length}</div>
-    </div>`;
-  }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Нет объектов по фильтру</div>';
+    const cnt = stages.filter(s => Number(s.object_id) === Number(o.id)).length;
+    return `<div class="card" onclick="openObj(${o.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;"><div><strong>${o.name}</strong><br><small style="color:#64748b;">Этапов: ${cnt}${o.address ? ' · ' + o.address : ''}</small></div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
+  }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Объектов не найдено</div>';
 }
 
 function openObj(oid) {
-  curObjId = oid; curStageId = null; stopReceiptCam();
+  curObjId = oid; stopReceiptCam();
   document.getElementById('p-view-list').classList.add('hidden');
   document.getElementById('p-view-stage-detail').classList.add('hidden');
-  document.getElementById('p-view-stages').classList.remove('hidden');
-  renderObjStages();
+  const box = document.getElementById('p-view-stages');
+  box.classList.remove('hidden');
+  const o = objs.find(x => Number(x.id) === Number(oid));
+  if (!o) return backToObjList();
+  const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
+  const isWorker = user.role === 'worker';
+  const stNames = { work: 'В работе', wait_pay: 'Ждёт оплаты', done: 'Завершён' };
+
+  box.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;"><div><h3>${o.name}</h3><small style="color:#64748b;">${o.address || ''}</small></div><button onclick="backToObjList()" class="btn-sm btn-dark">← Объекты</button></div>${!isWorker ? `<div class="row" style="margin-top:10px;"><input id="new-stage-name" placeholder="Название нового этапа" style="margin:0;"><button onclick="addStage()" class="btn-sm btn-green">+ Этап</button></div>` : ''}</div>` +
+    (oStages.map(s => {
+      const st = getStageStatus(s);
+      const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
+      const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+      const paidSum = stagePays.filter(p => Number(p.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.amount || 0), 0);
+      const sub = isWorker ? '' : `<br><small style="color:#64748b;">Смета: ${totalClient.toLocaleString('ru-RU')} ₽ · Оплачено: ${paidSum.toLocaleString('ru-RU')} ₽</small>`;
+      return `<div class="card" onclick="openStage(${s.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;"><div><strong>${s.name}</strong>${sub}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
+    }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапов пока нет</div>');
 }
 
 function renderObjStages() {

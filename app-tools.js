@@ -47,7 +47,7 @@ function renderToolsMod() {
   const isStaff = isAdmin || user.role === 'foreman';
   const fabT = document.getElementById('fab-add-tool');
   const fabC = document.getElementById('fab-add-cons');
-  if (fabT) fabT.classList.toggle('hidden', !isAdmin);
+  if (fabT) fabT.classList.toggle('hidden', !isStaff);
   if (fabC) fabC.classList.toggle('hidden', !isStaff);
   const scBar = document.getElementById('sc-mode-bar');
   const scPrint = document.getElementById('sc-print-box');

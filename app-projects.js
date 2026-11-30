@@ -174,16 +174,100 @@ async function addStageWorkItem() {
   }
   await refresh();
 }
-async function addStageMatItem() {
-  const cid = Number(document.getElementById('st-m-sel').value), qty = Number(document.getElementById('st-m-qty').value) || 0, cPrice = Number(document.getElementById('st-m-price').value) || 0;
-  const c = cons.find(x => x.id === cid);
-  if (!c || qty <= 0) return alert('Выберите материал и укажите количество');
-  const rate = cPrice || Number(c.price || 0), cRate = Number(c.client_price || rate);
+function onStageMatModeChange() {
+  const mode = document.getElementById('st-m-mode')?.value || 'stock';
+  document.getElementById('st-m-stock-box')?.classList.toggle('hidden', mode !== 'stock');
+  document.getElementById('st-m-manual-box')?.classList.toggle('hidden', mode !== 'manual');
+  if (mode === 'stock') onStageStockMatChange();
+}
 
-  await api('stage_items', 'POST', { stage_id: curStageId, estimate_type: curEstType, item_kind: 'mat', name: c.name, unit: c.unit || 'шт', qty, cost_price: rate, client_price: cRate });
-  if (curEstType === 'prelim') {
-    await api('stage_items', 'POST', { stage_id: curEstType === 'prelim' ? curStageId : curStageId, estimate_type: 'fact', item_kind: 'mat', name: c.name, unit: c.unit || 'шт', qty, cost_price: rate, client_price: cRate });
+function onStageStockMatChange() {
+  const sel = document.getElementById('st-m-sel');
+  const priceInp = document.getElementById('st-m-price');
+  const cPriceInp = document.getElementById('st-m-cprice');
+  if (!sel || !priceInp) return;
+  const c = cons.find(x => Number(x.id) === Number(sel.value));
+  const pr = c ? (Number(c.price) || 0) : 0;
+  priceInp.value = pr || '';
+  if (cPriceInp) cPriceInp.value = pr || '';
+}
+
+async function addStageMatItem() {
+  const mode = document.getElementById('st-m-mode')?.value || 'stock';
+  const qty = Number(document.getElementById('st-m-qty').value) || 0;
+  const costPrice = Number(document.getElementById('st-m-price').value) || 0;
+  const clientPrice = Number(document.getElementById('st-m-cprice')?.value) || costPrice;
+  if (qty <= 0) return alert('Укажите количество материала');
+
+  let name = '', unit = 'шт', stockItem = null;
+  if (mode === 'stock') {
+    const cid = Number(document.getElementById('st-m-sel').value);
+    stockItem = cons.find(x => Number(x.id) === cid);
+    if (!stockItem) return alert('Выберите материал со склада');
+    name = stockItem.name;
+    unit = stockItem.unit || 'шт';
+  } else {
+    name = (document.getElementById('st-m-name')?.value || '').trim();
+    unit = (document.getElementById('st-m-unit')?.value || '').trim() || 'шт';
+    if (!name) return alert('Введите название материала');
   }
+
+  await api('stage_items', 'POST', { stage_id: curStageId, estimate_type: curEstType, item_kind: 'mat', name, unit, qty, cost_price: costPrice, client_price: clientPrice });
+  if (curEstType === 'prelim') {
+    await api('stage_items', 'POST', { stage_id: curStageId, estimate_type: 'fact', item_kind: 'mat', name, unit, qty, cost_price: costPrice, client_price: clientPrice });
+  }
+  if (mode === 'stock' && stockItem && curEstType === 'fact') {
+    const nextQty = Math.max(0, (Number(stockItem.qty) || 0) - qty);
+    await api(`consumables?id=eq.${stockItem.id}`, 'PATCH', { qty: nextQty });
+    const st = stages.find(x => Number(x.id) === Number(curStageId));
+    await api('logs', 'POST', { employee_id: user.id, object_id: curObjId, action: `Списание на этап (${qty} ${unit}) — ${name}`, comment: `Этап: ${st?.name || curStageId}` });
+  }
+  await refresh();
+}
+
+function editStageItemModal(id) {
+  const it = stageItems.find(x => Number(x.id) === Number(id));
+  if (!it) return;
+  openModal(`<h3>✏️ Редактировать позицию</h3>
+    <input id="esi-name" value="${it.name}" placeholder="Наименование">
+    <div class="row"><input id="esi-qty" type="number" step="any" value="${Number(it.qty || 0)}" placeholder="Кол-во"><input id="esi-unit" value="${it.unit || 'шт'}" placeholder="Ед."></div>
+    <label style="font-size:12px;color:#64748b;">Себестоимость / закупка за 1 ед., ₽:</label>
+    <input id="esi-cost" type="number" step="any" value="${Number(it.cost_price || 0)}">
+    <label style="font-size:12px;color:#64748b;">Цена для заказчика за 1 ед., ₽:</label>
+    <input id="esi-client" type="number" step="any" value="${Number(it.client_price || 0)}">
+    <div class="row"><button onclick="saveStageItemEdit(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+async function saveStageItemEdit(id) {
+  const name = document.getElementById('esi-name').value.trim();
+  const qty = Number(document.getElementById('esi-qty').value) || 0;
+  const unit = document.getElementById('esi-unit').value.trim() || 'шт';
+  const cost_price = Number(document.getElementById('esi-cost').value) || 0;
+  const client_price = Number(document.getElementById('esi-client').value) || 0;
+  if (!name || qty <= 0) return alert('Укажите название и количество');
+  await api(`stage_items?id=eq.${id}`, 'PATCH', { name, qty, unit, cost_price, client_price });
+  closeModal();
+  await refresh();
+}
+
+function editStagePayModal(id) {
+  const p = stagePays.find(x => Number(x.id) === Number(id));
+  if (!p) return;
+  const dVal = p.pay_date || (p.created_at ? String(p.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10));
+  openModal(`<h3>✏️ Редактировать оплату</h3>
+    <input id="esp-amt" type="number" step="any" value="${Number(p.amount || 0)}" placeholder="Сумма, ₽">
+    <input id="esp-date" type="date" value="${dVal}">
+    <input id="esp-note" value="${p.comment || ''}" placeholder="Комментарий">
+    <div class="row"><button onclick="saveStagePayEdit(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+async function saveStagePayEdit(id) {
+  const amount = Number(document.getElementById('esp-amt').value) || 0;
+  const pay_date = document.getElementById('esp-date').value || new Date().toISOString().slice(0, 10);
+  const comment = document.getElementById('esp-note').value.trim();
+  if (amount <= 0) return alert('Укажите сумму оплаты');
+  await api(`stage_payments?id=eq.${id}`, 'PATCH', { amount, pay_date, comment });
+  closeModal();
   await refresh();
 }
 

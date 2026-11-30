@@ -178,7 +178,6 @@ function showRefTab(t) {
 
 function renderRefs() {
   document.getElementById('ref-emp-list').innerHTML = emps.map(e => `<div class="list-row"><div><strong>${e.name}</strong> <span class="badge stock">${roleName(e.role)}</span><br><small style="color:#64748b;">ПИН: ${e.pin} · Оклад: ${Number(e.base_salary || 0).toLocaleString('ru-RU')} ${e.salary_type === 'day' ? '₽/день' : '₽/мес'}</small></div><div class="row"><button onclick="editEmpModal(${e.id})" class="btn-sm">✏️</button><button onclick="delEmp(${e.id})" class="btn-sm btn-red">✕</button></div></div>`).join('');
-  document.getElementById('ref-obj-list').innerHTML = objs.filter(x => x.id !== 1).map(o => `<div class="list-row"><div><strong>${o.name}</strong></div><div class="row"><button onclick="editObjModal(${o.id})" class="btn-sm">✏️</button><button onclick="delObj(${o.id})" class="btn-sm btn-red">✕</button></div></div>`).join('');
   renderRefPriceList();
 }
 

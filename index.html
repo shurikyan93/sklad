@@ -117,19 +117,7 @@
   <!-- МОДУЛЬ 1: ИНСТРУМЕНТ И РАСХОДНИКИ -->
   <div id="mod-tools" class="hidden">
     <div id="t-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
-        <div id="t-sec-tools" class="hidden">
-      <div id="t-admin-add" class="card hidden">
-        <details>
-          <summary style="font-weight:bold;cursor:pointer;">➕ Добавить инструмент</summary>
-          <div style="margin-top:10px;">
-            <input id="t-name" placeholder="Название (напр. Перфоратор Bosch)">
-            <input id="t-sn" placeholder="Серийный номер">
-            <div class="row"><input id="t-date" type="date" title="Дата поступления"><input id="t-cost" type="number" placeholder="Стоимость, ₽"></div>
-            <label style="font-size:12px;color:#64748b;">Фото инструмента:</label><input type="file" id="t-photo" accept="image/*">
-            <button id="btn-add-tool" onclick="addTool()" class="btn-green">Сохранить и создать QR</button>
-          </div>
-        </details>
-      </div>
+            <div id="t-sec-tools" class="hidden">
       <div class="card" style="padding:10px;">
         <input id="t-search" placeholder="🔍 Поиск по названию, номеру или сотруднику..." oninput="renderToolsMod()" style="margin-bottom:8px;">
         <div class="row">
@@ -140,23 +128,10 @@
         </div>
       </div>
       <div id="t-list" class="card" style="padding:6px 12px;"></div>
+      <button id="fab-add-tool" onclick="openAddToolModal()" class="hidden" title="Добавить инструмент" style="position:fixed;right:18px;bottom:76px;width:56px;height:56px;border-radius:50%;background:#059669;color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(5,150,105,.45);z-index:900;margin:0;padding:0;display:flex;align-items:center;justify-content:center;">+</button>
     </div>
-        <div id="t-sec-cons" class="hidden">
-      <div id="c-admin-add" class="card hidden">
-        <details>
-          <summary style="font-weight:bold;cursor:pointer;">📦 Поступление / новый расходник</summary>
-          <div style="margin-top:10px;">
-            <input id="c-name" placeholder="Название (напр. Кабель ВВГнг 3x2.5)">
-            <div class="row"><input id="c-qty" type="number" step="any" placeholder="Кол-во"><input id="c-unit" placeholder="Ед. (м, шт, бухта)"></div>
-            <input id="c-price" type="number" step="any" placeholder="Цена за 1 ед., ₽">
-            <button onclick="addCons()" class="btn-green">Добавить на склад</button>
-            <div class="row" style="margin-top:4px;">
-              <button onclick="downloadConsTemplate()" class="btn-sm btn-amber" style="flex:1;">📥 Шаблон Excel</button>
-              <label class="btn-sm btn-dark" style="flex:1;text-align:center;cursor:pointer;border-radius:10px;">📤 Загрузить Excel<input type="file" accept=".xlsx,.xls" class="hidden" onchange="importConsExcel(this)"></label>
-            </div>
-          </div>
-        </details>
-      </div>
+
+    <div id="t-sec-cons" class="hidden">
       <div class="card" style="padding:10px;">
         <div id="c-total-box" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:8px 10px;border-radius:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;font-size:13px;">
           <span style="color:#065f46;">💰 Общая стоимость склада:</span>
@@ -165,6 +140,7 @@
         <input id="c-search" placeholder="🔍 Поиск материала на складе..." oninput="renderToolsMod()" style="margin:0;">
       </div>
       <div id="c-list" class="card" style="padding:6px 12px;"></div>
+      <button id="fab-add-cons" onclick="openAddConsModal()" class="hidden" title="Поступление на склад" style="position:fixed;right:18px;bottom:76px;width:56px;height:56px;border-radius:50%;background:#2563eb;color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(37,99,235,.45);z-index:900;margin:0;padding:0;display:flex;align-items:center;justify-content:center;">+</button>
     </div>
                <div id="t-sec-scan" class="hidden">
       <div id="sc-mode-bar" class="row" style="margin-bottom:10px;">

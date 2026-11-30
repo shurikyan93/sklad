@@ -168,6 +168,13 @@ function renderActiveView() {
 
 function openModal(html) { document.getElementById('modal-body').innerHTML = html; document.getElementById('modal').classList.remove('hidden'); }
 function closeModal() { document.getElementById('modal').classList.add('hidden'); document.getElementById('modal-body').innerHTML = ''; }
+function showRefTab(t) {
+  ['emps', 'price'].forEach(x => {
+    document.getElementById('ref-sec-' + x)?.classList.toggle('hidden', x !== t);
+    document.getElementById('nr-' + x)?.classList.toggle('active', x === t);
+  });
+  renderRefs();
+}
 
 function renderRefs() {
   document.getElementById('ref-emp-list').innerHTML = emps.map(e => `<div class="list-row"><div><strong>${e.name}</strong> <span class="badge stock">${roleName(e.role)}</span><br><small style="color:#64748b;">ПИН: ${e.pin} · Оклад: ${Number(e.base_salary || 0).toLocaleString('ru-RU')} ${e.salary_type === 'day' ? '₽/день' : '₽/мес'}</small></div><div class="row"><button onclick="editEmpModal(${e.id})" class="btn-sm">✏️</button><button onclick="delEmp(${e.id})" class="btn-sm btn-red">✕</button></div></div>`).join('');

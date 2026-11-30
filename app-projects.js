@@ -36,12 +36,69 @@ function getObjStatus(oid) {
 function renderProjList() {
   const stNames = { work: 'В работе', done: 'Завершён' };
   const q = (document.getElementById('p-search')?.value || '').trim().toLowerCase();
-  const list = objs.filter(o => o.id !== 1).filter(o => (projFilter === 'all' || getObjStatus(o.id) === projFilter) && (!q || o.name.toLowerCase().includes(q)));
+  const isStaff = user && (user.role === 'admin' || user.role === 'foreman');
+  const fab = document.getElementById('fab-add-obj');
+  if (fab) fab.classList.toggle('hidden', !isStaff);
+
+  const list = objs.filter(o => o.id !== 1).filter(o => (projFilter === 'all' || getObjStatus(o.id) === projFilter) && (!q || o.name.toLowerCase().includes(q) || (o.address || '').toLowerCase().includes(q)));
   document.getElementById('p-list').innerHTML = list.map(o => {
     const st = getObjStatus(o.id);
     const cnt = stages.filter(s => Number(s.object_id) === Number(o.id)).length;
     return `<div class="card" onclick="openObj(${o.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;"><div><strong>${o.name}</strong><br><small style="color:#64748b;">Этапов: ${cnt}${o.address ? ' · ' + o.address : ''}</small></div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Объектов не найдено</div>';
+}
+
+function openAddObjModal() {
+  openModal(`<h3>🏗️ Новый объект</h3>
+    <input id="new-obj-name" placeholder="Название объекта (напр. ЖК Солнечный)">
+    <input id="new-obj-addr" placeholder="Адрес объекта (улица, дом)">
+    <div class="row"><button onclick="createNewObj()" class="btn-green">Создать</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+async function createNewObj() {
+  const name = document.getElementById('new-obj-name').value.trim();
+  const address = document.getElementById('new-obj-addr').value.trim();
+  if (!name) return alert('Укажите название объекта');
+  await api('objects', 'POST', { name, address, is_active: true });
+  closeModal();
+  await refresh();
+}
+
+function editObjModal(id) {
+  const o = objs.find(x => Number(x.id) === Number(id));
+  if (!o) return;
+  openModal(`<h3>✏️ Редактировать объект</h3>
+    <input id="ed-obj-name" value="${o.name}" placeholder="Название объекта">
+    <input id="ed-obj-addr" value="${o.address || ''}" placeholder="Адрес объекта">
+    <div class="row"><button onclick="saveObjEdit(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+async function saveObjEdit(id) {
+  const name = document.getElementById('ed-obj-name').value.trim();
+  const address = document.getElementById('ed-obj-addr').value.trim();
+  if (!name) return alert('Укажите название объекта');
+  await api(`objects?id=eq.${id}`, 'PATCH', { name, address });
+  closeModal();
+  await refresh();
+}
+
+async function delObj(id) {
+  const o = objs.find(x => Number(x.id) === Number(id));
+  if (!o) return;
+  if (!confirm(`Удалить объект «${o.name}» вместе со всеми его этапами, сметами и оплатами?`)) return;
+  const oStages = stages.filter(s => Number(s.object_id) === Number(id));
+  for (const s of oStages) {
+    await api(`stage_items?stage_id=eq.${s.id}`, 'DELETE');
+    await api(`stage_payments?stage_id=eq.${s.id}`, 'DELETE');
+  }
+  await api(`stage_payments?object_id=eq.${id}`, 'DELETE');
+  await api(`work_logs?object_id=eq.${id}`, 'DELETE');
+  await api(`object_stages?object_id=eq.${id}`, 'DELETE');
+  await api(`tools?object_id=eq.${id}`, 'PATCH', { object_id: 1 });
+  await api(`logs?object_id=eq.${id}`, 'PATCH', { object_id: 1 });
+  await api(`objects?id=eq.${id}`, 'DELETE');
+  backToObjList();
+  await refresh();
 }
 
 function openObj(oid) {
@@ -53,10 +110,20 @@ function openObj(oid) {
   const o = objs.find(x => Number(x.id) === Number(oid));
   if (!o) return backToObjList();
   const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
-  const isWorker = user.role === 'worker';
+  const isWorker = user.role === 'worker', isAdmin = user.role === 'admin';
   const stNames = { work: 'В работе', wait_pay: 'Ждёт оплаты', done: 'Завершён' };
 
-  box.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;"><div><h3>${o.name}</h3><small style="color:#64748b;">${o.address || ''}</small></div><button onclick="backToObjList()" class="btn-sm btn-dark">← Объекты</button></div>${!isWorker ? `<div class="row" style="margin-top:10px;"><input id="new-stage-name" placeholder="Название нового этапа" style="margin:0;"><button onclick="addStage()" class="btn-sm btn-green">+ Этап</button></div>` : ''}</div>` +
+  box.innerHTML = `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-start;">
+      <div style="flex:1;padding-right:8px;"><h3>${o.name}</h3><small style="color:#64748b;">${o.address || 'Адрес не указан'}</small></div>
+      <div class="row">
+        ${!isWorker ? `<button onclick="editObjModal(${o.id})" class="btn-sm" title="Редактировать">✏️</button>` : ''}
+        ${isAdmin ? `<button onclick="delObj(${o.id})" class="btn-sm btn-red" title="Удалить объект">🗑️</button>` : ''}
+        <button onclick="backToObjList()" class="btn-sm btn-dark">← Объекты</button>
+      </div>
+    </div>
+    ${!isWorker ? `<div class="row" style="margin-top:10px;"><input id="new-stage-name" placeholder="Название нового этапа" style="margin:0;"><button onclick="addStage()" class="btn-sm btn-green">+ Этап</button></div>` : ''}
+  </div>` +
     (oStages.map(s => {
       const st = getStageStatus(s);
       const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');

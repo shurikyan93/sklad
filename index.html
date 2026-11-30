@@ -284,12 +284,12 @@
   <div id="mod-overhead" class="hidden">
     <div id="oh-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
 
-    <div class="card">
-      <h3>📊 Структура расходов за период</h3>
-      <div class="row" style="margin:8px 0;">
-        <input id="oh-from" type="date" onchange="renderOverheads()" style="margin:0;">
-        <input id="oh-to" type="date" onchange="renderOverheads()" style="margin:0;">
+        <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <h3>📊 Структура расходов</h3>
+        <button type="button" id="oh-date-lbl" onclick="toggleOhCal()" class="btn-sm btn-dark" style="width:auto;margin:0;padding:6px 10px;font-size:12px;">📅 Весь период</button>
       </div>
+      <div id="oh-cal-box" class="hidden" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:10px;background:#f8fafc;"></div>
       <div id="oh-chart"></div>
     </div>
 

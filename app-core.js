@@ -184,21 +184,98 @@ function renderRefs() {
   renderRefPriceList();
 }
 
-const WORK_CATEGORIES = ['Кабель и провод', 'Лотки и трубы', 'Щитовое оборудование', 'Розетки и выключатели', 'Освещение', 'Слаботочка и видеонаблюдение', 'Демонтаж и штробление', 'Пусконаладка и выезды', 'Общие работы'];
+const DEFAULT_WORK_CATS = ['Кабель и провод', 'Лотки и трубы', 'Щитовое оборудование', 'Розетки и выключатели', 'Освещение', 'Слаботочка и видеонаблюдение', 'Демонтаж и штробление', 'Пусконаладка и выезды', 'Общие работы'];
+
+function getWorkCategories() {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem('portal_work_cats') || '[]'); } catch (e) {}
+  const fromDb = wTypes.map(w => (w.category || '').trim()).filter(Boolean);
+  const all = Array.from(new Set([...DEFAULT_WORK_CATS, ...saved, ...fromDb]));
+  return all.length ? all : ['Общие работы'];
+}
+
+function saveWorkCategories(list) {
+  try { localStorage.setItem('portal_work_cats', JSON.stringify(Array.from(new Set(list)))); } catch (e) {}
+}
+
+function openCategoriesModal() {
+  const cats = getWorkCategories();
+  const rows = cats.map((c, idx) => `
+    <div class="list-row" style="padding:6px 0;">
+      <strong style="font-size:13px;">${c}</strong>
+      <div class="row">
+        <button type="button" onclick="renameWorkCategory(${idx})" class="btn-sm" title="Переименовать">✏️</button>
+        ${c !== 'Общие работы' ? `<button type="button" onclick="deleteWorkCategory(${idx})" class="btn-sm btn-red" title="Удалить">✕</button>` : ''}
+      </div>
+    </div>`).join('');
+
+  openModal(`<h3>📁 Категории прайс-листа</h3>
+    <div class="row" style="margin-bottom:8px;">
+      <input id="new-cat-name" placeholder="Новая категория (напр. Автоматика)" style="margin:0;">
+      <button type="button" onclick="addWorkCategory()" class="btn-sm btn-green" style="width:auto;padding:10px 14px;margin:0;">+</button>
+    </div>
+    <div style="max-height:50vh;overflow-y:auto;">${rows}</div>
+    <button type="button" onclick="closeModal()" class="btn-dark" style="margin-top:10px;">Закрыть</button>`);
+}
+
+function addWorkCategory() {
+  const name = document.getElementById('new-cat-name')?.value.trim();
+  if (!name) return alert('Введите название категории');
+  const cats = getWorkCategories();
+  if (!cats.includes(name)) cats.push(name);
+  saveWorkCategories(cats);
+  openCategoriesModal();
+  renderRefPriceList();
+}
+
+async function renameWorkCategory(idx) {
+  const cats = getWorkCategories();
+  const oldName = cats.at(idx);
+  if (!oldName) return;
+  const newName = prompt('Новое название категории:', oldName)?.trim();
+  if (!newName || newName === oldName) return;
+  cats[idx] = newName;
+  saveWorkCategories(cats);
+  const affected = wTypes.filter(w => (w.category || 'Общие работы') === oldName);
+  for (const w of affected) {
+    await api('work_types?id=eq.' + w.id, 'PATCH', { category: newName });
+  }
+  await refresh();
+  openCategoriesModal();
+}
+
+async function deleteWorkCategory(idx) {
+  const cats = getWorkCategories();
+  const catName = cats.at(idx);
+  if (!catName || catName === 'Общие работы') return;
+  if (!confirm(`Удалить категорию «${catName}»? Позиции из неё перенесутся в «Общие работы».`)) return;
+  const nextCats = cats.filter((_, i) => i !== idx);
+  saveWorkCategories(nextCats);
+  const affected = wTypes.filter(w => w.category === catName);
+  for (const w of affected) {
+    await api('work_types?id=eq.' + w.id, 'PATCH', { category: 'Общие работы' });
+  }
+  await refresh();
+  openCategoriesModal();
+}
 
 function renderRefPriceList() {
   const q = (document.getElementById('ref-wt-search')?.value || '').trim().toLowerCase();
   const list = wTypes.filter(w => !q || w.name.toLowerCase().includes(q) || (w.category || '').toLowerCase().includes(q) || (w.unit || '').toLowerCase().includes(q));
-  document.getElementById('ref-wt-list').innerHTML = list.map(w => `<div class="list-row"><div><small style="color:#2563eb;font-weight:bold;">${w.category || 'Общие работы'}</small><br><strong>${w.name}</strong> <small style="color:#64748b;">(${w.unit || 'шт'})</small><br><small style="color:#059669;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ · Клиент: ${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</small></div><div class="row"><button onclick="editWorkTypeModal(${w.id})" class="btn-sm">✏️</button><button onclick="delWorkType(${w.id})" class="btn-sm btn-red">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Ничего не найдено</div>';
+  document.getElementById('ref-wt-list').innerHTML =
+    `<div style="margin-bottom:8px;"><button type="button" onclick="openCategoriesModal()" class="btn-sm btn-dark" style="width:100%;">📁 Управление категориями прайса (${getWorkCategories().length})</button></div>` +
+    (list.map(w => `<div class="list-row"><div><small style="color:#2563eb;font-weight:bold;">${w.category || 'Общие работы'}</small><br><strong>${w.name}</strong> <small style="color:#64748b;">(${w.unit || 'шт'})</small><br><small style="color:#059669;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ · Клиент: ${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</small></div><div class="row"><button onclick="editWorkTypeModal(${w.id})" class="btn-sm">✏️</button><button onclick="delWorkType(${w.id})" class="btn-sm btn-red">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Ничего не найдено</div>');
 }
 
 function onEmpRoleFormChange(prefix) {
   const role = document.getElementById(prefix + '-role')?.value;
   const isOff = role === 'office';
   const pinInp = document.getElementById(prefix + '-pin');
-  const stSel = document.getElementById(prefix + '-saltype');
+  const pinLbl = document.getElementById(prefix + '-pin-lbl');
+  const stSel = document.getElementById(prefix + '-saltype') || document.getElementById(prefix + '-stype');
+  if (pinLbl) pinLbl.textContent = isOff ? 'Число месяца начисления оклада (1–31):' : 'ПИН-код для входа:';
   if (pinInp) {
-    pinInp.placeholder = isOff ? 'Число начисления (1–31)' : 'ПИН-код';
+    pinInp.placeholder = isOff ? 'Например: 25' : 'ПИН-код';
     pinInp.type = isOff ? 'number' : 'text';
     if (isOff && (!pinInp.value || isNaN(Number(pinInp.value)))) pinInp.value = '1';
   }
@@ -207,23 +284,24 @@ function onEmpRoleFormChange(prefix) {
 
 function openAddEmpModal() {
   openModal(`<h3>👷 Новый сотрудник</h3>
-    <input id="ref-emp-name" placeholder="ФИО или должность (напр. Бухгалтер)">
-    <div class="row">
-      <select id="ref-emp-role" onchange="onEmpRoleFormChange('ref-emp')">
-        <option value="worker">Монтажник</option>
-        <option value="foreman">Прораб</option>
-        <option value="admin">Руководитель</option>
-        <option value="office">Офис / АУП (без входа)</option>
-      </select>
-      <input id="ref-emp-pin" placeholder="ПИН-код">
-    </div>
-    <div class="row">
-      <select id="ref-emp-saltype">
-        <option value="month">Оклад в месяц</option>
-        <option value="day">Оклад в день (смена)</option>
-      </select>
-      <input id="ref-emp-sal" type="number" placeholder="Сумма оклада, ₽">
-    </div>
+    <label style="font-size:12px;color:#64748b;">ФИО или должность:</label>
+    <input id="ref-emp-name" placeholder="Например: Иванов Иван или Бухгалтер">
+    <label style="font-size:12px;color:#64748b;">Роль в системе:</label>
+    <select id="ref-emp-role" onchange="onEmpRoleFormChange('ref-emp')">
+      <option value="worker">Монтажник</option>
+      <option value="foreman">Прораб</option>
+      <option value="admin">Руководитель</option>
+      <option value="office">Офис / АУП (без входа)</option>
+    </select>
+    <label id="ref-emp-pin-lbl" style="font-size:12px;color:#64748b;">ПИН-код для входа:</label>
+    <input id="ref-emp-pin" placeholder="ПИН-код">
+    <label style="font-size:12px;color:#64748b;">Тип оплаты:</label>
+    <select id="ref-emp-saltype">
+      <option value="month">Оклад в месяц</option>
+      <option value="day">Оклад в день (смена)</option>
+    </select>
+    <label style="font-size:12px;color:#64748b;">Сумма оклада, ₽:</label>
+    <input id="ref-emp-sal" type="number" placeholder="0">
     <div class="row"><button onclick="addEmp()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
@@ -246,23 +324,24 @@ function editEmpModal(id) {
   const isOff = e.role === 'office';
   const pinVal = isOff ? (String(e.pin || '').replace('AUTO-', '') || '1') : e.pin;
   openModal(`<h3>✏️ Редактировать сотрудника</h3>
+    <label style="font-size:12px;color:#64748b;">ФИО или должность:</label>
     <input id="ed-emp-name" value="${e.name}">
-    <div class="row">
-      <select id="ed-emp-role" onchange="onEmpRoleFormChange('ed-emp')">
-        <option value="worker" ${e.role === 'worker' ? 'selected' : ''}>Монтажник</option>
-        <option value="foreman" ${e.role === 'foreman' ? 'selected' : ''}>Прораб</option>
-        <option value="admin" ${e.role === 'admin' ? 'selected' : ''}>Руководитель</option>
-        <option value="office" ${e.role === 'office' ? 'selected' : ''}>Офис / АУП (без входа)</option>
-      </select>
-      <input id="ed-emp-pin" type="${isOff ? 'number' : 'text'}" value="${pinVal}" placeholder="${isOff ? 'Число начисления (1–31)' : 'ПИН-код'}">
-    </div>
-    <div class="row">
-      <select id="ed-emp-stype">
-        <option value="month" ${e.salary_type !== 'day' ? 'selected' : ''}>Оклад в месяц</option>
-        <option value="day" ${e.salary_type === 'day' ? 'selected' : ''}>Оклад в день (смена)</option>
-      </select>
-      <input id="ed-emp-sal" type="number" value="${Number(e.base_salary || 0)}">
-    </div>
+    <label style="font-size:12px;color:#64748b;">Роль в системе:</label>
+    <select id="ed-emp-role" onchange="onEmpRoleFormChange('ed-emp')">
+      <option value="worker" ${e.role === 'worker' ? 'selected' : ''}>Монтажник</option>
+      <option value="foreman" ${e.role === 'foreman' ? 'selected' : ''}>Прораб</option>
+      <option value="admin" ${e.role === 'admin' ? 'selected' : ''}>Руководитель</option>
+      <option value="office" ${e.role === 'office' ? 'selected' : ''}>Офис / АУП (без входа)</option>
+    </select>
+    <label id="ed-emp-pin-lbl" style="font-size:12px;color:#64748b;">${isOff ? 'Число месяца начисления оклада (1–31):' : 'ПИН-код для входа:'}</label>
+    <input id="ed-emp-pin" type="${isOff ? 'number' : 'text'}" value="${pinVal}">
+    <label style="font-size:12px;color:#64748b;">Тип оплаты:</label>
+    <select id="ed-emp-stype">
+      <option value="month" ${e.salary_type !== 'day' ? 'selected' : ''}>Оклад в месяц</option>
+      <option value="day" ${e.salary_type === 'day' ? 'selected' : ''}>Оклад в день (смена)</option>
+    </select>
+    <label style="font-size:12px;color:#64748b;">Сумма оклада, ₽:</label>
+    <input id="ed-emp-sal" type="number" value="${Number(e.base_salary || 0)}">
     <div class="row"><button onclick="saveEmp(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
@@ -283,25 +362,22 @@ async function saveEmp(id) {
 async function delEmp(id) { if (confirm('Удалить сотрудника?')) { await api('employees?id=eq.' + id, 'DELETE'); await refresh(); } }
 
 function openAddWorkTypeModal() {
+  const cats = getWorkCategories();
   openModal(`<h3>📑 Новая работа в прайсе</h3>
-    <label style="font-size:12px;color:#64748b;">Категория:</label>
-    <input id="ref-wt-cat" list="wt-cats-list" value="Общие работы" placeholder="Выберите или введите категорию">
-    <datalist id="wt-cats-list">${WORK_CATEGORIES.map(c => `<option value="${c}">`).join('')}</datalist>
-    <input id="ref-wt-name" placeholder="Наименование работы">
+    <label style="font-size:12px;color:#64748b;">Категория работ:</label>
+    <select id="ref-wt-cat">${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+    <label style="font-size:12px;color:#64748b;">Наименование работы:</label>
+    <input id="ref-wt-name" placeholder="Например: Прокладка кабеля ВВГнг 3x2.5">
     <div class="row">
-      <select id="ref-wt-unit">
-        <option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option>
-        <option value="комплекс">комплекс</option><option value="услуга">услуга</option>
-        <option value="выезд">выезд</option><option value="пролет">пролет</option>
-      </select>
-      <input id="ref-wt-rate" type="number" placeholder="ЗП работнику, ₽">
-      <input id="ref-wt-client" type="number" placeholder="Цена заказчику, ₽">
+      <div style="flex:1;"><label style="font-size:11px;color:#64748b;">Ед. изм.:</label><select id="ref-wt-unit"><option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option><option value="комплекс">комплекс</option><option value="услуга">услуга</option><option value="выезд">выезд</option><option value="пролет">пролет</option></select></div>
+      <div style="flex:1;"><label style="font-size:11px;color:#64748b;">ЗП работнику, ₽:</label><input id="ref-wt-rate" type="number" placeholder="0"></div>
+      <div style="flex:1;"><label style="font-size:11px;color:#64748b;">Цена клиенту, ₽:</label><input id="ref-wt-client" type="number" placeholder="0"></div>
     </div>
     <div class="row"><button onclick="addWorkType()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
 async function addWorkType() {
-  const category = document.getElementById('ref-wt-cat').value.trim() || 'Общие работы';
+  const category = document.getElementById('ref-wt-cat').value || 'Общие работы';
   const name = document.getElementById('ref-wt-name').value.trim(), unit = document.getElementById('ref-wt-unit').value, rate = Number(document.getElementById('ref-wt-rate').value) || 0, client_rate = Number(document.getElementById('ref-wt-client').value) || 0;
   if (!name) return alert('Укажите название работы');
   await api('work_types', 'POST', { category, name, unit, rate, client_rate });
@@ -313,18 +389,23 @@ function editWorkTypeModal(id) {
   const w = wTypes.find(x => x.id === id);
   if (!w) return;
   const units = ['шт', 'м', 'кв.м', 'комплекс', 'услуга', 'выезд', 'пролет'];
+  const cats = getWorkCategories();
+  const curCat = w.category || 'Общие работы';
   openModal(`<h3>✏️ Редактировать позицию прайса</h3>
-    <label style="font-size:12px;color:#64748b;">Категория:</label>
-    <input id="ed-wt-cat" list="wt-cats-list" value="${w.category || 'Общие работы'}">
-    <datalist id="wt-cats-list">${WORK_CATEGORIES.map(c => `<option value="${c}">`).join('')}</datalist>
+    <label style="font-size:12px;color:#64748b;">Категория работ:</label>
+    <select id="ed-wt-cat">${cats.map(c => `<option value="${c}" ${c === curCat ? 'selected' : ''}>${c}</option>`).join('')}</select>
+    <label style="font-size:12px;color:#64748b;">Наименование работы:</label>
     <input id="ed-wt-name" value="${w.name}">
-    <select id="ed-wt-unit">${units.map(u => `<option value="${u}" ${w.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
-    <div class="row"><input id="ed-wt-rate" type="number" value="${Number(w.rate || 0)}"><input id="ed-wt-client" type="number" value="${Number(w.client_rate || 0)}"></div>
+    <div class="row">
+      <div style="flex:1;"><label style="font-size:11px;color:#64748b;">Ед. изм.:</label><select id="ed-wt-unit">${units.map(u => `<option value="${u}" ${w.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select></div>
+      <div style="flex:1;"><label style="font-size:11px;color:#64748b;">ЗП работнику, ₽:</label><input id="ed-wt-rate" type="number" value="${Number(w.rate || 0)}"></div>
+      <div style="flex:1;"><label style="font-size:11px;color:#64748b;">Цена клиенту, ₽:</label><input id="ed-wt-client" type="number" value="${Number(w.client_rate || 0)}"></div>
+    </div>
     <div class="row"><button onclick="saveWorkType(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
 async function saveWorkType(id) {
-  const category = document.getElementById('ed-wt-cat').value.trim() || 'Общие работы';
+  const category = document.getElementById('ed-wt-cat').value || 'Общие работы';
   await api('work_types?id=eq.' + id, 'PATCH', { category, name: document.getElementById('ed-wt-name').value.trim(), unit: document.getElementById('ed-wt-unit').value, rate: Number(document.getElementById('ed-wt-rate').value) || 0, client_rate: Number(document.getElementById('ed-wt-client').value) || 0 });
   closeModal();
   await refresh();
@@ -342,10 +423,14 @@ async function importPriceExcel(input) {
   if (!file || typeof XLSX === 'undefined') return;
   const wb = XLSX.read(await file.arrayBuffer());
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames.at(0)], { header: 1 }).slice(1);
+  const cats = getWorkCategories();
   for (const r of rows) {
     if (!r || !r.at(1)) continue;
-    await api('work_types', 'POST', { category: String(r.at(0) || 'Общие работы').trim(), name: String(r.at(1)).trim(), unit: String(r.at(2) || 'шт').trim(), rate: Number(r.at(3)) || 0, client_rate: Number(r.at(4)) || 0 });
+    const cat = String(r.at(0) || 'Общие работы').trim() || 'Общие работы';
+    if (!cats.includes(cat)) cats.push(cat);
+    await api('work_types', 'POST', { category: cat, name: String(r.at(1)).trim(), unit: String(r.at(2) || 'шт').trim(), rate: Number(r.at(3)) || 0, client_rate: Number(r.at(4)) || 0 });
   }
+  saveWorkCategories(cats);
   input.value = ''; alert('Прайс-лист загружен!'); await refresh();
 }
 

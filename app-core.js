@@ -259,11 +259,37 @@ async function deleteWorkCategory(idx) {
   openCategoriesModal();
 }
 
+function sortWorkTypes(list) {
+  return [...list].sort((a, b) => {
+    const catA = (a.category || 'Общие работы').trim();
+    const catB = (b.category || 'Общие работы').trim();
+    const cmpCat = catA.localeCompare(catB, 'ru');
+    if (cmpCat !== 0) return cmpCat;
+    return (a.name || '').trim().localeCompare((b.name || '').trim(), 'ru');
+  });
+}
+
 function renderRefPriceList() {
   const q = (document.getElementById('ref-wt-search')?.value || '').trim().toLowerCase();
-  const list = wTypes.filter(w => !q || w.name.toLowerCase().includes(q) || (w.category || '').toLowerCase().includes(q) || (w.unit || '').toLowerCase().includes(q));
+  const catSel = document.getElementById('ref-wt-cat-filter');
+  const curCat = catSel ? catSel.value : 'all';
+  const cats = getWorkCategories().sort((a, b) => a.localeCompare(b, 'ru'));
+
+  const list = sortWorkTypes(wTypes).filter(w => {
+    const wCat = w.category || 'Общие работы';
+    if (curCat !== 'all' && wCat !== curCat) return false;
+    if (q && !w.name.toLowerCase().includes(q) && !wCat.toLowerCase().includes(q) && !(w.unit || '').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
   document.getElementById('ref-wt-list').innerHTML =
-    `<div style="margin-bottom:8px;"><button type="button" onclick="openCategoriesModal()" class="btn-sm btn-dark" style="width:100%;">📁 Управление категориями прайса (${getWorkCategories().length})</button></div>` +
+    `<div class="row" style="gap:6px;margin-bottom:8px;">
+      <select id="ref-wt-cat-filter" onchange="renderRefPriceList()" style="flex:1;margin:0;padding:7px;font-size:12px;">
+        <option value="all">Все категории (${wTypes.length})</option>
+        ${cats.map(c => `<option value="${c}" ${c === curCat ? 'selected' : ''}>${c}</option>`).join('')}
+      </select>
+      <button type="button" onclick="openCategoriesModal()" class="btn-sm btn-dark" style="width:auto;margin:0;white-space:nowrap;">📁 Категории (${cats.length})</button>
+    </div>` +
     (list.map(w => `<div class="list-row"><div><small style="color:#2563eb;font-weight:bold;">${w.category || 'Общие работы'}</small><br><strong>${w.name}</strong> <small style="color:#64748b;">(${w.unit || 'шт'})</small><br><small style="color:#059669;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ · Клиент: ${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</small></div><div class="row"><button onclick="editWorkTypeModal(${w.id})" class="btn-sm">✏️</button><button onclick="delWorkType(${w.id})" class="btn-sm btn-red">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Ничего не найдено</div>');
 }
 

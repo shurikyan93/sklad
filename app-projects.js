@@ -567,7 +567,7 @@ function renderWorkerSheet() {
   const cat = document.getElementById('sw-cat-filter')?.value || 'all';
   const q = (document.getElementById('sw-search')?.value || '').trim().toLowerCase();
 
-  const list = wTypes.filter(w => {
+  const list = sortWorkTypes(wTypes).filter(w => {
     const wCat = w.category || 'Общие работы';
     if (cat !== 'all' && wCat !== cat) return false;
     if (q && !w.name.toLowerCase().includes(q) && !wCat.toLowerCase().includes(q)) return false;

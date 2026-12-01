@@ -132,7 +132,7 @@ function openHub() {
     statsEl.classList.remove('hidden');
     const pend = wLogs.filter(w => w.status === 'pending').length;
     const activeObjs = objs.filter(x => x.id !== 1 && x.status !== 'done').length;
-    statsEl.innerHTML = `<div class="stat-box"><small>Активных объектов</small><strong>${activeObjs}</strong></div><div class="stat-box"><small>Работ на проверке</small><strong style="color:#fbbf24;">${pend}</strong></div>`;
+    statsEl.innerHTML = `<div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;"><small>Активных объектов ➔</small><strong>${activeObjs}</strong></div><div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;"><small>Работ на проверке ➔</small><strong style="color:#fbbf24;">${pend}</strong></div>`;
   } else statsEl.classList.add('hidden');
 }
 
@@ -184,10 +184,12 @@ function renderRefs() {
   renderRefPriceList();
 }
 
+const WORK_CATEGORIES = ['Кабель и провод', 'Лотки и трубы', 'Щитовое оборудование', 'Розетки и выключатели', 'Освещение', 'Слаботочка и видеонаблюдение', 'Демонтаж и штробление', 'Пусконаладка и выезды', 'Общие работы'];
+
 function renderRefPriceList() {
   const q = (document.getElementById('ref-wt-search')?.value || '').trim().toLowerCase();
-  const list = wTypes.filter(w => !q || w.name.toLowerCase().includes(q) || (w.unit || '').toLowerCase().includes(q));
-  document.getElementById('ref-wt-list').innerHTML = list.map(w => `<div class="list-row"><div><strong>${w.name}</strong> <small style="color:#64748b;">(${w.unit || 'шт'})</small><br><small style="color:#059669;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ · Клиент: ${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</small></div><div class="row"><button onclick="editWorkTypeModal(${w.id})" class="btn-sm">✏️</button><button onclick="delWorkType(${w.id})" class="btn-sm btn-red">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Ничего не найдено</div>';
+  const list = wTypes.filter(w => !q || w.name.toLowerCase().includes(q) || (w.category || '').toLowerCase().includes(q) || (w.unit || '').toLowerCase().includes(q));
+  document.getElementById('ref-wt-list').innerHTML = list.map(w => `<div class="list-row"><div><small style="color:#2563eb;font-weight:bold;">${w.category || 'Общие работы'}</small><br><strong>${w.name}</strong> <small style="color:#64748b;">(${w.unit || 'шт'})</small><br><small style="color:#059669;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ · Клиент: ${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</small></div><div class="row"><button onclick="editWorkTypeModal(${w.id})" class="btn-sm">✏️</button><button onclick="delWorkType(${w.id})" class="btn-sm btn-red">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Ничего не найдено</div>';
 }
 
 function onEmpRoleFormChange(prefix) {
@@ -282,6 +284,9 @@ async function delEmp(id) { if (confirm('Удалить сотрудника?'))
 
 function openAddWorkTypeModal() {
   openModal(`<h3>📑 Новая работа в прайсе</h3>
+    <label style="font-size:12px;color:#64748b;">Категория:</label>
+    <input id="ref-wt-cat" list="wt-cats-list" value="Общие работы" placeholder="Выберите или введите категорию">
+    <datalist id="wt-cats-list">${WORK_CATEGORIES.map(c => `<option value="${c}">`).join('')}</datalist>
     <input id="ref-wt-name" placeholder="Наименование работы">
     <div class="row">
       <select id="ref-wt-unit">
@@ -296,9 +301,10 @@ function openAddWorkTypeModal() {
 }
 
 async function addWorkType() {
+  const category = document.getElementById('ref-wt-cat').value.trim() || 'Общие работы';
   const name = document.getElementById('ref-wt-name').value.trim(), unit = document.getElementById('ref-wt-unit').value, rate = Number(document.getElementById('ref-wt-rate').value) || 0, client_rate = Number(document.getElementById('ref-wt-client').value) || 0;
   if (!name) return alert('Укажите название работы');
-  await api('work_types', 'POST', { name, unit, rate, client_rate });
+  await api('work_types', 'POST', { category, name, unit, rate, client_rate });
   closeModal();
   await refresh();
 }
@@ -307,15 +313,27 @@ function editWorkTypeModal(id) {
   const w = wTypes.find(x => x.id === id);
   if (!w) return;
   const units = ['шт', 'м', 'кв.м', 'комплекс', 'услуга', 'выезд', 'пролет'];
-  openModal(`<h3>✏️ Редактировать позицию прайса</h3><input id="ed-wt-name" value="${w.name}"><select id="ed-wt-unit">${units.map(u => `<option value="${u}" ${w.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select><div class="row"><input id="ed-wt-rate" type="number" value="${Number(w.rate || 0)}"><input id="ed-wt-client" type="number" value="${Number(w.client_rate || 0)}"></div><div class="row"><button onclick="saveWorkType(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  openModal(`<h3>✏️ Редактировать позицию прайса</h3>
+    <label style="font-size:12px;color:#64748b;">Категория:</label>
+    <input id="ed-wt-cat" list="wt-cats-list" value="${w.category || 'Общие работы'}">
+    <datalist id="wt-cats-list">${WORK_CATEGORIES.map(c => `<option value="${c}">`).join('')}</datalist>
+    <input id="ed-wt-name" value="${w.name}">
+    <select id="ed-wt-unit">${units.map(u => `<option value="${u}" ${w.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
+    <div class="row"><input id="ed-wt-rate" type="number" value="${Number(w.rate || 0)}"><input id="ed-wt-client" type="number" value="${Number(w.client_rate || 0)}"></div>
+    <div class="row"><button onclick="saveWorkType(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
-async function saveWorkType(id) { await api('work_types?id=eq.' + id, 'PATCH', { name: document.getElementById('ed-wt-name').value.trim(), unit: document.getElementById('ed-wt-unit').value, rate: Number(document.getElementById('ed-wt-rate').value) || 0, client_rate: Number(document.getElementById('ed-wt-client').value) || 0 }); closeModal(); await refresh(); }
+async function saveWorkType(id) {
+  const category = document.getElementById('ed-wt-cat').value.trim() || 'Общие работы';
+  await api('work_types?id=eq.' + id, 'PATCH', { category, name: document.getElementById('ed-wt-name').value.trim(), unit: document.getElementById('ed-wt-unit').value, rate: Number(document.getElementById('ed-wt-rate').value) || 0, client_rate: Number(document.getElementById('ed-wt-client').value) || 0 });
+  closeModal();
+  await refresh();
+}
 async function delWorkType(id) { if (confirm('Удалить позицию из прайса?')) { await api('work_types?id=eq.' + id, 'DELETE'); await refresh(); } }
 
 function downloadPriceTemplate() {
   if (typeof XLSX === 'undefined') return alert('Excel библиотека не загружена');
-  const ws = XLSX.utils.aoa_to_sheet([['Наименование', 'Ед. изм.', 'ЗП работнику', 'Цена заказчику'], ['Монтаж щита', 'шт', 2500, 4500], ['Прокладка кабеля', 'м', 80, 160]]);
+  const ws = XLSX.utils.aoa_to_sheet([['Категория', 'Наименование', 'Ед. изм.', 'ЗП работнику', 'Цена заказчику'], ['Щитовое оборудование', 'Монтаж щита', 'шт', 2500, 4500], ['Кабель и провод', 'Прокладка кабеля', 'м', 80, 160]]);
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Прайс'); XLSX.writeFile(wb, 'Шаблон_прайс_листа.xlsx');
 }
 
@@ -325,8 +343,8 @@ async function importPriceExcel(input) {
   const wb = XLSX.read(await file.arrayBuffer());
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames.at(0)], { header: 1 }).slice(1);
   for (const r of rows) {
-    if (!r || !r.at(0)) continue;
-    await api('work_types', 'POST', { name: String(r.at(0)).trim(), unit: String(r.at(1) || 'шт').trim(), rate: Number(r.at(2)) || 0, client_rate: Number(r.at(3)) || 0 });
+    if (!r || !r.at(1)) continue;
+    await api('work_types', 'POST', { category: String(r.at(0) || 'Общие работы').trim(), name: String(r.at(1)).trim(), unit: String(r.at(2) || 'шт').trim(), rate: Number(r.at(3)) || 0, client_rate: Number(r.at(4)) || 0 });
   }
   input.value = ''; alert('Прайс-лист загружен!'); await refresh();
 }

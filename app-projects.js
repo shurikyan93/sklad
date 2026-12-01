@@ -935,11 +935,93 @@ async function delOrderBatch(key) {
   }
   await refresh();
 }
+let quickQtyMap = {}, quickCustomItems = [];
 
+function renderQuickSheet() {
+  const box = document.getElementById('qw-sheet-list');
+  const sumEl = document.getElementById('qw-sheet-summary');
+  if (!box) return;
+
+  const cat = document.getElementById('qw-cat-filter')?.value || 'all';
+  const q = (document.getElementById('qw-search')?.value || '').trim().toLowerCase();
+  const baseList = typeof sortWorkTypes === 'function' ? sortWorkTypes(wTypes) : wTypes;
+
+  const list = baseList.filter(w => {
+    const wCat = w.category || 'Общие работы';
+    if (cat !== 'all' && wCat !== cat) return false;
+    if (q && !w.name.toLowerCase().includes(q) && !wCat.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  box.innerHTML = list.map(w => {
+    const val = quickQtyMap[w.id] || '';
+    const activeBg = Number(val) > 0 ? 'background:#f0fdf4;' : '';
+    return `<div class="list-row" style="padding:6px 4px;gap:8px;${activeBg}">
+      <div style="flex:1;min-width:0;font-size:12px;">
+        <strong>${w.name}</strong><br>
+        <small style="color:#64748b;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ · Клиент: ${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽ / ${w.unit || 'шт'}</small>
+      </div>
+      <input type="number" step="any" min="0" value="${val}" placeholder="0" oninput="onQuickSheetQty(${w.id}, this.value)" style="width:74px;margin:0;padding:6px 8px;text-align:center;font-weight:bold;">
+    </div>`;
+  }).join('') || '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:10px;">Позиции не найдены</div>';
+
+  const customBox = document.getElementById('qw-custom-list');
+  if (customBox) {
+    customBox.innerHTML = quickCustomItems.map((it, idx) => `<div class="list-row" style="padding:5px 0;font-size:12px;">
+      <div><strong>✍️ ${it.name}</strong> (${it.qty} ${it.unit} · ЗП ${it.rate} ₽)</div>
+      <button type="button" onclick="removeQuickCustom(${idx})" class="btn-sm btn-red" style="padding:2px 7px;">✕</button>
+    </div>`).join('');
+  }
+
+  let cnt = 0, total = 0;
+  Object.entries(quickQtyMap).forEach(([id, qty]) => {
+    const n = Number(qty) || 0;
+    if (n > 0) {
+      const w = wTypes.find(x => Number(x.id) === Number(id));
+      if (w) { cnt++; total += n * Number(w.rate || 0); }
+    }
+  });
+  quickCustomItems.forEach(it => { if (it.qty > 0) { cnt++; total += it.qty * it.rate; } });
+  if (sumEl) sumEl.innerHTML = `Выбрано позиций: <strong>${cnt}</strong> · Итого ЗП: <strong style="color:#059669;">${total.toLocaleString('ru-RU')} ₽</strong>`;
+}
+
+function onQuickSheetQty(id, val) {
+  const n = Number(val);
+  if (n > 0) quickQtyMap[id] = val; else delete quickQtyMap[id];
+  const sumEl = document.getElementById('qw-sheet-summary');
+  let cnt = 0, total = 0;
+  Object.entries(quickQtyMap).forEach(([wid, q]) => {
+    const num = Number(q) || 0;
+    if (num > 0) {
+      const w = wTypes.find(x => Number(x.id) === Number(wid));
+      if (w) { cnt++; total += num * Number(w.rate || 0); }
+    }
+  });
+  quickCustomItems.forEach(it => { if (it.qty > 0) { cnt++; total += it.qty * it.rate; } });
+  if (sumEl) sumEl.innerHTML = `Выбрано позиций: <strong>${cnt}</strong> · Итого ЗП: <strong style="color:#059669;">${total.toLocaleString('ru-RU')} ₽</strong>`;
+}
+
+function addQuickCustomItem() {
+  const name = document.getElementById('qw-cname')?.value.trim();
+  const unit = document.getElementById('qw-cunit')?.value || 'шт';
+  const qty = Number(document.getElementById('qw-crate-qty')?.value || 0);
+  const rate = Number(document.getElementById('qw-crate')?.value || 0);
+  const cRate = Number(document.getElementById('qw-ccrate')?.value || 0) || rate;
+  if (!name || qty <= 0) return alert('Укажите название работы и количество');
+  quickCustomItems.push({ name, unit, qty, rate, cRate });
+  document.getElementById('qw-cname').value = '';
+  document.getElementById('qw-crate-qty').value = '';
+  document.getElementById('qw-crate').value = '';
+  document.getElementById('qw-ccrate').value = '';
+  renderQuickSheet();
+}
+
+function removeQuickCustom(idx) {
+  quickCustomItems.splice(idx, 1);
+  renderQuickSheet();
+}
 
 function openQuickWorkModal() {
-  quickQtyMap = {};
-  quickCustomItems = [];
   const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
   const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы')));
 

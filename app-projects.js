@@ -622,8 +622,13 @@ function renderStaffWorkJournal() {
   const objSel = document.getElementById('sj-filter-obj');
   if (!empSel || !objSel) return;
 
+  const isWorker = user.role === 'worker', isAdmin = user.role === 'admin';
+  empSel.classList.toggle('hidden', isWorker);
+
   const curE = empSel.value || 'all', curO = objSel.value || 'all';
-  empSel.innerHTML = '<option value="all">Все сотрудники</option>' + emps.map(e => `<option value="${e.id}" ${String(e.id) === curE ? 'selected' : ''}>${e.name}</option>`).join('');
+  if (!isWorker) {
+    empSel.innerHTML = '<option value="all">Все сотрудники</option>' + emps.map(e => `<option value="${e.id}" ${String(e.id) === curE ? 'selected' : ''}>${e.name}</option>`).join('');
+  }
   objSel.innerHTML = '<option value="all">Все объекты</option>' + objs.filter(o => o.id !== 1).map(o => `<option value="${o.id}" ${String(o.id) === curO ? 'selected' : ''}>${o.name}</option>`).join('');
 
   ['all', 'shift', 'piece'].forEach(k => {
@@ -631,12 +636,12 @@ function renderStaffWorkJournal() {
     if (b) b.style.opacity = journalTypeFilter === k ? '1' : '0.6';
   });
 
-  const fEmp = empSel.value || 'all', fObj = objSel.value || 'all';
-  const isAdmin = user.role === 'admin';
+  const fEmp = isWorker ? String(user.id) : (empSel.value || 'all');
+  const fObj = objSel.value || 'all';
   const rows = [];
 
-  wLogs.filter(w => w.status === 'approved').forEach(w => {
-    if (fEmp !== 'all' && String(w.employee_id) !== fEmp) return;
+  wLogs.filter(w => isWorker ? Number(w.employee_id) === Number(user.id) : w.status === 'approved').forEach(w => {
+    if (!isWorker && fEmp !== 'all' && String(w.employee_id) !== fEmp) return;
     if (fObj !== 'all' && String(w.object_id) !== fObj) return;
     const isShift = w.unit === 'смена';
     if (journalTypeFilter === 'shift' && !isShift) return;
@@ -675,10 +680,11 @@ function renderStaffWorkJournal() {
       const ini = ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase();
       const bg = colors[Number(w.employee_id || 0) % colors.length];
       const subWork = w.unit === 'смена' ? '' : ` · ${w.work_name}`;
+      const stBadge = w.status === 'pending' ? ' <span class="badge wait_pay">На проверке</span>' : '';
       return `<div class="list-row" style="gap:10px;">
         <div style="width:36px;height:36px;border-radius:50%;background:${bg};color:#fff;font-weight:bold;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${ini}</div>
         <div style="flex:1;min-width:0;">
-          <strong>${eName}</strong><br>
+          <strong>${eName}</strong>${stBadge}<br>
           <small style="color:#64748b;">${ob ? ob.name : 'Без объекта'}${st ? ' · ' + st.name : ''}${subWork}</small>
         </div>
         <div style="text-align:right;white-space:nowrap;">
@@ -775,10 +781,7 @@ function renderSalaryMod() {
   const fabWork = document.getElementById('fab-add-work');
   if (fabWork) fabWork.setAttribute('onclick', isWorker ? 'openWorkerWorkModal()' : 'openQuickWorkModal()');
 
-  const filterCard = document.querySelector('#s-sec-journal > .card');
-  if (filterCard) filterCard.classList.toggle('hidden', isWorker);
-
-  if (isWorker) {
+    if (isWorker) {
     const myLogs = wLogs.filter(w => Number(w.employee_id) === Number(user.id));
     const earned = myLogs.filter(w => w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
     const pendingSum = myLogs.filter(w => w.status === 'pending').reduce((s, w) => s + Number(w.total || 0), 0);
@@ -791,12 +794,6 @@ function renderSalaryMod() {
       <div class="list-row"><span>Выплачено:</span><strong style="color:#059669;">${paid.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="list-row"><strong>Остаток к выплате:</strong><strong style="color:${debt > 0 ? '#e11d48' : '#059669'};font-size:15px;">${debt.toLocaleString('ru-RU')} ₽</strong></div>`;
 
-    document.getElementById('s-journal-list').innerHTML = `<div class="card"><h3>📋 Журнал моих работ и смен</h3>` + (myLogs.slice(0, 50).map(w => {
-      const ob = objs.find(o => Number(o.id) === Number(w.object_id)), st = stages.find(s => Number(s.id) === Number(w.stage_id));
-      const dt = w.created_at ? new Date(w.created_at).toLocaleDateString('ru-RU') : '';
-      const badge = w.status === 'approved' ? '<span class="badge done">Подтверждено</span>' : '<span class="badge wait_pay">На проверке</span>';
-      return `<div class="list-row"><div><strong>${w.work_name}</strong> (${w.qty} ${w.unit || 'шт'}) · <strong>${Number(w.total || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${dt}${ob ? ' · ' + ob.name : ''}${st ? ' · ' + st.name : ''}${w.comment ? ' · ' + w.comment : ''}</small></div>${badge}</div>`;
-    }).join('') || '<div style="font-size:12px;color:#94a3b8;">Записей пока нет</div>') + `</div>`;
   }
 
   if (isAdmin || isForeman) {
@@ -835,7 +832,7 @@ function renderSalaryMod() {
     return `<div class="list-row"><div><strong>${isWorker ? '' : (e ? e.name + ' · ' : '')}${Number(p.amount || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${p.pay_date || new Date(p.created_at).toLocaleDateString('ru-RU')}${p.comment ? ' · ' + p.comment : ''}</small></div>${isAdmin ? `<div class="row"><button onclick="editPayModal(${p.id})" class="btn-sm">✏️</button><button onclick="delPay(${p.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`;
   }).join('') || '<div style="font-size:12px;color:#94a3b8;">Выплат пока нет</div>';
   document.getElementById('sp-more-btn').classList.toggle('hidden', filteredPays.length <= payVisibleLimit);
-  if (!isWorker) renderStaffWorkJournal();
+  renderStaffWorkJournal();
 }
 
 function editPendingWorkModal(id) {

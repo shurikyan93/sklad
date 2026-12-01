@@ -195,7 +195,6 @@ function openToolCard(id) {
     actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть из ремонта</button>`;
   }
 
-  const isStaff = user.role === 'admin' || user.role === 'foreman';
   openModal(`
     <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong style="color:#2563eb;">${code}</strong><button onclick="closeModal()" class="btn-sm" style="background:#e2e8f0;color:#000;">✕</button></div>
     <h3 style="margin-bottom:6px;">${t.name}</h3>

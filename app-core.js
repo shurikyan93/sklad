@@ -25,7 +25,7 @@ async function api(path, method = 'GET', body = null, attempt = 1) {
   }
 }
 
-const roleName = r => r === 'admin' ? 'Руководитель' : r === 'foreman' ? 'Прораб' : 'Монтажник';
+function roleName(r) { return r === 'admin' ? 'Руководитель' : r === 'foreman' ? 'Прораб' : r === 'office' ? 'Офис / АУП' : 'Монтажник'; }
 
 function saveSession(u) {
   user = u;
@@ -40,10 +40,9 @@ function clearSession() {
 function renderLoginUsers() {
   const sel = document.getElementById('login-emp-sel');
   if (!sel) return;
-  if (!emps.length) {
-    sel.innerHTML = '<option value="">Нет доступных сотрудников</option>';
-    return;
-  }
+  sel.innerHTML = emps.filter(e => e.role !== 'office').map(e => `<option value="${e.id}">${e.name} (${roleName(e.role)})</option>`).join('');
+}
+
   sel.innerHTML = emps.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
 }
 
@@ -177,7 +176,14 @@ function showRefTab(t) {
 }
 
 function renderRefs() {
-  document.getElementById('ref-emp-list').innerHTML = emps.map(e => `<div class="list-row"><div><strong>${e.name}</strong> <span class="badge stock">${roleName(e.role)}</span><br><small style="color:#64748b;">ПИН: ${e.pin} · Оклад: ${Number(e.base_salary || 0).toLocaleString('ru-RU')} ${e.salary_type === 'day' ? '₽/день' : '₽/мес'}</small></div><div class="row"><button onclick="editEmpModal(${e.id})" class="btn-sm">✏️</button><button onclick="delEmp(${e.id})" class="btn-sm btn-red">✕</button></div></div>`).join('');
+  document.getElementById('ref-emp-list').innerHTML = emps.map(e => {
+    const isOff = e.role === 'office';
+    const dayNum = isOff ? (String(e.pin || '').replace('AUTO-', '') || '1') : '';
+    const subInfo = isOff
+      ? `Без входа · Автоначисление: ${dayNum}-го числа · Оклад: ${Number(e.base_salary || 0).toLocaleString('ru-RU')} ₽/мес`
+      : `ПИН: ${e.pin} · Оклад: ${Number(e.base_salary || 0).toLocaleString('ru-RU')} ${e.salary_type === 'day' ? '₽/день' : '₽/мес'}`;
+    return `<div class="list-row"><div><strong>${e.name}</strong> <span class="badge stock">${roleName(e.role)}</span><br><small style="color:#64748b;">${subInfo}</small></div><div class="row"><button onclick="editEmpModal(${e.id})" class="btn-sm">✏️</button><button onclick="delEmp(${e.id})" class="btn-sm btn-red">✕</button></div></div>`;
+  }).join('');
   renderRefPriceList();
 }
 
@@ -187,16 +193,30 @@ function renderRefPriceList() {
   document.getElementById('ref-wt-list').innerHTML = list.map(w => `<div class="list-row"><div><strong>${w.name}</strong> <small style="color:#64748b;">(${w.unit || 'шт'})</small><br><small style="color:#059669;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ · Клиент: ${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</small></div><div class="row"><button onclick="editWorkTypeModal(${w.id})" class="btn-sm">✏️</button><button onclick="delWorkType(${w.id})" class="btn-sm btn-red">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Ничего не найдено</div>';
 }
 
+function onEmpRoleFormChange(prefix) {
+  const role = document.getElementById(prefix + '-role')?.value;
+  const isOff = role === 'office';
+  const pinInp = document.getElementById(prefix + '-pin');
+  const stSel = document.getElementById(prefix + '-saltype');
+  if (pinInp) {
+    pinInp.placeholder = isOff ? 'Число начисления (1–31)' : 'ПИН-код';
+    pinInp.type = isOff ? 'number' : 'text';
+    if (isOff && (!pinInp.value || isNaN(Number(pinInp.value)))) pinInp.value = '1';
+  }
+  if (stSel && isOff) stSel.value = 'month';
+}
+
 function openAddEmpModal() {
   openModal(`<h3>👷 Новый сотрудник</h3>
-    <input id="ref-emp-name" placeholder="ФИО сотрудника">
+    <input id="ref-emp-name" placeholder="ФИО или должность (напр. Бухгалтер)">
     <div class="row">
-      <input id="ref-emp-pin" placeholder="ПИН-код">
-      <select id="ref-emp-role">
+      <select id="ref-emp-role" onchange="onEmpRoleFormChange('ref-emp')">
         <option value="worker">Монтажник</option>
         <option value="foreman">Прораб</option>
         <option value="admin">Руководитель</option>
+        <option value="office">Офис / АУП (без входа)</option>
       </select>
+      <input id="ref-emp-pin" placeholder="ПИН-код">
     </div>
     <div class="row">
       <select id="ref-emp-saltype">
@@ -209,9 +229,13 @@ function openAddEmpModal() {
 }
 
 async function addEmp() {
-  const name = document.getElementById('ref-emp-name').value.trim(), pin = document.getElementById('ref-emp-pin').value.trim();
-  const role = document.getElementById('ref-emp-role').value, salary_type = document.getElementById('ref-emp-saltype').value, base_salary = Number(document.getElementById('ref-emp-sal').value) || 0;
-  if (!name || !pin) return alert('Укажите ФИО и ПИН-код');
+  const name = document.getElementById('ref-emp-name').value.trim();
+  const role = document.getElementById('ref-emp-role').value;
+  const rawPin = document.getElementById('ref-emp-pin').value.trim();
+  const salary_type = role === 'office' ? 'month' : document.getElementById('ref-emp-saltype').value;
+  const base_salary = Number(document.getElementById('ref-emp-sal').value) || 0;
+  if (!name || !rawPin) return alert(role === 'office' ? 'Укажите ФИО/должность и число месяца (1–31)' : 'Укажите ФИО и ПИН-код');
+  const pin = role === 'office' ? ('AUTO-' + Math.min(31, Math.max(1, Number(rawPin) || 1))) : rawPin;
   await api('employees', 'POST', { name, pin, role, salary_type, base_salary });
   closeModal();
   await refresh();
@@ -219,10 +243,44 @@ async function addEmp() {
 
 function editEmpModal(id) {
   const e = emps.find(x => x.id === id);
-  if (e) openModal(`<h3>✏️ Редактировать сотрудника</h3><input id="ed-emp-name" value="${e.name}"><input id="ed-emp-pin" value="${e.pin}"><select id="ed-emp-role"><option value="worker" ${e.role === 'worker' ? 'selected' : ''}>Монтажник</option><option value="foreman" ${e.role === 'foreman' ? 'selected' : ''}>Прораб</option><option value="admin" ${e.role === 'admin' ? 'selected' : ''}>Руководитель</option></select><select id="ed-emp-stype"><option value="month" ${e.salary_type !== 'day' ? 'selected' : ''}>Оклад в месяц</option><option value="day" ${e.salary_type === 'day' ? 'selected' : ''}>Оклад в день (смена)</option></select><input id="ed-emp-sal" type="number" value="${Number(e.base_salary || 0)}"><div class="row"><button onclick="saveEmp(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  if (!e) return;
+  const isOff = e.role === 'office';
+  const pinVal = isOff ? (String(e.pin || '').replace('AUTO-', '') || '1') : e.pin;
+  openModal(`<h3>✏️ Редактировать сотрудника</h3>
+    <input id="ed-emp-name" value="${e.name}">
+    <div class="row">
+      <select id="ed-emp-role" onchange="onEmpRoleFormChange('ed-emp')">
+        <option value="worker" ${e.role === 'worker' ? 'selected' : ''}>Монтажник</option>
+        <option value="foreman" ${e.role === 'foreman' ? 'selected' : ''}>Прораб</option>
+        <option value="admin" ${e.role === 'admin' ? 'selected' : ''}>Руководитель</option>
+        <option value="office" ${e.role === 'office' ? 'selected' : ''}>Офис / АУП (без входа)</option>
+      </select>
+      <input id="ed-emp-pin" type="${isOff ? 'number' : 'text'}" value="${pinVal}" placeholder="${isOff ? 'Число начисления (1–31)' : 'ПИН-код'}">
+    </div>
+    <div class="row">
+      <select id="ed-emp-stype">
+        <option value="month" ${e.salary_type !== 'day' ? 'selected' : ''}>Оклад в месяц</option>
+        <option value="day" ${e.salary_type === 'day' ? 'selected' : ''}>Оклад в день (смена)</option>
+      </select>
+      <input id="ed-emp-sal" type="number" value="${Number(e.base_salary || 0)}">
+    </div>
+    <div class="row"><button onclick="saveEmp(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
-async function saveEmp(id) { await api('employees?id=eq.' + id, 'PATCH', { name: document.getElementById('ed-emp-name').value.trim(), pin: document.getElementById('ed-emp-pin').value.trim(), role: document.getElementById('ed-emp-role').value, salary_type: document.getElementById('ed-emp-stype').value, base_salary: Number(document.getElementById('ed-emp-sal').value) || 0 }); closeModal(); await refresh(); }
+async function saveEmp(id) {
+  const role = document.getElementById('ed-emp-role').value;
+  const rawPin = document.getElementById('ed-emp-pin').value.trim();
+  const pin = role === 'office' ? ('AUTO-' + Math.min(31, Math.max(1, Number(rawPin) || 1))) : rawPin;
+  const salary_type = role === 'office' ? 'month' : document.getElementById('ed-emp-stype').value;
+  await api('employees?id=eq.' + id, 'PATCH', {
+    name: document.getElementById('ed-emp-name').value.trim(),
+    pin, role, salary_type,
+    base_salary: Number(document.getElementById('ed-emp-sal').value) || 0
+  });
+  closeModal();
+  await refresh();
+}
+
 async function delEmp(id) { if (confirm('Удалить сотрудника?')) { await api('employees?id=eq.' + id, 'DELETE'); await refresh(); } }
 
 function openAddWorkTypeModal() {

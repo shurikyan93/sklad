@@ -556,23 +556,92 @@ function renderWorkerShiftCal() {
   box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="changeWorkerShiftMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[shiftCalMonth]} ${shiftCalYear}</strong><button type="button" onclick="changeWorkerShiftMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div>`;
 }
 
+let workerWorkCart = [];
+
+function toggleWorkerCustomPiece() {
+  const isCustom = document.getElementById('sw-src')?.value === 'custom';
+  document.getElementById('sw-price-sel-box')?.classList.toggle('hidden', isCustom);
+  document.getElementById('sw-custom-box')?.classList.toggle('hidden', !isCustom);
+}
+
+function renderWorkerCart() {
+  const box = document.getElementById('sw-cart-box');
+  const btn = document.getElementById('sw-submit-btn');
+  if (!box) return;
+  if (!workerWorkCart.length) {
+    box.innerHTML = '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:6px;">Список пуст. Добавьте одну или несколько работ кнопкой «➕ В список»</div>';
+    if (btn) btn.textContent = 'Отправить на проверку';
+    return;
+  }
+  const totalSum = workerWorkCart.reduce((s, x) => s + x.qty * x.rate, 0);
+  box.innerHTML = workerWorkCart.map((it, idx) => `<div class="list-row" style="padding:6px 0;">
+    <div style="font-size:12px;"><strong>${idx + 1}. ${it.name}</strong><br><small style="color:#64748b;">${it.qty} ${it.unit} × ${it.rate.toLocaleString('ru-RU')} ₽ = <strong>${(it.qty * it.rate).toLocaleString('ru-RU')} ₽</strong></small></div>
+    <button type="button" onclick="removeWorkerCartItem(${idx})" class="btn-sm btn-red" style="padding:3px 7px;">✕</button>
+  </div>`).join('') + `<div style="text-align:right;font-size:13px;margin-top:6px;color:#059669;">Итого за выезд: <strong>${totalSum.toLocaleString('ru-RU')} ₽</strong></div>`;
+  if (btn) btn.textContent = `✅ Отправить (${workerWorkCart.length} поз.)`;
+}
+
+function removeWorkerCartItem(idx) {
+  workerWorkCart.splice(idx, 1);
+  renderWorkerCart();
+}
+
+function addWorkerCartItem() {
+  const isCustom = document.getElementById('sw-src')?.value === 'custom';
+  const qty = Number(document.getElementById('sw-qty')?.value || 0);
+  if (qty <= 0) return alert('Укажите количество');
+
+  if (isCustom) {
+    const name = document.getElementById('sw-cname')?.value.trim();
+    const unit = document.getElementById('sw-cunit')?.value || 'шт';
+    const rate = Number(document.getElementById('sw-crate')?.value || 0);
+    if (!name) return alert('Введите название работы');
+    workerWorkCart.push({ name, unit, qty, rate, cRate: rate });
+    document.getElementById('sw-cname').value = '';
+    document.getElementById('sw-crate').value = '';
+  } else {
+    const wid = Number(document.getElementById('sw-wt')?.value || 0);
+    const w = wTypes.find(x => Number(x.id) === wid);
+    if (!w) return alert('Выберите вид работы');
+    workerWorkCart.push({ name: w.name, unit: w.unit || 'шт', qty, rate: Number(w.rate || 0), cRate: Number(w.client_rate || 0) });
+  }
+  document.getElementById('sw-qty').value = '';
+  renderWorkerCart();
+}
+
 function openWorkerWorkModal() {
+  workerWorkCart = [];
   const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
-  openModal(`<h3>➕ Сдать работу или смену</h3>
+  openModal(`<h3>➕ Сдать работы или смены</h3>
     <select id="sw-obj" onchange="onWorkerObjChange()">${activeObjs.length ? activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('') : '<option value="">Нет активных объектов</option>'}</select>
     <select id="sw-stage"></select>
-    <select id="sw-mode" onchange="toggleWorkerWorkMode()"><option value="piece">Сдельно (по прайсу)</option><option value="shift">📅 Смена (оклад за день)</option></select>
+    <select id="sw-mode" onchange="toggleWorkerWorkMode()"><option value="piece">🛠️ Сдельно (список работ)</option><option value="shift">📅 Смена (оклад за день)</option></select>
     <div id="sw-piece-box">
-      <select id="sw-wt">${wTypes.map(w => `<option value="${w.id}">${w.name} (${w.rate} ₽/${w.unit || 'шт'})</option>`).join('')}</select>
-      <input id="sw-qty" type="number" step="any" placeholder="Количество">
+      <select id="sw-src" onchange="toggleWorkerCustomPiece()"><option value="price">Из прайса</option><option value="custom">✍️ Своя работа (не из прайса)</option></select>
+      <div id="sw-price-sel-box">
+        <select id="sw-wt">${wTypes.map(w => `<option value="${w.id}">${w.name} (${w.rate} ₽/${w.unit || 'шт'})</option>`).join('')}</select>
+      </div>
+      <div id="sw-custom-box" class="hidden">
+        <input id="sw-cname" placeholder="Название работы (напр. Аварийный выезд)">
+        <div class="row">
+          <select id="sw-cunit"><option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option><option value="выезд">выезд</option><option value="час">час</option><option value="услуга">услуга</option><option value="комплекс">комплекс</option></select>
+          <input id="sw-crate" type="number" step="any" placeholder="Ставка ЗП, ₽">
+        </div>
+      </div>
+      <div class="row">
+        <input id="sw-qty" type="number" step="any" placeholder="Количество" style="margin:0;">
+        <button type="button" onclick="addWorkerCartItem()" class="btn-sm btn-amber" style="width:auto;white-space:nowrap;padding:10px 12px;margin:0;">➕ В список</button>
+      </div>
+      <div id="sw-cart-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin:8px 0;background:#f8fafc;max-height:180px;overflow-y:auto;"></div>
     </div>
     <div id="sw-shift-box" class="hidden">
       <div id="sw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
       <div id="sw-shift-info" style="font-weight:bold;color:#059669;font-size:13px;margin-bottom:6px;"></div>
       <input id="sw-shift-note" placeholder="Комментарий к сменам (необязательно)">
     </div>
-    <div class="row"><button onclick="submitWorkerWork()" class="btn-green">Отправить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <div class="row"><button id="sw-submit-btn" onclick="submitWorkerWork()" class="btn-green">Отправить на проверку</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   onWorkerObjChange();
+  renderWorkerCart();
 }
 
 async function submitWorkerWork() {
@@ -593,13 +662,25 @@ async function submitWorkerWork() {
     return await refresh();
   }
 
-  const wid = Number(document.getElementById('sw-wt')?.value || 0);
-  const qty = Number(document.getElementById('sw-qty')?.value || 0);
-  const w = wTypes.find(x => Number(x.id) === wid);
-  if (!w || qty <= 0) return alert('Выберите вид работы и укажите количество');
-  const rate = Number(w.rate || 0), cRate = Number(w.client_rate || 0);
-  await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: w.name, unit: w.unit || 'шт', qty, rate, total: qty * rate, comment: '', status: 'pending' });
-  await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: w.name, unit: w.unit || 'шт', qty, cost_price: rate, client_price: cRate });
+  if (!workerWorkCart.length) {
+    if (Number(document.getElementById('sw-qty')?.value || 0) > 0) addWorkerCartItem();
+  }
+  if (!workerWorkCart.length) return alert('Добавьте хотя бы одну работу в список');
+
+  for (const it of workerWorkCart) {
+    await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: it.name, unit: it.unit, qty: it.qty, cost_price: it.rate, client_price: it.cRate });
+  }
+
+  if (workerWorkCart.length === 1) {
+    const it = workerWorkCart.at(0);
+    await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: it.name, unit: it.unit, qty: it.qty, rate: it.rate, total: it.qty * it.rate, comment: '', status: 'pending' });
+  } else {
+    const totalSum = workerWorkCart.reduce((s, x) => s + x.qty * x.rate, 0);
+    const desc = workerWorkCart.map((x, i) => `${i + 1}. ${x.name} (${x.qty} ${x.unit})`).join('; ');
+    await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: `Комплекс работ (${workerWorkCart.length} поз.)`, unit: 'компл.', qty: 1, rate: totalSum, total: totalSum, comment: desc, status: 'pending' });
+  }
+
+  workerWorkCart = [];
   closeModal();
   await refresh();
 }
@@ -748,25 +829,94 @@ async function delWorkLog(id) {
   await refresh();
 }
 
+let quickWorkCart = [];
+
+function toggleQuickCustomPiece() {
+  const isCustom = document.getElementById('qw-src')?.value === 'custom';
+  document.getElementById('qw-price-sel-box')?.classList.toggle('hidden', isCustom);
+  document.getElementById('qw-custom-box')?.classList.toggle('hidden', !isCustom);
+}
+
+function renderQuickCart() {
+  const box = document.getElementById('qw-cart-box');
+  if (!box) return;
+  if (!quickWorkCart.length) {
+    box.innerHTML = '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:6px;">Список пуст. Добавьте одну или несколько работ кнопкой «➕ В список»</div>';
+    return;
+  }
+  const totalSum = quickWorkCart.reduce((s, x) => s + x.qty * x.rate, 0);
+  box.innerHTML = quickWorkCart.map((it, idx) => `<div class="list-row" style="padding:6px 0;">
+    <div style="font-size:12px;"><strong>${idx + 1}. ${it.name}</strong><br><small style="color:#64748b;">${it.qty} ${it.unit} × ${it.rate.toLocaleString('ru-RU')} ₽ = <strong>${(it.qty * it.rate).toLocaleString('ru-RU')} ₽</strong></small></div>
+    <button type="button" onclick="removeQuickCartItem(${idx})" class="btn-sm btn-red" style="padding:3px 7px;">✕</button>
+  </div>`).join('') + `<div style="text-align:right;font-size:13px;margin-top:6px;color:#059669;">Итого ЗП: <strong>${totalSum.toLocaleString('ru-RU')} ₽</strong></div>`;
+}
+
+function removeQuickCartItem(idx) {
+  quickWorkCart.splice(idx, 1);
+  renderQuickCart();
+}
+
+function addQuickCartItem() {
+  const isCustom = document.getElementById('qw-src')?.value === 'custom';
+  const qty = Number(document.getElementById('qw-qty')?.value || 0);
+  if (qty <= 0) return alert('Укажите количество');
+
+  if (isCustom) {
+    const name = document.getElementById('qw-cname')?.value.trim();
+    const unit = document.getElementById('qw-cunit')?.value || 'шт';
+    const rate = Number(document.getElementById('qw-crate')?.value || 0);
+    const cRate = Number(document.getElementById('qw-ccrate')?.value || 0) || rate;
+    if (!name) return alert('Введите название работы');
+    quickWorkCart.push({ name, unit, qty, rate, cRate });
+    document.getElementById('qw-cname').value = '';
+    document.getElementById('qw-crate').value = '';
+    document.getElementById('qw-ccrate').value = '';
+  } else {
+    const wid = Number(document.getElementById('qw-wt')?.value || 0);
+    const w = wTypes.find(x => Number(x.id) === wid);
+    if (!w) return alert('Выберите вид работы');
+    quickWorkCart.push({ name: w.name, unit: w.unit || 'шт', qty, rate: Number(w.rate || 0), cRate: Number(w.client_rate || 0) });
+  }
+  document.getElementById('qw-qty').value = '';
+  renderQuickCart();
+}
+
 function openQuickWorkModal() {
+  quickWorkCart = [];
   const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
-  openModal(`<h3>➕ Записать смену или работу</h3>
-    <select id="qw-emp" onchange="onQuickWorkEmpChange()">${emps.map(e => `<option value="${e.id}" ${Number(e.id) === Number(user.id) ? 'selected' : ''}>${e.name}</option>`).join('')}</select>
+  openModal(`<h3>➕ Записать смену или работы</h3>
+    <select id="qw-emp" onchange="onQuickWorkEmpChange()">${emps.filter(e => e.role !== 'office').map(e => `<option value="${e.id}" ${Number(e.id) === Number(user.id) ? 'selected' : ''}>${e.name}</option>`).join('')}</select>
     <select id="qw-obj" onchange="onQuickWorkObjChange()">${activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}</select>
     <select id="qw-stage"></select>
-    <select id="qw-mode" onchange="toggleQuickWorkMode()"><option value="shift">📅 Смена (оклад за день)</option><option value="piece">🛠️ Сдельно (из прайса)</option></select>
+    <select id="qw-mode" onchange="toggleQuickWorkMode()"><option value="shift">📅 Смена (оклад за день)</option><option value="piece">🛠️ Сдельно (список работ)</option></select>
     <div id="qw-shift-box">
       <input id="qw-date" type="date" value="${new Date().toISOString().slice(0, 10)}">
       <input id="qw-rate" type="number" step="any" placeholder="Ставка за смену, ₽">
       <input id="qw-note" placeholder="Комментарий">
     </div>
     <div id="qw-piece-box" class="hidden">
-      <select id="qw-wt">${wTypes.map(w => `<option value="${w.id}">${w.name} (${w.rate} ₽/${w.unit || 'шт'})</option>`).join('')}</select>
-      <input id="qw-qty" type="number" step="any" placeholder="Количество">
+      <select id="qw-src" onchange="toggleQuickCustomPiece()"><option value="price">Из прайса</option><option value="custom">✍️ Своя работа (не из прайса)</option></select>
+      <div id="qw-price-sel-box">
+        <select id="qw-wt">${wTypes.map(w => `<option value="${w.id}">${w.name} (${w.rate} ₽/${w.unit || 'шт'})</option>`).join('')}</select>
+      </div>
+      <div id="qw-custom-box" class="hidden">
+        <input id="qw-cname" placeholder="Название работы">
+        <div class="row">
+          <select id="qw-cunit"><option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option><option value="выезд">выезд</option><option value="час">час</option><option value="услуга">услуга</option><option value="комплекс">комплекс</option></select>
+          <input id="qw-crate" type="number" step="any" placeholder="ЗП работнику, ₽">
+          <input id="qw-ccrate" type="number" step="any" placeholder="Цена клиенту, ₽">
+        </div>
+      </div>
+      <div class="row">
+        <input id="qw-qty" type="number" step="any" placeholder="Количество" style="margin:0;">
+        <button type="button" onclick="addQuickCartItem()" class="btn-sm btn-amber" style="width:auto;white-space:nowrap;padding:10px 12px;margin:0;">➕ В список</button>
+      </div>
+      <div id="qw-cart-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin:8px 0;background:#f8fafc;max-height:180px;overflow-y:auto;"></div>
     </div>
     <div class="row"><button onclick="saveQuickWork()" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   onQuickWorkEmpChange();
   onQuickWorkObjChange();
+  renderQuickCart();
 }
 
 function onQuickWorkEmpChange() {
@@ -803,44 +953,27 @@ async function saveQuickWork() {
     const comment = ['Даты: ' + dt, note].filter(Boolean).join(' · ');
     await api('work_logs', 'POST', { employee_id: eid, object_id: oid, stage_id: sid, work_name: 'Смена (оклад за день)', unit: 'смена', qty: 1, rate, total: rate, comment, status: 'approved' });
   } else {
-    const wid = Number(document.getElementById('qw-wt')?.value || 0);
-    const qty = Number(document.getElementById('qw-qty')?.value) || 0;
-    const w = wTypes.find(x => Number(x.id) === wid);
-    if (!w || qty <= 0) return alert('Выберите работу и количество');
-    const rate = Number(w.rate || 0), cRate = Number(w.client_rate || 0);
-    await api('work_logs', 'POST', { employee_id: eid, object_id: oid, stage_id: sid, work_name: w.name, unit: w.unit || 'шт', qty, rate, total: qty * rate, comment: '', status: 'approved' });
-    await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: w.name, unit: w.unit || 'шт', qty, cost_price: rate, client_price: cRate });
+    if (!quickWorkCart.length && Number(document.getElementById('qw-qty')?.value || 0) > 0) addQuickCartItem();
+    if (!quickWorkCart.length) return alert('Добавьте хотя бы одну работу в список');
+
+    for (const it of quickWorkCart) {
+      await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: it.name, unit: it.unit, qty: it.qty, cost_price: it.rate, client_price: it.cRate });
+    }
+
+    if (quickWorkCart.length === 1) {
+      const it = quickWorkCart.at(0);
+      await api('work_logs', 'POST', { employee_id: eid, object_id: oid, stage_id: sid, work_name: it.name, unit: it.unit, qty: it.qty, rate: it.rate, total: it.qty * it.rate, comment: '', status: 'approved' });
+    } else {
+      const totalSum = quickWorkCart.reduce((s, x) => s + x.qty * x.rate, 0);
+      const desc = quickWorkCart.map((x, i) => `${i + 1}. ${x.name} (${x.qty} ${x.unit})`).join('; ');
+      await api('work_logs', 'POST', { employee_id: eid, object_id: oid, stage_id: sid, work_name: `Комплекс работ (${quickWorkCart.length} поз.)`, unit: 'компл.', qty: 1, rate: totalSum, total: totalSum, comment: desc, status: 'approved' });
+    }
   }
+  quickWorkCart = [];
   closeModal();
   await refresh();
 }
-let officeAutoChecked = false;
-async function processAutoOfficeSalaries() {
-  if (officeAutoChecked || !user || user.role === 'worker') return;
-  officeAutoChecked = true;
-  const now = new Date();
-  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const todayDay = now.getDate();
-  const officeEmps = emps.filter(e => e.role === 'office' && Number(e.base_salary || 0) > 0);
-  let added = false;
 
-  for (const e of officeEmps) {
-    const payDay = Math.min(31, Math.max(1, Number(String(e.pin || '').replace('AUTO-', '')) || 1));
-    if (todayDay < payDay) continue;
-    const tag = `Оклад АУП за ${ym}`;
-    const already = wLogs.some(w => Number(w.employee_id) === Number(e.id) && (w.work_name === tag || (w.comment || '').includes(tag)));
-    if (!already) {
-      const rate = Number(e.base_salary || 0);
-      await api('work_logs', 'POST', {
-        employee_id: e.id, object_id: 1, stage_id: null,
-        work_name: tag, unit: 'мес', qty: 1, rate, total: rate,
-        comment: `Автоначисление (${payDay}-е число)`, status: 'approved'
-      });
-      added = true;
-    }
-  }
-  if (added) await refresh();
-}
 function renderSalaryMod() {
   processAutoOfficeSalaries();
   const isWorker = user.role === 'worker', isForeman = user.role === 'foreman', isAdmin = user.role === 'admin';

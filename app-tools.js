@@ -172,15 +172,26 @@ function openToolCard(id) {
   const status = t.status || 'stock';
   const place = status === 'work' ? (o && o.id !== 1 ? o.name : 'Без объекта (в авто / на руках)') : (status === 'repair' ? 'В ремонте' : 'Склад');
 
+    const isStaff = user.role === 'admin' || user.role === 'foreman';
+  const isMine = Number(t.holder_id) === Number(user.id);
+
   let actions = '';
   if (status === 'stock') {
     actions = `<select id="tk-obj">${objOpt}</select><button onclick="toolTake(${id})" class="btn-green">Взять инструмент себе</button>`;
   } else if (status === 'work') {
-    actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть на склад</button>
-      <select id="tr-emp">${empOpt}</select><select id="tr-obj">${objOpt}</select>
-      <button onclick="toolTransfer(${id})" class="btn-amber">🤝 Передать коллеге / объект</button>
-      <input id="rp-comm" placeholder="Опишите поломку..."><button onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
-  } else if (user.role === 'admin' || user.role === 'foreman') {
+    if (isStaff) {
+      actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть на склад</button>
+        <select id="tr-emp">${empOpt}</select><select id="tr-obj">${objOpt}</select>
+        <button onclick="toolTransfer(${id})" class="btn-amber">🤝 Передать коллеге / объект</button>
+        <input id="rp-comm" placeholder="Опишите поломку..."><button onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
+    } else if (isMine) {
+      actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть на склад</button>
+        <input id="rp-comm" placeholder="Опишите поломку..."><button onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
+    } else {
+      actions = `<div style="background:#fef3c7;color:#92400e;padding:8px 10px;border-radius:10px;font-size:12px;margin-bottom:8px;">⚠️ Инструмент закреплён за сотрудником <strong>${h ? h.name : ''}</strong>. Чтобы взять его себе, текущий владелец должен сначала нажать «Вернуть на склад».</div>
+        <input id="rp-comm" placeholder="Опишите поломку..."><button onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
+    }
+  } else if (isStaff) {
     actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть из ремонта</button>`;
   }
 

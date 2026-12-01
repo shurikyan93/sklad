@@ -805,16 +805,24 @@ function renderStaffWorkJournal() {
       const ini = ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase();
       const bg = colors[Number(w.employee_id || 0) % colors.length];
       const subWork = w.unit === 'смена' ? '' : ` · ${w.work_name}`;
-      const stBadge = w.status === 'pending' ? ' <span class="badge wait_pay">На проверке</span>' : '';
-      const canManage = isStaff || (isWorker && w.status === 'pending');
+            const isRej = w.status === 'rejected';
+      const stBadge = w.status === 'pending'
+        ? ' <span class="badge wait_pay">На проверке</span>'
+        : isRej
+          ? ' <span class="badge repair">↩️ На исправление</span>'
+          : '';
+      const rejReasonHtml = isRej && w.comment ? `<br><small style="color:#e11d48;font-weight:bold;">Причина: ${w.comment}</small>` : '';
+      const batchKey = w.batch_id ? w.batch_id : ('SINGLE-' + w.id);
+      const editFn = isRej ? `editOrderBatchModal('${batchKey}', true)` : `editWorkLogModal(${w.id})`;
+      const canManage = isStaff || (isWorker && (w.status === 'pending' || isRej));
       const btnsHtml = canManage
-        ? `<div class="row"><button onclick="editWorkLogModal(${w.id})" class="btn-sm" style="padding:4px 7px;">✏️</button><button onclick="delWorkLog(${w.id})" class="btn-sm btn-red" style="padding:4px 7px;">✕</button></div>`
+        ? `<div class="row"><button onclick="${editFn}" class="btn-sm" style="padding:4px 7px;">✏️</button><button onclick="delWorkLog(${w.id})" class="btn-sm btn-red" style="padding:4px 7px;">✕</button></div>`
         : '';
       return `<div class="list-row" style="gap:8px;">
         <div style="width:36px;height:36px;border-radius:50%;background:${bg};color:#fff;font-weight:bold;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${ini}</div>
         <div style="flex:1;min-width:0;">
           <strong>${eName}</strong>${stBadge}<br>
-          <small style="color:#64748b;">${ob ? ob.name : 'Без объекта'}${st ? ' · ' + st.name : ''}${subWork}</small>
+          <small style="color:#64748b;">${ob ? ob.name : 'Без объекта'}${st ? ' · ' + st.name : ''}${subWork}</small>${rejReasonHtml}
         </div>
         <div style="text-align:right;white-space:nowrap;">
           <strong style="font-size:13px;">${r.qtyText}</strong><br>
@@ -1102,19 +1110,22 @@ function renderSalaryMod() {
   const fabWork = document.getElementById('fab-add-work');
   if (fabWork) fabWork.setAttribute('onclick', isWorker ? 'openWorkerWorkModal()' : 'openQuickWorkModal()');
 
-    if (isWorker) {
+     if (isWorker) {
     const myLogs = wLogs.filter(w => Number(w.employee_id) === Number(user.id));
     const earned = myLogs.filter(w => w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
     const pendingSum = myLogs.filter(w => w.status === 'pending').reduce((s, w) => s + Number(w.total || 0), 0);
     const paid = salPays.filter(p => Number(p.employee_id) === Number(user.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
     const debt = earned - paid;
+    const rejCount = myLogs.filter(w => w.status === 'rejected').length;
+    const rejAlert = rejCount > 0
+      ? `<div onclick="showSalTab('journal')" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:8px 10px;border-radius:10px;margin-bottom:8px;font-size:12px;font-weight:bold;cursor:pointer;">⚠️ Есть позиции на исправлении (${rejCount} шт.) — нажмите, чтобы открыть журнал и исправить ➔</div>`
+      : '';
 
-    document.getElementById('s-worker-summary').innerHTML = `<h3>💰 Мой баланс по ЗП</h3>
+    document.getElementById('s-worker-summary').innerHTML = `<h3>💰 Мой баланс по ЗП</h3>${rejAlert}
       <div class="list-row"><span>Подтверждено (начислено):</span><strong>${earned.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="list-row"><span>На проверке у прораба:</span><strong style="color:#d97706;">${pendingSum.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="list-row"><span>Выплачено:</span><strong style="color:#059669;">${paid.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="list-row"><strong>Остаток к выплате:</strong><strong style="color:${debt > 0 ? '#e11d48' : '#059669'};font-size:15px;">${debt.toLocaleString('ru-RU')} ₽</strong></div>`;
-
   }
 
     if (isAdmin || isForeman) {

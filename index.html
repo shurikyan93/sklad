@@ -263,12 +263,17 @@
     </div>
 
     <!-- Вкладка 2 (Руководитель/Прораб): Сводный журнал работ и смен -->
+        <!-- Вкладка 2 (Руководитель/Прораб/Монтажник): Сводный журнал работ и смен -->
     <div id="s-sec-journal" class="hidden">
       <div class="card" style="padding:10px;">
         <div class="row" style="margin-bottom:6px;">
           <select id="sj-filter-emp" onchange="renderStaffWorkJournal()" style="margin:0;padding:7px;font-size:12px;"></select>
           <select id="sj-filter-obj" onchange="renderStaffWorkJournal()" style="margin:0;padding:7px;font-size:12px;"></select>
         </div>
+        <div class="row" style="margin-bottom:6px;">
+          <button type="button" id="sj-date-lbl" onclick="toggleSjCal()" class="btn-sm btn-dark" style="width:100%;margin:0;padding:7px;font-size:12px;">📅 Весь период</button>
+        </div>
+        <div id="sj-cal-box" class="hidden" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
         <div class="row">
           <button id="sj-t-all" onclick="setJournalTypeFilter('all')" class="btn-sm" style="flex:1;">Все</button>
           <button id="sj-t-shift" onclick="setJournalTypeFilter('shift')" class="btn-sm btn-green" style="flex:1;">Смены</button>

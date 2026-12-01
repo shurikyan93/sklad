@@ -43,9 +43,6 @@ function renderLoginUsers() {
   sel.innerHTML = emps.filter(e => e.role !== 'office').map(e => `<option value="${e.id}">${e.name} (${roleName(e.role)})</option>`).join('');
 }
 
-  sel.innerHTML = emps.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
-}
-
 async function login() {
   const sel = document.getElementById('login-emp-sel');
   const err = document.getElementById('login-err');

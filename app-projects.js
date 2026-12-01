@@ -1117,11 +1117,34 @@ function renderSalaryMod() {
 
   }
 
-  if (isAdmin || isForeman) {
+    if (isAdmin || isForeman) {
     const pend = wLogs.filter(w => w.status === 'pending');
-    document.getElementById('s-pending-list').innerHTML = pend.map(w => {
-      const emp = emps.find(e => Number(e.id) === Number(w.employee_id)), st = stages.find(s => Number(s.id) === Number(w.stage_id)), ob = objs.find(o => Number(o.id) === Number(w.object_id));
-      return `<div class="list-row"><div><strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong>${Number(w.total || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${w.work_name} (${w.qty} ${w.unit || 'шт'}) · ${ob ? ob.name : ''}${st ? ' · ' + st.name : ''}${w.comment ? ' · ' + w.comment : ''}</small></div><div class="row"><button onclick="editPendingWorkModal(${w.id})" class="btn-sm">✏️</button><button onclick="approveWork(${w.id})" class="btn-sm btn-green">✓</button><button onclick="rejectWork(${w.id})" class="btn-sm btn-red">✕</button></div></div>`;
+    const groups = [];
+    const byBatch = {};
+    pend.forEach(w => {
+      const key = w.batch_id ? w.batch_id : ('SINGLE-' + w.id);
+      if (!byBatch[key]) { byBatch[key] = { key, items: [] }; groups.push(byBatch[key]); }
+      byBatch[key].items.push(w);
+    });
+
+    document.getElementById('s-pending-list').innerHTML = groups.map(g => {
+      const first = g.items.at(0);
+      const emp = emps.find(e => Number(e.id) === Number(first.employee_id));
+      const st = stages.find(s => Number(s.id) === Number(first.stage_id));
+      const ob = objs.find(o => Number(o.id) === Number(first.object_id));
+      const totalSum = g.items.reduce((s, x) => s + Number(x.total || 0), 0);
+      const linesHtml = g.items.map((x, idx) => `<div style="font-size:12px;color:#334155;padding:2px 0;">${g.items.length > 1 ? (idx + 1) + '. ' : ''}${x.work_name} — <strong>${x.qty} ${x.unit || 'шт'}</strong> × ${Number(x.rate || 0).toLocaleString('ru-RU')} ₽ = <strong>${Number(x.total || 0).toLocaleString('ru-RU')} ₽</strong>${x.comment ? ' <small style="color:#64748b;">(' + x.comment + ')</small>' : ''}</div>`).join('');
+      return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+        <div class="row" style="justify-content:space-between;">
+          <div><strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong style="color:#059669;">${totalSum.toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${ob ? ob.name : ''}${st ? ' · ' + st.name : ''}${g.items.length > 1 ? ' · Позиций: ' + g.items.length : ''}</small></div>
+          <div class="row">
+            <button onclick="editOrderBatchModal('${g.key}')" class="btn-sm" title="Изменить">✏️</button>
+            <button onclick="approveOrderBatch('${g.key}')" class="btn-sm btn-green" title="Утвердить">✓</button>
+            <button onclick="rejectOrderBatchModal('${g.key}')" class="btn-sm btn-red" title="Вернуть на исправление">↩️</button>
+          </div>
+        </div>
+        <div style="background:#f8fafc;border-radius:8px;padding:6px 8px;">${linesHtml}</div>
+      </div>`;
     }).join('') || '<div style="font-size:12px;color:#94a3b8;">Нет работ на проверке</div>';
   }
 
@@ -1156,23 +1179,96 @@ function renderSalaryMod() {
   renderStaffWorkJournal();
 }
 
-function editPendingWorkModal(id) {
-  const w = wLogs.find(x => Number(x.id) === Number(id));
-  if (!w) return;
-  openModal(`<h3>✏️ Корректировка начисления</h3><p style="font-size:13px;color:#475569;margin-bottom:8px;">${w.work_name} (${w.qty} ${w.unit || 'шт'})</p><label style="font-size:12px;color:#64748b;">Итоговая сумма к начислению, ₽ (можно указать любую):</label><input id="ed-pw-total" type="number" step="any" value="${Number(w.total || 0)}"><input id="ed-pw-note" value="${w.comment || ''}" placeholder="Комментарий"><div class="row"><button onclick="saveAndApproveWork(${id})" class="btn-green">Сохранить и подтвердить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+function getBatchLogs(key) {
+  if (String(key).startsWith('SINGLE-')) {
+    const id = Number(String(key).replace('SINGLE-', ''));
+    return wLogs.filter(w => Number(w.id) === id);
+  }
+  return wLogs.filter(w => w.batch_id === key);
 }
 
-async function saveAndApproveWork(id) {
-  const w = wLogs.find(x => Number(x.id) === Number(id));
-  const total = Number(document.getElementById('ed-pw-total').value) || 0;
-  const comment = document.getElementById('ed-pw-note').value.trim();
-  const rate = (w && Number(w.qty) > 0) ? Math.round((total / Number(w.qty)) * 100) / 100 : total;
-  await api('work_logs?id=eq.' + id, 'PATCH', { total, rate, comment, status: 'approved' });
-  closeModal(); await refresh();
+function editOrderBatchModal(key, isResubmit = false) {
+  const items = getBatchLogs(key);
+  if (!items.length) return;
+  const isStaff = user.role === 'admin' || user.role === 'foreman';
+  const rowsHtml = items.map(w => `
+    <div id="ob-row-${w.id}" style="border-bottom:1px solid #e2e8f0;padding:8px 0;">
+      <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+        <strong style="font-size:13px;">${w.work_name} <small style="color:#64748b;">(${w.unit || 'шт'})</small></strong>
+        <button type="button" onclick="deleteBatchLine(${w.id}, '${key}', ${isResubmit})" class="btn-sm btn-red" style="padding:2px 7px;">✕</button>
+      </div>
+      <div class="row" style="align-items:center;gap:6px;">
+        <div style="flex:1;"><small style="color:#64748b;">Кол-во:</small><input id="ob-qty-${w.id}" type="number" step="any" value="${Number(w.qty || 0)}" oninput="recalcBatchLine(${w.id})" style="margin:0;padding:6px;"></div>
+        <div style="flex:1;"><small style="color:#64748b;">Цена, ₽:</small><input id="ob-rate-${w.id}" type="number" step="any" value="${Number(w.rate || 0)}" ${!isStaff ? 'readonly style="margin:0;padding:6px;background:#f1f5f9;"' : 'oninput="recalcBatchLine(' + w.id + ')" style="margin:0;padding:6px;"'}></div>
+        <div style="flex:1;text-align:right;"><small style="color:#64748b;">Сумма:</small><div id="ob-sum-${w.id}" style="font-weight:bold;color:#059669;padding-top:6px;">${Number(w.total || 0).toLocaleString('ru-RU')} ₽</div></div>
+      </div>
+    </div>`).join('');
+
+  openModal(`<h3>${isResubmit ? '✏️ Исправить и отправить повторно' : '✏️ Редактирование наряда'}</h3>
+    <div style="max-height:55vh;overflow-y:auto;">${rowsHtml}</div>
+    <div class="row" style="margin-top:10px;">
+      <button onclick="saveOrderBatch('${key}', ${isResubmit})" class="btn-green">${isResubmit ? '✅ Отправить повторно' : '💾 Сохранить изменения'}</button>
+      <button onclick="closeModal()" class="btn-red">Отмена</button>
+    </div>`);
 }
 
-async function approveWork(id) { await api('work_logs?id=eq.' + id, 'PATCH', { status: 'approved' }); await refresh(); }
-async function rejectWork(id) { await api('work_logs?id=eq.' + id, 'DELETE'); await refresh(); }
+function recalcBatchLine(id) {
+  const q = Number(document.getElementById('ob-qty-' + id)?.value || 0);
+  const r = Number(document.getElementById('ob-rate-' + id)?.value || 0);
+  const el = document.getElementById('ob-sum-' + id);
+  if (el) el.textContent = Math.round(q * r).toLocaleString('ru-RU') + ' ₽';
+}
+
+async function deleteBatchLine(id, key, isResubmit) {
+  const w = wLogs.find(x => Number(x.id) === Number(id));
+  if (!confirm('Удалить эту позицию из наряда?')) return;
+  await api('work_logs?id=eq.' + id, 'DELETE');
+  if (w && w.unit !== 'смена' && w.stage_id) {
+    const stItem = stageItems.find(i => Number(i.stage_id) === Number(w.stage_id) && i.estimate_type === 'fact' && i.item_kind === 'work' && i.name === w.work_name && Number(i.qty) === Number(w.qty));
+    if (stItem) await api(`stage_items?id=eq.${stItem.id}`, 'DELETE');
+  }
+  await refresh();
+  if (getBatchLogs(key).length) editOrderBatchModal(key, isResubmit); else closeModal();
+}
+
+async function saveOrderBatch(key, isResubmit) {
+  const items = getBatchLogs(key);
+  for (const w of items) {
+    const qty = Number(document.getElementById('ob-qty-' + w.id)?.value || 0);
+    const rate = Number(document.getElementById('ob-rate-' + w.id)?.value || 0);
+    if (qty <= 0) continue;
+    const upd = { qty, rate, total: qty * rate };
+    if (isResubmit) { upd.status = 'pending'; upd.comment = ''; }
+    await api('work_logs?id=eq.' + w.id, 'PATCH', upd);
+    if (w.unit !== 'смена' && w.stage_id) {
+      const stItem = stageItems.find(i => Number(i.stage_id) === Number(w.stage_id) && i.estimate_type === 'fact' && i.item_kind === 'work' && i.name === w.work_name && Number(i.qty) === Number(w.qty));
+      if (stItem) await api(`stage_items?id=eq.${stItem.id}`, 'PATCH', { qty, cost_price: rate });
+    }
+  }
+  closeModal();
+  await refresh();
+}
+
+async function approveOrderBatch(key) {
+  const items = getBatchLogs(key);
+  for (const w of items) await api('work_logs?id=eq.' + w.id, 'PATCH', { status: 'approved' });
+  await refresh();
+}
+
+function rejectOrderBatchModal(key) {
+  openModal(`<h3>↩️ Вернуть наряд на исправление</h3>
+    <input id="rej-reason" placeholder="Укажите, что нужно исправить (напр. уточнить метраж кабеля)">
+    <div class="row"><button onclick="confirmRejectBatch('${key}')" class="btn-red">Вернуть работнику</button><button onclick="closeModal()" class="btn-dark">Отмена</button></div>`);
+}
+
+async function confirmRejectBatch(key) {
+  const reason = document.getElementById('rej-reason')?.value.trim() || 'Возвращено прорабом на исправление';
+  const items = getBatchLogs(key);
+  for (const w of items) await api('work_logs?id=eq.' + w.id, 'PATCH', { status: 'rejected', comment: reason });
+  closeModal();
+  await refresh();
+}
+
 function openPayModal(empId) {
   const e = emps.find(x => Number(x.id) === Number(empId)); if (!e) return;
   const earned = wLogs.filter(w => Number(w.employee_id) === Number(e.id) && w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);

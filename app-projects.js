@@ -640,7 +640,7 @@ function renderStaffWorkJournal() {
   const fObj = objSel.value || 'all';
   const rows = [];
 
-  wLogs.filter(w => isWorker ? Number(w.employee_id) === Number(user.id) : w.status === 'approved').forEach(w => {
+  wLogs.filter(w => w.unit !== 'мес' && (isWorker ? Number(w.employee_id) === Number(user.id) : w.status === 'approved')).forEach(w => {
     if (!isWorker && fEmp !== 'all' && String(w.employee_id) !== fEmp) return;
     if (fObj !== 'all' && String(w.object_id) !== fObj) return;
     const isShift = w.unit === 'смена';
@@ -769,7 +769,35 @@ async function saveQuickWork() {
   closeModal();
   await refresh();
 }
+let officeAutoChecked = false;
+async function processAutoOfficeSalaries() {
+  if (officeAutoChecked || !user || user.role === 'worker') return;
+  officeAutoChecked = true;
+  const now = new Date();
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const todayDay = now.getDate();
+  const officeEmps = emps.filter(e => e.role === 'office' && Number(e.base_salary || 0) > 0);
+  let added = false;
+
+  for (const e of officeEmps) {
+    const payDay = Math.min(31, Math.max(1, Number(String(e.pin || '').replace('AUTO-', '')) || 1));
+    if (todayDay < payDay) continue;
+    const tag = `Оклад АУП за ${ym}`;
+    const already = wLogs.some(w => Number(w.employee_id) === Number(e.id) && (w.work_name === tag || (w.comment || '').includes(tag)));
+    if (!already) {
+      const rate = Number(e.base_salary || 0);
+      await api('work_logs', 'POST', {
+        employee_id: e.id, object_id: 1, stage_id: null,
+        work_name: tag, unit: 'мес', qty: 1, rate, total: rate,
+        comment: `Автоначисление (${payDay}-е число)`, status: 'approved'
+      });
+      added = true;
+    }
+  }
+  if (added) await refresh();
+}
 function renderSalaryMod() {
+  processAutoOfficeSalaries();
   const isWorker = user.role === 'worker', isForeman = user.role === 'foreman', isAdmin = user.role === 'admin';
   document.getElementById('s-worker-form')?.classList.add('hidden');
   document.getElementById('s-worker-summary')?.classList.toggle('hidden', !isWorker || curSalTab !== 'pays');
@@ -988,22 +1016,26 @@ function getFilteredReportData() {
   const inRange = d => { if (!d) return true; const day = String(d).slice(0, 10); return (!from || day >= from) && (!to || day <= to); };
   const matchObj = id => oid === 'all' || Number(id) === Number(oid), matchStage = id => sid === 'all' || Number(id) === Number(sid), isFiltered = oid !== 'all' || sid !== 'all' || eid !== 'all';
   const pays = stagePays.filter(p => inRange(p.pay_date || p.created_at) && matchObj(p.object_id) && matchStage(p.stage_id));
-  const works = wLogs.filter(w => w.status === 'approved' && inRange(w.created_at) && matchObj(w.object_id) && matchStage(w.stage_id) && (eid === 'all' || Number(w.employee_id) === Number(eid)));
+  const allApprovedWorks = wLogs.filter(w => w.status === 'approved' && inRange(w.created_at) && (eid === 'all' || Number(w.employee_id) === Number(eid)));
+  const officeWorks = allApprovedWorks.filter(w => w.unit === 'мес');
+  const works = allApprovedWorks.filter(w => w.unit !== 'мес' && matchObj(w.object_id) && matchStage(w.stage_id));
   const mats = stageItems.filter(i => { if (i.estimate_type !== 'fact' || i.item_kind !== 'mat') return false; const st = stages.find(s => Number(s.id) === Number(i.stage_id)); return st && inRange(st.created_at) && matchObj(st.object_id) && matchStage(st.id); });
   const estWorks = stageItems.filter(i => { if (i.estimate_type !== 'fact' || i.item_kind !== 'work') return false; const st = stages.find(s => Number(s.id) === Number(i.stage_id)); return st && inRange(st.created_at) && matchObj(st.object_id) && matchStage(st.id); });
   const oh = !isFiltered ? overheads.filter(o => inRange(o.expense_date || o.created_at)) : [];
-  return { pays, works, mats, estWorks, oh, isFiltered };
+  const offSum = (oid === 'all' && sid === 'all') ? officeWorks.reduce((s, w) => s + Number(w.total || 0), 0) : 0;
+  return { pays, works, mats, estWorks, oh, offSum, isFiltered };
 }
 
 function renderReports() {
-  const { pays, works, mats, estWorks, oh, isFiltered } = getFilteredReportData();
+  const { pays, works, mats, estWorks, oh, offSum, isFiltered } = getFilteredReportData();
   const inc = pays.reduce((s, p) => s + Number(p.amount || 0), 0), wSum = works.reduce((s, w) => s + Number(w.total || 0), 0), mSum = mats.reduce((s, m) => s + Number(m.qty || 0) * Number(m.cost_price || 0), 0), ohSum = oh.reduce((s, o) => s + Number(o.amount || 0), 0);
   const premFund = estWorks.reduce((s, w) => s + Number(w.qty || 0) * Number(w.cost_price || 0), 0) - works.filter(w => w.unit === 'смена').reduce((s, w) => s + Number(w.total || 0), 0);
-  const bal = inc - wSum - mSum - ohSum;
+  const bal = inc - wSum - mSum - ohSum - offSum;
   document.getElementById('rep-summary').innerHTML = `<h3>📈 Финансовая сводка</h3>
     <div class="list-row"><span>Поступило от заказчиков:</span><strong style="color:#059669;">${inc.toLocaleString('ru-RU')} ₽</strong></div>
     <div class="list-row"><span>Закупка материалов (факт):</span><strong>${mSum.toLocaleString('ru-RU')} ₽</strong></div>
-    <div class="list-row"><span>Подтверждённая ЗП работникам:</span><strong>${wSum.toLocaleString('ru-RU')} ₽</strong></div>
+    <div class="list-row"><span>Подтверждённая ЗП на объектах:</span><strong>${wSum.toLocaleString('ru-RU')} ₽</strong></div>
+    ${offSum > 0 ? `<div class="list-row"><span>Оклады АУП / офиса:</span><strong>${offSum.toLocaleString('ru-RU')} ₽</strong></div>` : ''}
     <div class="list-row"><span>Резерв премии (Сметная ЗП − Оклад смен):</span><strong style="color:${premFund >= 0 ? '#059669' : '#e11d48'};">${premFund >= 0 ? '+' : ''}${premFund.toLocaleString('ru-RU')} ₽</strong></div>
     ${!isFiltered ? `<div class="list-row"><span>Накладные расходы компании:</span><strong>${ohSum.toLocaleString('ru-RU')} ₽</strong></div>` : ''}
     <div class="list-row" style="border-top:2px solid #e2e8f0;margin-top:6px;padding-top:10px;"><strong>${isFiltered ? 'Прибыль по выбранному фильтру:' : 'Итоговый баланс за период:'}</strong><strong style="color:${bal >= 0 ? '#059669' : '#e11d48'};font-size:15px;">${bal.toLocaleString('ru-RU')} ₽</strong></div>`;
@@ -1011,16 +1043,19 @@ function renderReports() {
 
 function exportReportExcel() {
   if (typeof XLSX === 'undefined') return alert('Excel библиотека не загружена');
-  const { pays, works, mats, estWorks, oh, isFiltered } = getFilteredReportData();
+  const { pays, works, mats, estWorks, oh, offSum, isFiltered } = getFilteredReportData();
   const inc = pays.reduce((s, p) => s + Number(p.amount || 0), 0), wSum = works.reduce((s, w) => s + Number(w.total || 0), 0), mSum = mats.reduce((s, m) => s + Number(m.qty || 0) * Number(m.cost_price || 0), 0), ohSum = oh.reduce((s, o) => s + Number(o.amount || 0), 0);
   const premFund = estWorks.reduce((s, w) => s + Number(w.qty || 0) * Number(w.cost_price || 0), 0) - works.filter(w => w.unit === 'смена').reduce((s, w) => s + Number(w.total || 0), 0);
-  const rows = [['Показатель', 'Сумма, ₽'], ['Поступило от заказчиков', inc], ['Закупка материалов (факт)', mSum], ['Подтверждённая ЗП работникам', wSum], ['Резерв премии (Сметная ЗП - Оклад смен)', premFund]];
+  const rows = [['Показатель', 'Сумма, ₽'], ['Поступило от заказчиков', inc], ['Закупка материалов (факт)', mSum], ['Подтверждённая ЗП на объектах', wSum]];
+  if (offSum > 0) rows.push(['Оклады АУП / офиса', offSum]);
+  rows.push(['Резерв премии (Сметная ЗП - Оклад смен)', premFund]);
   if (!isFiltered) rows.push(['Накладные расходы', ohSum]);
-  rows.push(['Итоговый результат', inc - wSum - mSum - ohSum]);
+  rows.push(['Итоговый результат', inc - wSum - mSum - ohSum - offSum]);
   const ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Отчёт');
   XLSX.writeFile(wb, 'Финансовый_отчет.xlsx');
 }
+
 async function delStageItem(id) { if (!confirm('Удалить позицию?')) return; await api('stage_items?id=eq.' + id, 'DELETE'); await refresh(); }
 async function addStagePay() {
   const amount = Number(document.getElementById('st-pay-amt').value) || 0;

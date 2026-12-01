@@ -730,7 +730,65 @@ async function submitWorkerWork() {
 }
 
 let journalTypeFilter = 'all';
+let sjCalYear = new Date().getFullYear(), sjCalMonth = new Date().getMonth(), sjDateFrom = '', sjDateTo = '';
+
 function setJournalTypeFilter(t) { journalTypeFilter = t; renderStaffWorkJournal(); }
+
+function updateSjDateLabel() {
+  const lbl = document.getElementById('sj-date-lbl');
+  if (!lbl) return;
+  lbl.textContent = (!sjDateFrom && !sjDateTo)
+    ? '📅 Весь период'
+    : (sjDateFrom && (!sjDateTo || sjDateFrom === sjDateTo))
+      ? `📅 ${sjDateFrom}`
+      : `📅 ${sjDateFrom || '...'} — ${sjDateTo || '...'}`;
+}
+
+function toggleSjCal() {
+  const box = document.getElementById('sj-cal-box');
+  if (!box) return;
+  box.classList.toggle('hidden');
+  if (!box.classList.contains('hidden')) renderSjCal();
+}
+
+function changeSjCalMonth(d) {
+  sjCalMonth += d;
+  if (sjCalMonth < 0) { sjCalMonth = 11; sjCalYear--; }
+  if (sjCalMonth > 11) { sjCalMonth = 0; sjCalYear++; }
+  renderSjCal();
+}
+
+function pickSjDate(iso) {
+  if (!sjDateFrom || (sjDateFrom && sjDateTo)) { sjDateFrom = iso; sjDateTo = ''; }
+  else if (iso < sjDateFrom) { sjDateTo = sjDateFrom; sjDateFrom = iso; }
+  else { sjDateTo = iso; }
+  updateSjDateLabel();
+  renderSjCal();
+  renderStaffWorkJournal();
+}
+
+function clearSjDates() {
+  sjDateFrom = ''; sjDateTo = '';
+  updateSjDateLabel();
+  renderSjCal();
+  renderStaffWorkJournal();
+}
+
+function renderSjCal() {
+  const box = document.getElementById('sj-cal-box');
+  if (!box) return;
+  const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const firstDay = (new Date(sjCalYear, sjCalMonth, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(sjCalYear, sjCalMonth + 1, 0).getDate();
+  let grid = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(d => `<div style="text-align:center;font-size:11px;color:#64748b;font-weight:bold;">${d}</div>`).join('');
+  for (let i = 0; i < firstDay; i++) grid += '<div></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${sjCalYear}-${String(sjCalMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const inSel = (sjDateFrom && iso === sjDateFrom) || (sjDateTo && iso === sjDateTo) || (sjDateFrom && sjDateTo && iso > sjDateFrom && iso < sjDateTo);
+    grid += `<button type="button" onclick="pickSjDate('${iso}')" style="margin:0;padding:6px 0;font-size:12px;border-radius:8px;background:${inSel ? '#059669' : '#fff'};color:${inSel ? '#fff' : '#1e293b'};border:1px solid ${inSel ? '#059669' : '#cbd5e1'};">${d}</button>`;
+  }
+  box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="changeSjCalMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[sjCalMonth]} ${sjCalYear}</strong><button type="button" onclick="changeSjCalMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div><div class="row" style="justify-content:space-between;margin-top:8px;"><button type="button" onclick="clearSjDates()" class="btn-sm btn-dark">Сбросить</button><button type="button" onclick="toggleSjCal()" class="btn-sm btn-green">Готово</button></div>`;
+}
 
 function showSalTab(t) {
   curSalTab = t;
@@ -741,8 +799,8 @@ function showSalTab(t) {
   });
   renderSalaryMod();
 }
-
 function renderStaffWorkJournal() {
+  updateSjDateLabel();
   const empSel = document.getElementById('sj-filter-emp');
   const objSel = document.getElementById('sj-filter-obj');
   if (!empSel || !objSel) return;
@@ -752,7 +810,7 @@ function renderStaffWorkJournal() {
 
   const curE = empSel.value || 'all', curO = objSel.value || 'all';
   if (!isWorker) {
-    empSel.innerHTML = '<option value="all">Все сотрудники</option>' + emps.map(e => `<option value="${e.id}" ${String(e.id) === curE ? 'selected' : ''}>${e.name}</option>`).join('');
+    empSel.innerHTML = '<option value="all">Все сотрудники</option>' + emps.filter(e => e.role !== 'office').map(e => `<option value="${e.id}" ${String(e.id) === curE ? 'selected' : ''}>${e.name}</option>`).join('');
   }
   objSel.innerHTML = '<option value="all">Все объекты</option>' + objs.filter(o => o.id !== 1).map(o => `<option value="${o.id}" ${String(o.id) === curO ? 'selected' : ''}>${o.name}</option>`).join('');
 
@@ -763,7 +821,11 @@ function renderStaffWorkJournal() {
 
   const fEmp = isWorker ? String(user.id) : (empSel.value || 'all');
   const fObj = objSel.value || 'all';
-  const rows = [];
+  const dFrom = sjDateFrom, dTo = sjDateTo || sjDateFrom;
+  const inDateRange = d => (!dFrom || d >= dFrom) && (!dTo || d <= dTo);
+
+  const entries = [];
+  const pieceGroups = {};
 
   wLogs.filter(w => w.unit !== 'мес' && (isWorker ? Number(w.employee_id) === Number(user.id) : w.status === 'approved')).forEach(w => {
     if (!isWorker && fEmp !== 'all' && String(w.employee_id) !== fEmp) return;
@@ -772,20 +834,36 @@ function renderStaffWorkJournal() {
     if (journalTypeFilter === 'shift' && !isShift) return;
     if (journalTypeFilter === 'piece' && isShift) return;
 
-    const matchDates = isShift && w.comment ? w.comment.match(/\d{4}-\d{2}-\d{2}/g) : null;
-    if (matchDates && matchDates.length) {
-      const perDayRate = Number(w.rate || 0) || (Number(w.total || 0) / matchDates.length);
-      matchDates.forEach(d => rows.push({ date: d, log: w, qtyText: '1 смена', sum: perDayRate }));
+    if (isShift) {
+      const matchDates = w.comment ? w.comment.match(/\d{4}-\d{2}-\d{2}/g) : null;
+      const datesList = (matchDates && matchDates.length) ? matchDates : [w.created_at ? String(w.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)];
+      const perDayRate = Number(w.rate || 0) || (Number(w.total || 0) / datesList.length);
+      datesList.forEach(d => {
+        if (inDateRange(d)) entries.push({ date: d, isShift: true, key: 'SINGLE-' + w.id, items: [w], sum: perDayRate, qtyText: '1 смена' });
+      });
     } else {
       const d = w.created_at ? String(w.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10);
-      rows.push({ date: d, log: w, qtyText: `${w.qty} ${w.unit || 'шт'}`, sum: Number(w.total || 0) });
+      if (!inDateRange(d)) return;
+      const key = w.batch_id ? w.batch_id : ('SINGLE-' + w.id);
+      if (!pieceGroups[key]) {
+        pieceGroups[key] = { date: d, isShift: false, key, items: [], sum: 0, qtyText: '' };
+        entries.push(pieceGroups[key]);
+      }
+      pieceGroups[key].items.push(w);
+      pieceGroups[key].sum += Number(w.total || 0);
     }
   });
 
-  rows.sort((a, b) => b.date.localeCompare(a.date) || Number(b.log.id) - Number(a.log.id));
+  entries.forEach(en => {
+    if (!en.isShift) {
+      en.qtyText = en.items.length > 1 ? `Наряд (${en.items.length} поз.)` : `${en.items.at(0).qty} ${en.items.at(0).unit || 'шт'}`;
+    }
+  });
+
+  entries.sort((a, b) => b.date.localeCompare(a.date) || Number(b.items.at(0).id) - Number(a.items.at(0).id));
 
   const byDate = {};
-  rows.forEach(r => { if (!byDate[r.date]) byDate[r.date] = []; byDate[r.date].push(r); });
+  entries.forEach(en => { if (!byDate[en.date]) byDate[en.date] = []; byDate[en.date].push(en); });
   const dates = Object.keys(byDate).sort((a, b) => b.localeCompare(a));
 
   const monthsGen = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -795,176 +873,70 @@ function renderStaffWorkJournal() {
   document.getElementById('s-journal-list').innerHTML = dates.map(d => {
     const dtObj = new Date(d + 'T12:00:00');
     const title = isNaN(dtObj) ? d : `${dtObj.getDate()} ${monthsGen[dtObj.getMonth()]}, ${daysWeek[dtObj.getDay()]}`;
-    const itemsHtml = byDate[d].map(r => {
-      const w = r.log;
-      const emp = emps.find(e => Number(e.id) === Number(w.employee_id));
-      const ob = objs.find(o => Number(o.id) === Number(w.object_id));
-      const st = stages.find(s => Number(s.id) === Number(w.stage_id));
+    const itemsHtml = byDate[d].map(en => {
+      const first = en.items.at(0);
+      const emp = emps.find(e => Number(e.id) === Number(first.employee_id));
+      const ob = objs.find(o => Number(o.id) === Number(first.object_id));
+      const st = stages.find(s => Number(s.id) === Number(first.stage_id));
       const eName = emp ? emp.name : 'Сотрудник';
       const parts = eName.trim().split(/\s+/);
-      const ini = ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase();
-      const bg = colors[Number(w.employee_id || 0) % colors.length];
-      const subWork = w.unit === 'смена' ? '' : ` · ${w.work_name}`;
-            const isRej = w.status === 'rejected';
-      const stBadge = w.status === 'pending'
-        ? ' <span class="badge wait_pay">На проверке</span>'
-        : isRej
-          ? ' <span class="badge repair">↩️ На исправление</span>'
-          : '';
-      const rejReasonHtml = isRej && w.comment ? `<br><small style="color:#e11d48;font-weight:bold;">Причина: ${w.comment}</small>` : '';
-      const batchKey = w.batch_id ? w.batch_id : ('SINGLE-' + w.id);
-      const editFn = isRej ? `editOrderBatchModal('${batchKey}', true)` : `editWorkLogModal(${w.id})`;
-      const canManage = isStaff || (isWorker && (w.status === 'pending' || isRej));
+      const ini = ((parts?. || '') + (parts?. || parts?. || '')).toUpperCase();
+      const bg = colors[Number(first.employee_id || 0) % colors.length];
+
+      const isRej = first.status === 'rejected';
+      const isPend = first.status === 'pending';
+      const stBadge = isPend ? ' <span class="badge wait_pay">На проверке</span>' : isRej ? ' <span class="badge repair">↩️ На исправление</span>' : '';
+      const rejReasonHtml = isRej && first.comment ? `<div style="color:#e11d48;font-size:11px;font-weight:bold;margin-top:2px;">Причина: ${first.comment}</div>` : '';
+
+      const canManage = isStaff || (isWorker && (isPend || isRej));
+      const editFn = en.isShift ? `editShiftModal(${first.id})` : `editOrderBatchModal('${en.key}', ${isRej})`;
+      const delFn = en.isShift ? `delWorkLog(${first.id})` : `delOrderBatch('${en.key}')`;
       const btnsHtml = canManage
-        ? `<div class="row"><button onclick="${editFn}" class="btn-sm" style="padding:4px 7px;">✏️</button><button onclick="delWorkLog(${w.id})" class="btn-sm btn-red" style="padding:4px 7px;">✕</button></div>`
+        ? `<div class="row"><button onclick="${editFn}" class="btn-sm" style="padding:4px 7px;">✏️</button><button onclick="${delFn}" class="btn-sm btn-red" style="padding:4px 7px;">✕</button></div>`
         : '';
-      return `<div class="list-row" style="gap:8px;">
-        <div style="width:36px;height:36px;border-radius:50%;background:${bg};color:#fff;font-weight:bold;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${ini}</div>
-        <div style="flex:1;min-width:0;">
-          <strong>${eName}</strong>${stBadge}<br>
-          <small style="color:#64748b;">${ob ? ob.name : 'Без объекта'}${st ? ' · ' + st.name : ''}${subWork}</small>${rejReasonHtml}
+
+      const linesBox = !en.isShift ? `<div style="background:#f8fafc;border-radius:8px;padding:5px 8px;margin-top:5px;font-size:12px;color:#334155;">${en.items.map((x, idx) => `<div>${en.items.length > 1 ? (idx + 1) + '. ' : ''}${x.work_name} — <strong>${x.qty} ${x.unit || 'шт'}</strong> × ${Number(x.rate || 0).toLocaleString('ru-RU')} ₽ = <strong>${Number(x.total || 0).toLocaleString('ru-RU')} ₽</strong></div>`).join('')}</div>` : '';
+
+      return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:4px;">
+        <div class="row" style="gap:8px;">
+          <div style="width:36px;height:36px;border-radius:50%;background:${bg};color:#fff;font-weight:bold;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${ini}</div>
+          <div style="flex:1;min-width:0;">
+            <strong>${eName}</strong>${stBadge}<br>
+            <small style="color:#64748b;">${ob ? ob.name : 'Без объекта'}${st ? ' · ' + st.name : ''}</small>${rejReasonHtml}
+          </div>
+          <div style="text-align:right;white-space:nowrap;">
+            <strong style="font-size:13px;">${en.qtyText}</strong><br>
+            <small style="color:#059669;">${Math.round(en.sum).toLocaleString('ru-RU')} ₽</small>
+          </div>
+          ${btnsHtml}
         </div>
-        <div style="text-align:right;white-space:nowrap;">
-          <strong style="font-size:13px;">${r.qtyText}</strong><br>
-          <small style="color:#059669;">${Math.round(r.sum).toLocaleString('ru-RU')} ₽</small>
-        </div>
-        ${btnsHtml}
+        ${linesBox}
       </div>`;
     }).join('');
     return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #f1f5f9;"><strong>📅 ${title}</strong><small style="color:#64748b;">Записей: ${byDate[d].length}</small></div>${itemsHtml}</div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Записей в журнале пока нет</div>';
 }
 
-function editWorkLogModal(id) {
-  const w = wLogs.find(x => Number(x.id) === Number(id));
-  if (!w) return;
-  const isStaff = user.role === 'admin' || user.role === 'foreman';
-  const isShift = w.unit === 'смена';
-  openModal(`<h3>✏️ Редактировать запись</h3>
-    <p style="font-size:13px;color:#475569;margin-bottom:8px;">${w.work_name} (${w.unit || 'шт'})</p>
-    <label style="font-size:12px;color:#64748b;">Количество (${isShift ? 'смен' : (w.unit || 'шт')}):</label>
-    <input id="ewl-qty" type="number" step="any" value="${Number(w.qty || 1)}">
-    ${isStaff ? `<label style="font-size:12px;color:#64748b;">Ставка за 1 ед. / смену, ₽:</label>
-    <input id="ewl-rate" type="number" step="any" value="${Number(w.rate || 0)}">` : ''}
-    <label style="font-size:12px;color:#64748b;">Комментарий / даты:</label>
-    <input id="ewl-note" value="${w.comment || ''}" placeholder="Комментарий">
-    <div class="row"><button onclick="saveWorkLogEdit(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
-}
-
-async function saveWorkLogEdit(id) {
-  const w = wLogs.find(x => Number(x.id) === Number(id));
-  if (!w) return;
-  const isStaff = user.role === 'admin' || user.role === 'foreman';
-  const qty = Number(document.getElementById('ewl-qty').value) || 0;
-  if (qty <= 0) return alert('Укажите корректное количество');
-  const rate = isStaff ? (Number(document.getElementById('ewl-rate')?.value) || 0) : Number(w.rate || 0);
-  const total = qty * rate;
-  const comment = document.getElementById('ewl-note').value.trim();
-
-  await api('work_logs?id=eq.' + id, 'PATCH', { qty, rate, total, comment });
-  if (w.unit !== 'смена' && w.stage_id) {
-    const stItem = stageItems.find(i => Number(i.stage_id) === Number(w.stage_id) && i.estimate_type === 'fact' && i.item_kind === 'work' && i.name === w.name && Number(i.qty) === Number(w.qty));
-    if (stItem) await api(`stage_items?id=eq.${stItem.id}`, 'PATCH', { qty, cost_price: rate });
-  }
-  closeModal();
-  await refresh();
-}
-
 async function delWorkLog(id) {
-  const w = wLogs.find(x => Number(x.id) === Number(id));
-  if (!confirm('Удалить запись из журнала?')) return;
+  if (!confirm('Удалить запись о смене?')) return;
   await api('work_logs?id=eq.' + id, 'DELETE');
-  if (w && w.unit !== 'смена' && w.stage_id) {
-    const stItem = stageItems.find(i => Number(i.stage_id) === Number(w.stage_id) && i.estimate_type === 'fact' && i.item_kind === 'work' && i.name === w.work_name && Number(i.qty) === Number(w.qty));
-    if (stItem) await api(`stage_items?id=eq.${stItem.id}`, 'DELETE');
+  await refresh();
+}
+
+async function delOrderBatch(key) {
+  const items = getBatchLogs(key);
+  if (!items.length || !confirm(`Удалить наряд (${items.length} поз.) из журнала и сметы?`)) return;
+  for (const w of items) {
+    await api('work_logs?id=eq.' + w.id, 'DELETE');
+    if (w.stage_id) {
+      const stItem = stageItems.find(i => Number(i.stage_id) === Number(w.stage_id) && i.estimate_type === 'fact' && i.item_kind === 'work' && i.name === w.work_name && Number(i.qty) === Number(w.qty));
+      if (stItem) await api(`stage_items?id=eq.${stItem.id}`, 'DELETE');
+    }
   }
   await refresh();
 }
 
-let quickQtyMap = {}, quickCustomItems = [];
 
-function renderQuickSheet() {
-  const box = document.getElementById('qw-sheet-list');
-  const sumEl = document.getElementById('qw-sheet-summary');
-  if (!box) return;
-
-  const cat = document.getElementById('qw-cat-filter')?.value || 'all';
-  const q = (document.getElementById('qw-search')?.value || '').trim().toLowerCase();
-
-  const list = wTypes.filter(w => {
-    const wCat = w.category || 'Общие работы';
-    if (cat !== 'all' && wCat !== cat) return false;
-    if (q && !w.name.toLowerCase().includes(q) && !wCat.toLowerCase().includes(q)) return false;
-    return true;
-  });
-
-  box.innerHTML = list.map(w => {
-    const val = quickQtyMap[w.id] || '';
-    const activeBg = Number(val) > 0 ? 'background:#f0fdf4;' : '';
-    return `<div class="list-row" style="padding:6px 4px;gap:8px;${activeBg}">
-      <div style="flex:1;min-width:0;font-size:12px;">
-        <strong>${w.name}</strong><br>
-        <small style="color:#64748b;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ · Клиент: ${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽ / ${w.unit || 'шт'}</small>
-      </div>
-      <input type="number" step="any" min="0" value="${val}" placeholder="0" oninput="onQuickSheetQty(${w.id}, this.value)" style="width:74px;margin:0;padding:6px 8px;text-align:center;font-weight:bold;">
-    </div>`;
-  }).join('') || '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:10px;">Позиции не найдены</div>';
-
-  const customBox = document.getElementById('qw-custom-list');
-  if (customBox) {
-    customBox.innerHTML = quickCustomItems.map((it, idx) => `<div class="list-row" style="padding:5px 0;font-size:12px;">
-      <div><strong>✍️ ${it.name}</strong> (${it.qty} ${it.unit} · ЗП ${it.rate} ₽)</div>
-      <button type="button" onclick="removeQuickCustom(${idx})" class="btn-sm btn-red" style="padding:2px 7px;">✕</button>
-    </div>`).join('');
-  }
-
-  let cnt = 0, total = 0;
-  Object.entries(quickQtyMap).forEach(([id, qty]) => {
-    const n = Number(qty) || 0;
-    if (n > 0) {
-      const w = wTypes.find(x => Number(x.id) === Number(id));
-      if (w) { cnt++; total += n * Number(w.rate || 0); }
-    }
-  });
-  quickCustomItems.forEach(it => { if (it.qty > 0) { cnt++; total += it.qty * it.rate; } });
-  if (sumEl) sumEl.innerHTML = `Выбрано позиций: <strong>${cnt}</strong> · Итого ЗП: <strong style="color:#059669;">${total.toLocaleString('ru-RU')} ₽</strong>`;
-}
-
-function onQuickSheetQty(id, val) {
-  const n = Number(val);
-  if (n > 0) quickQtyMap[id] = val; else delete quickQtyMap[id];
-  const sumEl = document.getElementById('qw-sheet-summary');
-  let cnt = 0, total = 0;
-  Object.entries(quickQtyMap).forEach(([wid, q]) => {
-    const num = Number(q) || 0;
-    if (num > 0) {
-      const w = wTypes.find(x => Number(x.id) === Number(wid));
-      if (w) { cnt++; total += num * Number(w.rate || 0); }
-    }
-  });
-  quickCustomItems.forEach(it => { if (it.qty > 0) { cnt++; total += it.qty * it.rate; } });
-  if (sumEl) sumEl.innerHTML = `Выбрано позиций: <strong>${cnt}</strong> · Итого ЗП: <strong style="color:#059669;">${total.toLocaleString('ru-RU')} ₽</strong>`;
-}
-
-function addQuickCustomItem() {
-  const name = document.getElementById('qw-cname')?.value.trim();
-  const unit = document.getElementById('qw-cunit')?.value || 'шт';
-  const qty = Number(document.getElementById('qw-crate-qty')?.value || 0);
-  const rate = Number(document.getElementById('qw-crate')?.value || 0);
-  const cRate = Number(document.getElementById('qw-ccrate')?.value || 0) || rate;
-  if (!name || qty <= 0) return alert('Укажите название работы и количество');
-  quickCustomItems.push({ name, unit, qty, rate, cRate });
-  document.getElementById('qw-cname').value = '';
-  document.getElementById('qw-crate-qty').value = '';
-  document.getElementById('qw-crate').value = '';
-  document.getElementById('qw-ccrate').value = '';
-  renderQuickSheet();
-}
-
-function removeQuickCustom(idx) {
-  quickCustomItems.splice(idx, 1);
-  renderQuickSheet();
-}
 function openQuickWorkModal() {
   quickQtyMap = {};
   quickCustomItems = [];
@@ -1190,6 +1162,74 @@ function renderSalaryMod() {
   renderStaffWorkJournal();
 }
 
+let editShiftDates = new Set(), editShiftCalY = new Date().getFullYear(), editShiftCalM = new Date().getMonth();
+
+function renderEditShiftCal() {
+  const box = document.getElementById('es-cal-box');
+  const info = document.getElementById('es-cal-info');
+  if (!box) return;
+  const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const firstDay = (new Date(editShiftCalY, editShiftCalM, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(editShiftCalY, editShiftCalM + 1, 0).getDate();
+  let grid = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(d => `<div style="text-align:center;font-size:11px;color:#64748b;font-weight:bold;">${d}</div>`).join('');
+  for (let i = 0; i < firstDay; i++) grid += '<div></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${editShiftCalY}-${String(editShiftCalM + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const sel = editShiftDates.has(iso);
+    grid += `<button type="button" onclick="toggleEditShiftDate('${iso}')" style="margin:0;padding:6px 0;font-size:12px;border-radius:8px;background:${sel ? '#059669' : '#fff'};color:${sel ? '#fff' : '#1e293b'};border:1px solid ${sel ? '#059669' : '#cbd5e1'};">${d}</button>`;
+  }
+  box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="shiftEditCalMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[editShiftCalM]} ${editShiftCalY}</strong><button type="button" onclick="shiftEditCalMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div>`;
+  const list = Array.from(editShiftDates).sort();
+  if (info) info.textContent = list.length ? `Выбрано дней: ${list.length} (${list.join(', ')})` : 'Выберите хотя бы одну дату';
+}
+
+function shiftEditCalMonth(d) {
+  editShiftCalM += d;
+  if (editShiftCalM < 0) { editShiftCalM = 11; editShiftCalY--; }
+  if (editShiftCalM > 11) { editShiftCalM = 0; editShiftCalY++; }
+  renderEditShiftCal();
+}
+
+function toggleEditShiftDate(iso) {
+  if (editShiftDates.has(iso)) editShiftDates.delete(iso); else editShiftDates.add(iso);
+  renderEditShiftCal();
+}
+
+function editShiftModal(id) {
+  const w = wLogs.find(x => Number(x.id) === Number(id));
+  if (!w) return;
+  const isStaff = user.role === 'admin' || user.role === 'foreman';
+  const matchDates = w.comment ? w.comment.match(/\d{4}-\d{2}-\d{2}/g) : null;
+  const initDates = (matchDates && matchDates.length) ? matchDates : [w.created_at ? String(w.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)];
+  editShiftDates = new Set(initDates);
+  const d0 = new Date(initDates.at(0) + 'T12:00:00');
+  if (!isNaN(d0)) { editShiftCalY = d0.getFullYear(); editShiftCalM = d0.getMonth(); }
+  const cleanNote = (w.comment || '').replace(/Даты:\s*[\d\-,\s]+(·\s*)?/g, '').trim();
+
+  openModal(`<h3>📅 Редактировать смены</h3>
+    <div id="es-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:6px;background:#f8fafc;"></div>
+    <div id="es-cal-info" style="font-size:12px;font-weight:bold;color:#059669;margin-bottom:8px;"></div>
+    ${isStaff ? `<label style="font-size:12px;color:#64748b;">Ставка за 1 смену, ₽:</label><input id="es-rate" type="number" step="any" value="${Number(w.rate || 0)}">` : ''}
+    <input id="es-note" value="${cleanNote}" placeholder="Комментарий">
+    <div class="row"><button onclick="saveShiftEdit(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  renderEditShiftCal();
+}
+
+async function saveShiftEdit(id) {
+  const w = wLogs.find(x => Number(x.id) === Number(id));
+  if (!w) return;
+  const days = Array.from(editShiftDates).sort();
+  if (!days.length) return alert('Выберите хотя бы одну дату');
+  const isStaff = user.role === 'admin' || user.role === 'foreman';
+  const rate = isStaff ? (Number(document.getElementById('es-rate')?.value) || 0) : Number(w.rate || 0);
+  const note = document.getElementById('es-note')?.value.trim() || '';
+  const comment = ['Даты: ' + days.join(', '), note].filter(Boolean).join(' · ');
+  const upd = { qty: days.length, rate, total: days.length * rate, comment, created_at: days.at(0) + 'T12:00:00' };
+  if (!isStaff && w.status === 'rejected') upd.status = 'pending';
+  await api('work_logs?id=eq.' + id, 'PATCH', upd);
+  closeModal();
+  await refresh();
+}
 function getBatchLogs(key) {
   if (String(key).startsWith('SINGLE-')) {
     const id = Number(String(key).replace('SINGLE-', ''));
@@ -1201,7 +1241,9 @@ function getBatchLogs(key) {
 function editOrderBatchModal(key, isResubmit = false) {
   const items = getBatchLogs(key);
   if (!items.length) return;
+  const first = items.at(0);
   const isStaff = user.role === 'admin' || user.role === 'foreman';
+  const curDate = first.created_at ? String(first.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10);
   const rowsHtml = items.map(w => `
     <div id="ob-row-${w.id}" style="border-bottom:1px solid #e2e8f0;padding:8px 0;">
       <div class="row" style="justify-content:space-between;margin-bottom:4px;">
@@ -1216,7 +1258,11 @@ function editOrderBatchModal(key, isResubmit = false) {
     </div>`).join('');
 
   openModal(`<h3>${isResubmit ? '✏️ Исправить и отправить повторно' : '✏️ Редактирование наряда'}</h3>
-    <div style="max-height:55vh;overflow-y:auto;">${rowsHtml}</div>
+    <div class="row" style="align-items:center;margin-bottom:8px;">
+      <small style="color:#64748b;white-space:nowrap;">Дата выполнения:</small>
+      <input id="ob-date" type="date" value="${curDate}" style="margin:0;padding:6px;">
+    </div>
+    <div style="max-height:50vh;overflow-y:auto;">${rowsHtml}</div>
     <div class="row" style="margin-top:10px;">
       <button onclick="saveOrderBatch('${key}', ${isResubmit})" class="btn-green">${isResubmit ? '✅ Отправить повторно' : '💾 Сохранить изменения'}</button>
       <button onclick="closeModal()" class="btn-red">Отмена</button>
@@ -1244,11 +1290,13 @@ async function deleteBatchLine(id, key, isResubmit) {
 
 async function saveOrderBatch(key, isResubmit) {
   const items = getBatchLogs(key);
+  const newDate = document.getElementById('ob-date')?.value || '';
   for (const w of items) {
     const qty = Number(document.getElementById('ob-qty-' + w.id)?.value || 0);
     const rate = Number(document.getElementById('ob-rate-' + w.id)?.value || 0);
     if (qty <= 0) continue;
     const upd = { qty, rate, total: qty * rate };
+    if (newDate) upd.created_at = newDate + 'T12:00:00';
     if (isResubmit) { upd.status = 'pending'; upd.comment = ''; }
     await api('work_logs?id=eq.' + w.id, 'PATCH', upd);
     if (w.unit !== 'смена' && w.stage_id) {

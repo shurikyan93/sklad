@@ -677,7 +677,7 @@ function renderStaffWorkJournal() {
       const st = stages.find(s => Number(s.id) === Number(w.stage_id));
       const eName = emp ? emp.name : 'Сотрудник';
       const parts = eName.trim().split(/\s+/);
-      const ini = ((parts?. || '') + (parts?. || parts?. || '')).toUpperCase();
+      const ini = ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase();
       const bg = colors[Number(w.employee_id || 0) % colors.length];
       const subWork = w.unit === 'смена' ? '' : ` · ${w.work_name}`;
       const stBadge = w.status === 'pending' ? ' <span class="badge wait_pay">На проверке</span>' : '';

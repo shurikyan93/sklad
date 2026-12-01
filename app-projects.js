@@ -880,7 +880,7 @@ function renderStaffWorkJournal() {
       const st = stages.find(s => Number(s.id) === Number(first.stage_id));
       const eName = emp ? emp.name : 'Сотрудник';
       const parts = eName.trim().split(/\s+/);
-      const ini = ((parts?. || '') + (parts?. || parts?. || '')).toUpperCase();
+      const ini = ((parts.at(0) || '').slice(0, 1) + (parts.at(1) || (parts.at(0) || '').slice(1, 2))).toUpperCase();
       const bg = colors[Number(first.employee_id || 0) % colors.length];
 
       const isRej = first.status === 'rejected';

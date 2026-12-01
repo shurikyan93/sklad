@@ -973,6 +973,33 @@ async function saveQuickWork() {
   closeModal();
   await refresh();
 }
+let officeAutoChecked = false;
+async function processAutoOfficeSalaries() {
+  if (officeAutoChecked || !user || user.role === 'worker') return;
+  officeAutoChecked = true;
+  const now = new Date();
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const todayDay = now.getDate();
+  const officeEmps = emps.filter(e => e.role === 'office' && Number(e.base_salary || 0) > 0);
+  let added = false;
+
+  for (const e of officeEmps) {
+    const payDay = Math.min(31, Math.max(1, Number(String(e.pin || '').replace('AUTO-', '')) || 1));
+    if (todayDay < payDay) continue;
+    const tag = `Оклад АУП за ${ym}`;
+    const already = wLogs.some(w => Number(w.employee_id) === Number(e.id) && (w.work_name === tag || (w.comment || '').includes(tag)));
+    if (!already) {
+      const rate = Number(e.base_salary || 0);
+      await api('work_logs', 'POST', {
+        employee_id: e.id, object_id: 1, stage_id: null,
+        work_name: tag, unit: 'мес', qty: 1, rate, total: rate,
+        comment: `Автоначисление (${payDay}-е число)`, status: 'approved'
+      });
+      added = true;
+    }
+  }
+  if (added) await refresh();
+}
 
 function renderSalaryMod() {
   processAutoOfficeSalaries();

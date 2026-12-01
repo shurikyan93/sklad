@@ -622,7 +622,7 @@ function renderStaffWorkJournal() {
   const objSel = document.getElementById('sj-filter-obj');
   if (!empSel || !objSel) return;
 
-  const isWorker = user.role === 'worker', isAdmin = user.role === 'admin';
+  const isWorker = user.role === 'worker', isStaff = user.role === 'admin' || user.role === 'foreman';
   empSel.classList.toggle('hidden', isWorker);
 
   const curE = empSel.value || 'all', curO = objSel.value || 'all';
@@ -677,11 +677,15 @@ function renderStaffWorkJournal() {
       const st = stages.find(s => Number(s.id) === Number(w.stage_id));
       const eName = emp ? emp.name : 'Сотрудник';
       const parts = eName.trim().split(/\s+/);
-      const ini = ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase();
+      const ini = ((parts?. || '') + (parts?. || parts?. || '')).toUpperCase();
       const bg = colors[Number(w.employee_id || 0) % colors.length];
       const subWork = w.unit === 'смена' ? '' : ` · ${w.work_name}`;
       const stBadge = w.status === 'pending' ? ' <span class="badge wait_pay">На проверке</span>' : '';
-      return `<div class="list-row" style="gap:10px;">
+      const canManage = isStaff || (isWorker && w.status === 'pending');
+      const btnsHtml = canManage
+        ? `<div class="row"><button onclick="editWorkLogModal(${w.id})" class="btn-sm" style="padding:4px 7px;">✏️</button><button onclick="delWorkLog(${w.id})" class="btn-sm btn-red" style="padding:4px 7px;">✕</button></div>`
+        : '';
+      return `<div class="list-row" style="gap:8px;">
         <div style="width:36px;height:36px;border-radius:50%;background:${bg};color:#fff;font-weight:bold;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${ini}</div>
         <div style="flex:1;min-width:0;">
           <strong>${eName}</strong>${stBadge}<br>
@@ -691,18 +695,59 @@ function renderStaffWorkJournal() {
           <strong style="font-size:13px;">${r.qtyText}</strong><br>
           <small style="color:#059669;">${Math.round(r.sum).toLocaleString('ru-RU')} ₽</small>
         </div>
-        ${isAdmin ? `<button onclick="delWorkLog(${w.id})" class="btn-sm btn-red" style="padding:4px 8px;">✕</button>` : ''}
+        ${btnsHtml}
       </div>`;
     }).join('');
     return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #f1f5f9;"><strong>📅 ${title}</strong><small style="color:#64748b;">Записей: ${byDate[d].length}</small></div>${itemsHtml}</div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Записей в журнале пока нет</div>';
 }
 
-async function delWorkLog(id) {
-  if (!confirm('Удалить запись из журнала и снять начисление?')) return;
-  await api('work_logs?id=eq.' + id, 'DELETE');
+function editWorkLogModal(id) {
+  const w = wLogs.find(x => Number(x.id) === Number(id));
+  if (!w) return;
+  const isStaff = user.role === 'admin' || user.role === 'foreman';
+  const isShift = w.unit === 'смена';
+  openModal(`<h3>✏️ Редактировать запись</h3>
+    <p style="font-size:13px;color:#475569;margin-bottom:8px;">${w.work_name} (${w.unit || 'шт'})</p>
+    <label style="font-size:12px;color:#64748b;">Количество (${isShift ? 'смен' : (w.unit || 'шт')}):</label>
+    <input id="ewl-qty" type="number" step="any" value="${Number(w.qty || 1)}">
+    ${isStaff ? `<label style="font-size:12px;color:#64748b;">Ставка за 1 ед. / смену, ₽:</label>
+    <input id="ewl-rate" type="number" step="any" value="${Number(w.rate || 0)}">` : ''}
+    <label style="font-size:12px;color:#64748b;">Комментарий / даты:</label>
+    <input id="ewl-note" value="${w.comment || ''}" placeholder="Комментарий">
+    <div class="row"><button onclick="saveWorkLogEdit(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+async function saveWorkLogEdit(id) {
+  const w = wLogs.find(x => Number(x.id) === Number(id));
+  if (!w) return;
+  const isStaff = user.role === 'admin' || user.role === 'foreman';
+  const qty = Number(document.getElementById('ewl-qty').value) || 0;
+  if (qty <= 0) return alert('Укажите корректное количество');
+  const rate = isStaff ? (Number(document.getElementById('ewl-rate')?.value) || 0) : Number(w.rate || 0);
+  const total = qty * rate;
+  const comment = document.getElementById('ewl-note').value.trim();
+
+  await api('work_logs?id=eq.' + id, 'PATCH', { qty, rate, total, comment });
+  if (w.unit !== 'смена' && w.stage_id) {
+    const stItem = stageItems.find(i => Number(i.stage_id) === Number(w.stage_id) && i.estimate_type === 'fact' && i.item_kind === 'work' && i.name === w.name && Number(i.qty) === Number(w.qty));
+    if (stItem) await api(`stage_items?id=eq.${stItem.id}`, 'PATCH', { qty, cost_price: rate });
+  }
+  closeModal();
   await refresh();
 }
+
+async function delWorkLog(id) {
+  const w = wLogs.find(x => Number(x.id) === Number(id));
+  if (!confirm('Удалить запись из журнала?')) return;
+  await api('work_logs?id=eq.' + id, 'DELETE');
+  if (w && w.unit !== 'смена' && w.stage_id) {
+    const stItem = stageItems.find(i => Number(i.stage_id) === Number(w.stage_id) && i.estimate_type === 'fact' && i.item_kind === 'work' && i.name === w.work_name && Number(i.qty) === Number(w.qty));
+    if (stItem) await api(`stage_items?id=eq.${stItem.id}`, 'DELETE');
+  }
+  await refresh();
+}
+
 function openQuickWorkModal() {
   const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
   openModal(`<h3>➕ Записать смену или работу</h3>

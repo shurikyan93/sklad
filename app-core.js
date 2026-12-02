@@ -1,4 +1,4 @@
-const SB_URL = 'https://sklad-api.shurikyan93.workers.dev';
+const SB_URL = 'https://d5dnsqhfi4mvms5g04a6.z7jmlavt.apigw.yandexcloud.net';
 const SB_KEY = 'sb_publishable_ROfy0OkzwSF-mA9xZEt0UQ_dZ0agsaQ';
 
 let user = null, activeMod = null;

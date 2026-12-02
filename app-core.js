@@ -8,7 +8,7 @@ let tools = [], cons = [], tLogs = [];
 
 async function api(path, method = 'GET', body = null, attempt = 1) {
   const headers = { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' };
-  if (SB_KEY.startsWith('eyJ')) headers.Authorization = 'Bearer ' + SB_KEY;
+  headers.Authorization = 'Bearer ' + SB_KEY;
   const opts = { method, headers };
   if (body) opts.body = JSON.stringify(body);
   try {

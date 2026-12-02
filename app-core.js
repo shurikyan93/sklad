@@ -12,7 +12,8 @@ async function api(path, method = 'GET', body = null, attempt = 1) {
   const opts = { method, headers };
   if (body) opts.body = JSON.stringify(body);
   try {
-    const res = await fetch(`${SB_URL}/rest/v1/${path}`, opts);
+    const cleanPath = String(path).replace(/^\/+/, '');
+    const res = await fetch(`${SB_URL}/rest/v1/${cleanPath}`, opts);
     const txt = await res.text();
     if (!res.ok) throw new Error(`${res.status}: ${txt}`);
     return txt ? JSON.parse(txt) : null;

@@ -4,7 +4,7 @@ const SB_KEY = 'sb_publishable_ROfy0OkzwSF-mA9xZEt0UQ_dZ0agsaQ';
 let user = null, activeMod = null;
 let emps = [], objs = [], wTypes = [], stages = [], stageItems = [], stagePays = [];
 let wLogs = [], salPays = [], overheads = [];
-let tools = [], cons = [], tLogs = [];
+let tools = [], cons = [], tLogs = [], objDocs = [];
 
 async function api(path, method = 'GET', body = null, attempt = 1) {
   const headers = { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' };
@@ -85,16 +85,17 @@ async function refresh() {
     api('work_logs?order=created_at.desc'),
     api('salary_payments?order=created_at.desc')
   ]);
-  const [oh, tl, cn, tlg] = await Promise.all([
+  const [oh, tl, cn, tlg, docs] = await Promise.all([
     api('overhead_expenses?order=expense_date.desc,id.desc'),
     api('tools?order=id.desc'),
     api('consumables?order=id.asc'),
-    api('logs?order=created_at.desc&limit=80')
+    api('logs?order=created_at.desc&limit=80'),
+    api('object_docs?order=id.desc').catch(() => [])
   ]);
   emps = e || []; objs = o || []; wTypes = wt || [];
   stages = st || []; stageItems = si || []; stagePays = sp || [];
   wLogs = wl || []; salPays = sal || []; overheads = oh || [];
-  tools = tl || []; cons = cn || []; tLogs = tlg || [];
+  tools = tl || []; cons = cn || []; tLogs = tlg || []; objDocs = docs || [];
   if (user) {
     const fresh = emps.find(x => x.id === user.id);
     if (fresh) saveSession(fresh);
@@ -524,6 +525,12 @@ async function importPriceExcel(input) {
 }
 
 async function initLoginScreen() {
+  const clientObjParam = new URLSearchParams(location.search).get('client_obj');
+  if (clientObjParam && typeof openClientPortal === 'function') {
+    document.getElementById('login-screen')?.classList.add('hidden');
+    return openClientPortal(Number(clientObjParam));
+  }
+
   const sel = document.getElementById('login-emp-sel');
   const err = document.getElementById('login-err');
   try {
@@ -552,3 +559,4 @@ if (document.readyState === 'loading') {
 } else {
   initLoginScreen();
 }
+

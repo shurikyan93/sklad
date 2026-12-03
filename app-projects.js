@@ -82,22 +82,38 @@ async function saveObjEdit(id) {
   await refresh();
 }
 
-async function delObj(id) {
-  const o = objs.find(x => Number(x.id) === Number(id));
-  if (!o) return;
-  if (!confirm(`Удалить объект «${o.name}» вместе со всеми его этапами, сметами и оплатами?`)) return;
-  const oStages = stages.filter(s => Number(s.object_id) === Number(id));
-  for (const s of oStages) {
-    await api(`stage_items?stage_id=eq.${s.id}`, 'DELETE');
-    await api(`stage_payments?stage_id=eq.${s.id}`, 'DELETE');
+function copyClientLink(oid) {
+  const base = location.origin + location.pathname;
+  const link = `${base}?client_obj=${oid}`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(link).then(() => alert('🔗 Ссылка для заказчика скопирована!\n\nОтправьте её клиенту в WhatsApp или Telegram:\n' + link)).catch(() => prompt('Скопируйте ссылку для заказчика:', link));
+  } else {
+    prompt('Скопируйте ссылку для заказчика:', link);
   }
-  await api(`stage_payments?object_id=eq.${id}`, 'DELETE');
-  await api(`work_logs?object_id=eq.${id}`, 'DELETE');
-  await api(`object_stages?object_id=eq.${id}`, 'DELETE');
-  await api(`tools?object_id=eq.${id}`, 'PATCH', { object_id: 1 });
-  await api(`logs?object_id=eq.${id}`, 'PATCH', { object_id: 1 });
-  await api(`objects?id=eq.${id}`, 'DELETE');
-  backToObjList();
+}
+
+function openAddDocModal(oid) {
+  openModal(`<h3>📁 Добавить документ / схему</h3>
+    <label style="font-size:12px;color:#64748b;">Название документа:</label>
+    <input id="doc-title" placeholder="Напр.: Однолинейная схема щита или Проект">
+    <label style="font-size:12px;color:#64748b;">Ссылка на файл / папку (Яндекс.Диск, Облако, PDF):</label>
+    <input id="doc-url" placeholder="https://...">
+    <div class="row"><button onclick="saveObjDoc(${oid})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+async function saveObjDoc(oid) {
+  const title = document.getElementById('doc-title')?.value.trim();
+  let url = document.getElementById('doc-url')?.value.trim();
+  if (!title || !url) return alert('Укажите название и ссылку на документ');
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  await api('object_docs', 'POST', { object_id: oid, title, url });
+  closeModal();
+  await refresh();
+}
+
+async function delObjDoc(id) {
+  if (!confirm('Удалить ссылку на документ?')) return;
+  await api('object_docs?id=eq.' + id, 'DELETE');
   await refresh();
 }
 
@@ -110,20 +126,33 @@ function openObj(oid) {
   const o = objs.find(x => Number(x.id) === Number(oid));
   if (!o) return backToObjList();
   const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
+  const docs = (typeof objDocs !== 'undefined' ? objDocs : []).filter(d => Number(d.object_id) === Number(oid));
   const isWorker = user.role === 'worker', isAdmin = user.role === 'admin';
   const stNames = { work: 'В работе', wait_pay: 'Ждёт оплаты', done: 'Завершён' };
+
+  const docsHtml = `<div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:${docs.length ? '6px' : '0'};">
+      <h4 style="margin:0;">📁 Документы и схемы (${docs.length})</h4>
+      ${!isWorker ? `<button type="button" onclick="openAddDocModal(${o.id})" class="btn-sm btn-green" style="width:auto;margin:0;">+ Добавить</button>` : ''}
+    </div>
+    ${docs.map(d => `<div class="list-row" style="padding:5px 0;">
+      <a href="${d.url}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:bold;font-size:13px;text-decoration:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📄 ${d.title} ↗</a>
+      ${!isWorker ? `<button type="button" onclick="delObjDoc(${d.id})" class="btn-sm btn-red" style="padding:2px 7px;margin-left:6px;">✕</button>` : ''}
+    </div>`).join('') || '<div style="font-size:12px;color:#94a3b8;margin-top:4px;">Проекты, схемы щитов и чертежи ещё не прикреплены</div>'}
+  </div>`;
 
   box.innerHTML = `<div class="card">
     <div class="row" style="justify-content:space-between;align-items:flex-start;">
       <div style="flex:1;padding-right:8px;"><h3>${o.name}</h3><small style="color:#64748b;">${o.address || 'Адрес не указан'}</small></div>
       <div class="row">
+        ${!isWorker ? `<button onclick="copyClientLink(${o.id})" class="btn-sm btn-purple" title="Ссылка для заказчика">🔗 Клиенту</button>` : ''}
         ${!isWorker ? `<button onclick="editObjModal(${o.id})" class="btn-sm" title="Редактировать">✏️</button>` : ''}
         ${isAdmin ? `<button onclick="delObj(${o.id})" class="btn-sm btn-red" title="Удалить объект">🗑️</button>` : ''}
         <button onclick="backToObjList()" class="btn-sm btn-dark">← Объекты</button>
       </div>
     </div>
     ${!isWorker ? `<div class="row" style="margin-top:10px;"><input id="new-stage-name" placeholder="Название нового этапа" style="margin:0;"><button onclick="addStage()" class="btn-sm btn-green">+ Этап</button></div>` : ''}
-  </div>` +
+  </div>${docsHtml}` +
     (oStages.map(s => {
       const st = getStageStatus(s);
       const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
@@ -132,6 +161,77 @@ function openObj(oid) {
       const sub = isWorker ? '' : `<br><small style="color:#64748b;">Смета: ${totalClient.toLocaleString('ru-RU')} ₽ · Оплачено: ${paidSum.toLocaleString('ru-RU')} ₽</small>`;
       return `<div class="card" onclick="openStage(${s.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;"><div><strong>${s.name}</strong>${sub}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
     }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапов пока нет</div>');
+}
+
+async function openClientPortal(oid) {
+  document.querySelectorAll('#login-screen, #hub-screen, [id^="mod-"], nav').forEach(el => el.classList.add('hidden'));
+  let wrap = document.getElementById('client-portal-screen');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'client-portal-screen';
+    wrap.style.cssText = 'max-width:680px;margin:0 auto;padding:12px;';
+    document.body.appendChild(wrap);
+  }
+  wrap.classList.remove('hidden');
+  wrap.innerHTML = '<div class="card" style="text-align:center;padding:24px;">⏳ Загрузка данных по объекту...</div>';
+
+  try {
+    const [oList, stList, siList, spList, docList] = await Promise.all([
+      api(`objects?id=eq.${oid}`),
+      api(`object_stages?object_id=eq.${oid}&order=id.asc`),
+      api('stage_items?order=id.asc'),
+      api(`stage_payments?object_id=eq.${oid}&order=id.desc`),
+      api(`object_docs?object_id=eq.${oid}&order=id.desc`).catch(() => [])
+    ]);
+    const o = (oList || []).at(0);
+    if (!o || o.id === 1) {
+      wrap.innerHTML = '<div class="card" style="text-align:center;color:#e11d48;">Объект не найден или ссылка устарела.</div>';
+      return;
+    }
+
+    const oStages = stList || [];
+    const stageIds = new Set(oStages.map(s => Number(s.id)));
+    const factItems = (siList || []).filter(i => i.estimate_type === 'fact' && stageIds.has(Number(i.stage_id)));
+    const totalClient = factItems.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+    const paidTotal = (spList || []).reduce((a, b) => a + Number(b.amount || 0), 0);
+    const rest = totalClient - paidTotal;
+    const doneCnt = oStages.filter(s => s.status === 'done').length;
+
+    const docsBlock = (docList && docList.length) ? `<div class="card">
+      <h4>📁 Проекты, схемы и документы</h4>
+      ${docList.map(d => `<div class="list-row"><a href="${d.url}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:bold;text-decoration:none;">📄 ${d.title} ↗</a></div>`).join('')}
+    </div>` : '';
+
+    const stagesBlock = oStages.map(s => {
+      const sItems = factItems.filter(i => Number(i.stage_id) === Number(s.id));
+      const sWorks = sItems.filter(i => i.item_kind === 'work');
+      const sMats = sItems.filter(i => i.item_kind === 'mat');
+      const sSum = sItems.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+      const isDone = s.status === 'done';
+      return `<div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+          <strong style="font-size:15px;">${s.name}</strong>
+          <span class="badge ${isDone ? 'done' : 'work'}">${isDone ? '✅ Завершён' : '🔨 В работе'}</span>
+        </div>
+        <div style="font-size:13px;color:#059669;font-weight:bold;margin-bottom:6px;">Стоимость этапа: ${sSum.toLocaleString('ru-RU')} ₽</div>
+        ${sWorks.length ? `<div style="font-size:12px;margin-top:6px;"><strong>🛠️ Выполненные работы:</strong>${sWorks.map(w => `<div class="list-row" style="padding:4px 0;"><span>${w.name} (${w.qty} ${w.unit || 'шт'})</span><strong>${(Number(w.qty) * Number(w.client_price || 0)).toLocaleString('ru-RU')} ₽</strong></div>`).join('')}</div>` : ''}
+        ${sMats.length ? `<div style="font-size:12px;margin-top:6px;"><strong>🧱 Материалы и комплектующие:</strong>${sMats.map(m => `<div class="list-row" style="padding:4px 0;"><span>${m.name} (${m.qty} ${m.unit || 'шт'})</span><strong>${(Number(m.qty) * Number(m.client_price || 0)).toLocaleString('ru-RU')} ₽</strong></div>`).join('')}</div>` : ''}
+      </div>`;
+    }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапы работ скоро появятся</div>';
+
+    wrap.innerHTML = `<div class="card" style="background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff;">
+      <small style="color:#94a3b8;">Кабинет заказчика · Ход выполнения работ</small>
+      <h2 style="margin:4px 0;">${o.name}</h2>
+      <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">${o.address || ''} · Выполнено этапов: ${doneCnt} из ${oStages.length}</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+        <div style="background:rgba(255,255,255,.08);padding:8px;border-radius:10px;"><small style="color:#94a3b8;display:block;font-size:11px;">Сумма работ и мат.</small><strong>${totalClient.toLocaleString('ru-RU')} ₽</strong></div>
+        <div style="background:rgba(255,255,255,.08);padding:8px;border-radius:10px;"><small style="color:#94a3b8;display:block;font-size:11px;">Оплачено</small><strong style="color:#34d399;">${paidTotal.toLocaleString('ru-RU')} ₽</strong></div>
+        <div style="background:rgba(255,255,255,.08);padding:8px;border-radius:10px;"><small style="color:#94a3b8;display:block;font-size:11px;">Остаток</small><strong style="color:${rest > 0 ? '#fbbf24' : '#34d399'};">${Math.max(0, rest).toLocaleString('ru-RU')} ₽</strong></div>
+      </div>
+    </div>${docsBlock}${stagesBlock}`;
+  } catch (e) {
+    wrap.innerHTML = `<div class="card" style="color:#e11d48;">Не удалось загрузить данные объекта: ${e.message}</div>`;
+  }
 }
 
 async function addStage() {

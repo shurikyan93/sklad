@@ -162,13 +162,32 @@ function openHub() {
     const pMat = stageItems.filter(i => i.estimate_type === 'fact' && i.item_kind === 'mat' && inPeriod(i.created_at)).reduce((s, i) => s + Number(i.qty || 0) * Number(i.cost_price || 0), 0);
     const pProfit = pInc - pWork - pMat - pOh;
 
-    const monthInc = stagePays.filter(p => String(p.pay_date || p.created_at || '').startsWith(curMonthPrefix)).reduce((s, p) => s + Number(p.amount || 0), 0);
-    const monthPlan = Number(localStorage.getItem('portal_month_plan') || 500000);
-    const pct = monthPlan > 0 ? Math.min(100, Math.round((monthInc / monthPlan) * 100)) : 0;
-    const leftToPlan = Math.max(0, monthPlan - monthInc);
-    const barColor = monthInc >= monthPlan ? '#10b981' : '#f59e0b';
+        const monthPlan = Number(localStorage.getItem('portal_month_plan') || 500000);
+    const monthsPassed = now.getMonth() + 1;
+    const targetPlan = hubPeriod === 'month' ? monthPlan : monthPlan * monthsPassed;
+    const planLabel = hubPeriod === 'month' ? '🎯 План месяца' : `🎯 План за ${monthsPassed} мес.`;
+    const pct = targetPlan > 0 ? Math.min(100, Math.round((pInc / targetPlan) * 100)) : 0;
+    const leftToPlan = Math.max(0, targetPlan - pInc);
+    const barColor = pInc >= targetPlan ? '#10b981' : '#f59e0b';
 
-    statsEl.innerHTML = `
+    const pendCount = wLogs.filter(w => w.status === 'pending').length;
+    const doneObjIds = new Set(objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) === 'done' : x.status === 'done')).map(x => Number(x.id)));
+    const stuckTools = tools.filter(t => doneObjIds.has(Number(t.object_id))).length;
+    const minusObjs = activeObjsList.filter(o => {
+      const stIds = new Set(stages.filter(s => Number(s.object_id) === Number(o.id)).map(s => Number(s.id)));
+      const paid = stagePays.filter(p => Number(p.object_id) === Number(o.id) || stIds.has(Number(p.stage_id))).reduce((s, p) => s + Number(p.amount || 0), 0);
+      const matCost = stageItems.filter(i => i.estimate_type === 'fact' && i.item_kind === 'mat' && stIds.has(Number(i.stage_id))).reduce((s, i) => s + Number(i.qty || 0) * Number(i.cost_price || 0), 0);
+      const wCost = wLogs.filter(w => w.status === 'approved' && (Number(w.object_id) === Number(o.id) || stIds.has(Number(w.stage_id)))).reduce((s, w) => s + Number(w.total || 0), 0);
+      return (matCost + wCost) > paid && (matCost + wCost) > 0;
+    }).length;
+
+    const alerts = [];
+    if (pendCount > 0) alerts.push(`<div onclick="openModule('salary')" style="cursor:pointer;padding:4px 0;">⏳ Работ/смен на проверке: <strong>${pendCount}</strong> ➔</div>`);
+    if (stuckTools > 0) alerts.push(`<div onclick="openModule('tools')" style="cursor:pointer;padding:4px 0;">🔧 Инструмент на закрытых объектах: <strong>${stuckTools} шт.</strong> ➔</div>`);
+    if (minusObjs > 0) alerts.push(`<div onclick="openModule('projects')" style="cursor:pointer;padding:4px 0;">💸 Объектов в кассовом минусе (затраты > оплат): <strong>${minusObjs}</strong> ➔</div>`);
+    const alertHtml = alerts.length ? `<div style="grid-column:1/-1;background:rgba(225,29,72,.18);border:1px solid rgba(251,113,133,.4);padding:8px 10px;border-radius:10px;font-size:12px;color:#ffe4e6;"><div style="font-weight:bold;color:#fda4af;margin-bottom:2px;">⚠️ Требует внимания</div>${alerts.join('')}</div>` : '';
+
+    statsEl.innerHTML = `${alertHtml}
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;"><small>Долг заказчиков ➔</small><strong style="color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${clientDebt.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;"><small>Долг по ЗП ➔</small><strong style="color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;"><small>Объектов в работе ➔</small><strong>${activeObjsList.length}</strong></div>
@@ -184,13 +203,13 @@ function openHub() {
       <div class="stat-box"><small>Прибыль за период</small><strong style="color:${pProfit >= 0 ? '#34d399' : '#fb7185'};">${pProfit.toLocaleString('ru-RU')} ₽</strong></div>
       <div style="grid-column:1/-1;background:rgba(255,255,255,.08);padding:9px 10px;border-radius:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:5px;">
-          <span style="color:#e2e8f0;">🎯 План месяца: <strong>${monthInc.toLocaleString('ru-RU')}</strong> / ${monthPlan.toLocaleString('ru-RU')} ₽ (${pct}%)</span>
+          <span style="color:#e2e8f0;">${planLabel}: <strong>${pInc.toLocaleString('ru-RU')}</strong> / ${targetPlan.toLocaleString('ru-RU')} ₽ (${pct}%)</span>
           <button type="button" onclick="editHubPlanModal()" style="margin:0;padding:2px 7px;font-size:11px;width:auto;background:rgba(255,255,255,.15);color:#fff;">✏️ Цель</button>
         </div>
         <div style="height:7px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden;">
           <div style="height:100%;width:${pct}%;background:${barColor};transition:width .3s;"></div>
         </div>
-        <div style="font-size:10px;color:#94a3b8;margin-top:4px;text-align:right;">${leftToPlan > 0 ? 'До точки безубыточности: ' + leftToPlan.toLocaleString('ru-RU') + ' ₽' : '✅ План месяца выполнен!'}</div>
+        <div style="font-size:10px;color:#94a3b8;margin-top:4px;text-align:right;">${leftToPlan > 0 ? 'До цели периода: ' + leftToPlan.toLocaleString('ru-RU') + ' ₽' : '✅ Цель периода выполнена!'}</div>
       </div>`;
   } else if (isForeman) {
     statsEl.classList.remove('hidden');

@@ -102,6 +102,22 @@ async function refresh() {
   renderActiveView();
 }
 
+let hubPeriod = 'month';
+
+function setHubPeriod(p) {
+  hubPeriod = p;
+  openHub();
+}
+
+function editHubPlanModal() {
+  const curPlan = Number(localStorage.getItem('portal_month_plan') || 500000);
+  const val = prompt('Минимальный план поступлений на месяц (точка безубыточности), ₽:', String(curPlan));
+  if (val === null) return;
+  const num = Math.max(0, Number(val) || 0);
+  try { localStorage.setItem('portal_month_plan', String(num)); } catch (e) {}
+  openHub();
+}
+
 function openHub() {
   activeMod = null;
   if (typeof stopCam === 'function') stopCam();
@@ -121,18 +137,64 @@ function openHub() {
   const statsEl = document.getElementById('admin-hub-stats');
   if (isAdmin) {
     statsEl.classList.remove('hidden');
-    const inc = stagePays.reduce((s, p) => s + Number(p.amount || 0), 0);
-    const wPay = wLogs.filter(w => w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
-    const mCost = stageItems.filter(i => i.estimate_type === 'fact' && i.item_kind === 'mat').reduce((s, i) => s + Number(i.qty || 0) * Number(i.cost_price || 0), 0);
-    const ohSum = overheads.reduce((s, o) => s + Number(o.amount || 0), 0);
-    const monthBase = emps.reduce((s, emp) => s + (emp.salary_type === 'day' ? 0 : Number(emp.base_salary || 0)), 0);
-    const profit = inc - wPay - mCost - ohSum - monthBase;
-    const activeObjs = objs.filter(x => x.id !== 1 && x.status !== 'done').length;
-    statsEl.innerHTML = `<div class="stat-box"><small>Поступило от клиентов</small><strong style="color:#34d399;">${inc.toLocaleString('ru-RU')} ₽</strong></div><div class="stat-box"><small>Сдельная ЗП работникам</small><strong>${wPay.toLocaleString('ru-RU')} ₽</strong></div><div class="stat-box"><small>Закупка материалов</small><strong>${mCost.toLocaleString('ru-RU')} ₽</strong></div><div class="stat-box"><small>Накладные расходы</small><strong>${ohSum.toLocaleString('ru-RU')} ₽</strong></div><div class="stat-box"><small>Оклады (мес.) / Объектов</small><strong>${monthBase.toLocaleString('ru-RU')} ₽ · ${activeObjs}</strong></div><div class="stat-box"><small>Итоговый баланс</small><strong style="color:${profit >= 0 ? '#34d399' : '#fb7185'};">${profit.toLocaleString('ru-RU')} ₽</strong></div>`;
+    const now = new Date();
+    const curMonthPrefix = now.toISOString().slice(0, 7);
+    const curYearPrefix = String(now.getFullYear());
+    const periodPrefix = hubPeriod === 'month' ? curMonthPrefix : curYearPrefix;
+    const monthsNom = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+    const periodTitle = hubPeriod === 'month' ? `${monthsNom[now.getMonth()]} ${now.getFullYear()}` : `С начала ${now.getFullYear()} года`;
+
+    const activeObjsList = objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) !== 'done' : x.status !== 'done'));
+    const activeStageIds = new Set(stages.filter(s => activeObjsList.some(o => Number(o.id) === Number(s.object_id))).map(s => Number(s.id)));
+    const clientFactTotal = stageItems.filter(i => i.estimate_type === 'fact' && activeStageIds.has(Number(i.stage_id))).reduce((s, i) => s + Number(i.qty || 0) * Number(i.client_price || 0), 0);
+    const clientPaidActive = stagePays.filter(p => activeStageIds.has(Number(p.stage_id))).reduce((s, p) => s + Number(p.amount || 0), 0);
+    const clientDebt = Math.max(0, clientFactTotal - clientPaidActive);
+
+    const totalEarned = wLogs.filter(w => w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
+    const totalPaidStaff = salPays.reduce((s, p) => s + Number(p.amount || 0), 0);
+    const staffDebt = Math.max(0, totalEarned - totalPaidStaff);
+
+    const inPeriod = d => String(d || '').startsWith(periodPrefix);
+    const pInc = stagePays.filter(p => inPeriod(p.pay_date || p.created_at)).reduce((s, p) => s + Number(p.amount || 0), 0);
+    const pOh = overheads.filter(o => inPeriod(o.expense_date || o.created_at)).reduce((s, o) => s + Number(o.amount || 0), 0);
+    const pWork = wLogs.filter(w => w.status === 'approved' && inPeriod(w.created_at)).reduce((s, w) => s + Number(w.total || 0), 0);
+    const pMat = stageItems.filter(i => i.estimate_type === 'fact' && i.item_kind === 'mat' && inPeriod(i.created_at)).reduce((s, i) => s + Number(i.qty || 0) * Number(i.cost_price || 0), 0);
+    const pProfit = pInc - pWork - pMat - pOh;
+
+    const monthInc = stagePays.filter(p => String(p.pay_date || p.created_at || '').startsWith(curMonthPrefix)).reduce((s, p) => s + Number(p.amount || 0), 0);
+    const monthPlan = Number(localStorage.getItem('portal_month_plan') || 500000);
+    const pct = monthPlan > 0 ? Math.min(100, Math.round((monthInc / monthPlan) * 100)) : 0;
+    const leftToPlan = Math.max(0, monthPlan - monthInc);
+    const barColor = monthInc >= monthPlan ? '#10b981' : '#f59e0b';
+
+    statsEl.innerHTML = `
+      <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;"><small>Долг заказчиков ➔</small><strong style="color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${clientDebt.toLocaleString('ru-RU')} ₽</strong></div>
+      <div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;"><small>Долг по ЗП ➔</small><strong style="color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong></div>
+      <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;"><small>Объектов в работе ➔</small><strong>${activeObjsList.length}</strong></div>
+      <div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.06);padding:5px 8px;border-radius:10px;margin-top:2px;">
+        <span style="font-size:11px;color:#cbd5e1;">📅 ${periodTitle}</span>
+        <div style="display:flex;gap:4px;">
+          <button type="button" onclick="setHubPeriod('month')" style="margin:0;padding:4px 8px;font-size:11px;border-radius:7px;width:auto;background:${hubPeriod === 'month' ? '#059669' : 'rgba(255,255,255,.1)'};color:#fff;">Месяц</button>
+          <button type="button" onclick="setHubPeriod('year')" style="margin:0;padding:4px 8px;font-size:11px;border-radius:7px;width:auto;background:${hubPeriod === 'year' ? '#059669' : 'rgba(255,255,255,.1)'};color:#fff;">С начала года</button>
+        </div>
+      </div>
+      <div class="stat-box"><small>Поступления</small><strong style="color:#34d399;">${pInc.toLocaleString('ru-RU')} ₽</strong></div>
+      <div class="stat-box"><small>Накладные расходы</small><strong>${pOh.toLocaleString('ru-RU')} ₽</strong></div>
+      <div class="stat-box"><small>Прибыль за период</small><strong style="color:${pProfit >= 0 ? '#34d399' : '#fb7185'};">${pProfit.toLocaleString('ru-RU')} ₽</strong></div>
+      <div style="grid-column:1/-1;background:rgba(255,255,255,.08);padding:9px 10px;border-radius:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:5px;">
+          <span style="color:#e2e8f0;">🎯 План месяца: <strong>${monthInc.toLocaleString('ru-RU')}</strong> / ${monthPlan.toLocaleString('ru-RU')} ₽ (${pct}%)</span>
+          <button type="button" onclick="editHubPlanModal()" style="margin:0;padding:2px 7px;font-size:11px;width:auto;background:rgba(255,255,255,.15);color:#fff;">✏️ Цель</button>
+        </div>
+        <div style="height:7px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden;">
+          <div style="height:100%;width:${pct}%;background:${barColor};transition:width .3s;"></div>
+        </div>
+        <div style="font-size:10px;color:#94a3b8;margin-top:4px;text-align:right;">${leftToPlan > 0 ? 'До точки безубыточности: ' + leftToPlan.toLocaleString('ru-RU') + ' ₽' : '✅ План месяца выполнен!'}</div>
+      </div>`;
   } else if (isForeman) {
     statsEl.classList.remove('hidden');
     const pend = wLogs.filter(w => w.status === 'pending').length;
-    const activeObjs = objs.filter(x => x.id !== 1 && x.status !== 'done').length;
+    const activeObjs = objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) !== 'done' : x.status !== 'done')).length;
     statsEl.innerHTML = `<div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;"><small>Активных объектов ➔</small><strong>${activeObjs}</strong></div><div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;"><small>Работ на проверке ➔</small><strong style="color:#fbbf24;">${pend}</strong></div>`;
   } else statsEl.classList.add('hidden');
 }

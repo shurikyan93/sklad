@@ -255,23 +255,6 @@ function removeStageCustomWork(idx) {
 }
 
 async function addStageWorkItem() {
-  const isWorker = user.role === 'worker';
-  const mode = document.getElementById('st-w-mode')?.value || 'piece';
-  const empSel = document.getElementById('st-w-emp');
-  const emp = (!isWorker && empSel && empSel.value) ? (emps.find(e => Number(e.id) === Number(empSel.value)) || user) : user;
-  const status = isWorker ? 'pending' : 'approved';
-
-  if (mode === 'shift') {
-    const daysList = Array.from(shiftSelectedDates).sort();
-    if (!daysList.length) return alert('Выберите хотя бы один день в календаре');
-    const rate = Number(document.getElementById('st-shift-rate')?.value) || 0;
-    const rawNote = document.getElementById('st-shift-note')?.value.trim() || '';
-    const comment = ['Даты: ' + daysList.join(', '), rawNote].filter(Boolean).join(' · ');
-    await api('work_logs', 'POST', { employee_id: emp.id, object_id: curObjId, stage_id: curStageId, work_name: 'Смена (оклад за день)', unit: 'смена', qty: daysList.length, rate, total: daysList.length * rate, comment, status, batch_id: 'SHF-' + Date.now() });
-    shiftSelectedDates = new Set([new Date().toISOString().slice(0, 10)]);
-    return await refresh();
-  }
-
   const items = [];
   Object.entries(stageWorkQtyMap).forEach(([id, q]) => {
     const qty = Number(q) || 0;
@@ -285,15 +268,11 @@ async function addStageWorkItem() {
 
   const btn = document.getElementById('st-work-submit');
   if (btn) { btn.disabled = true; btn.textContent = 'Сохранение...'; }
-  const batchId = 'ORD-' + Date.now();
 
   for (const it of items) {
     await api('stage_items', 'POST', { stage_id: curStageId, estimate_type: curEstType, item_kind: 'work', name: it.name, unit: it.unit, qty: it.qty, cost_price: it.rate, client_price: it.cRate });
     if (curEstType === 'prelim') {
       await api('stage_items', 'POST', { stage_id: curStageId, estimate_type: 'fact', item_kind: 'work', name: it.name, unit: it.unit, qty: it.qty, cost_price: it.rate, client_price: it.cRate });
-    }
-    if (curEstType === 'fact') {
-      await api('work_logs', 'POST', { employee_id: emp.id, object_id: curObjId, stage_id: curStageId, work_name: it.name, unit: it.unit, qty: it.qty, rate: it.rate, total: it.qty * it.rate, comment: '', status, batch_id: batchId });
     }
   }
   stageWorkQtyMap = {};
@@ -301,11 +280,22 @@ async function addStageWorkItem() {
   await refresh();
 }
 
+
 function onStageMatModeChange() {
   const mode = document.getElementById('st-m-mode')?.value || 'stock';
   document.getElementById('st-m-stock-box')?.classList.toggle('hidden', mode !== 'stock');
   document.getElementById('st-m-manual-box')?.classList.toggle('hidden', mode !== 'manual');
   if (mode === 'stock') onStageStockMatChange();
+}
+
+function getMatMarkupPct() {
+  return Number(localStorage.getItem('portal_mat_markup') || 0);
+}
+
+function setMatMarkupPct(val) {
+  const pct = Math.max(0, Number(val) || 0);
+  try { localStorage.setItem('portal_mat_markup', String(pct)); } catch (e) {}
+  onStageStockMatChange();
 }
 
 function onStageStockMatChange() {
@@ -315,11 +305,10 @@ function onStageStockMatChange() {
   if (!sel || !priceInp) return;
   const c = cons.find(x => Number(x.id) === Number(sel.value));
   const pr = c ? (Number(c.price) || 0) : 0;
+  const markup = getMatMarkupPct();
   priceInp.value = pr || '';
-  if (cPriceInp) cPriceInp.value = pr || '';
+  if (cPriceInp) cPriceInp.value = pr ? Math.round(pr * (1 + markup / 100)) : '';
 }
-
-let stageMatCart = [];
 
 function renderStageMatCart() {
   const box = document.getElementById('st-m-cart');
@@ -342,7 +331,9 @@ function addStageMatToCart() {
   const mode = document.getElementById('st-m-mode')?.value || 'stock';
   const qty = Number(document.getElementById('st-m-qty')?.value || 0);
   const costPrice = Number(document.getElementById('st-m-price')?.value || 0);
-  const clientPrice = Number(document.getElementById('st-m-cprice')?.value) || costPrice;
+  const markup = getMatMarkupPct();
+  const autoClient = costPrice ? Math.round(costPrice * (1 + markup / 100)) : 0;
+  const clientPrice = Number(document.getElementById('st-m-cprice')?.value) || autoClient || costPrice;
   if (qty <= 0) return alert('Укажите количество материала');
 
   let name = '', unit = 'шт', stockItem = null;
@@ -592,45 +583,36 @@ function renderStageDetail() {
     <div style="font-size:13px;background:#f8fafc;padding:8px;border-radius:10px;">Итого для заказчика: <strong>${totalClient.toLocaleString('ru-RU')} ₽</strong> · Оплачено: <strong style="color:#059669;">${paidSum.toLocaleString('ru-RU')} ₽</strong> · ${balHtml}${reserveHtml}</div>`
     : `<div style="font-size:13px;background:#f0fdf4;padding:8px;border-radius:10px;color:#065f46;">📑 Внесение выполненных работ и смен по этапу (сдельная ЗП этапа: <strong>${totalWorker.toLocaleString('ru-RU')} ₽</strong>)</div>`;
 
-    const defShiftRate = user.salary_type === 'day' ? Number(user.base_salary || 0) : 0;
-  const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы'))).sort((a, b) => a.localeCompare(b, 'ru'));
-  const workFormHtml = `<div class="card"><h4>➕ Добавить работы или смену</h4>
-    ${!isWorker ? `<select id="st-w-emp" onchange="onStageWorkEmpChange()">${emps.filter(e => e.role !== 'office').map(e => `<option value="${e.id}" ${Number(e.id) === Number(user.id) ? 'selected' : ''}>Исполнитель: ${e.name}</option>`).join('')}</select>` : ''}
-    ${curEstType === 'fact' ? `<select id="st-w-mode" onchange="toggleStageWorkMode()"><option value="piece">🛠️ Сдельно (таблица работ)</option><option value="shift">📅 Смена (оклад/день)</option></select>` : ''}
-    <div id="st-piece-box">
-      <div class="row" style="margin-bottom:6px;">
-        <select id="st-wcat-filter" onchange="renderStageWorkSheet()" style="margin:0;padding:7px;font-size:12px;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
-        <input id="st-wsearch" placeholder="🔍 Поиск..." oninput="renderStageWorkSheet()" style="margin:0;padding:7px;font-size:12px;">
-      </div>
-      <div id="st-work-sheet" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:220px;overflow-y:auto;background:#fff;"></div>
-      <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;">
-        <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;">✍️ + Своя работа (не из прайса)</summary>
-        <div style="margin-top:6px;">
-          <input id="st-wc-name" placeholder="Наименование работы">
-          <div class="row">
-            <select id="st-wc-unit"><option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option><option value="выезд">выезд</option><option value="час">час</option><option value="услуга">услуга</option><option value="комплекс">комплекс</option></select>
-            <input id="st-wc-qty" type="number" step="any" placeholder="Кол-во">
-          </div>
-          <div class="row">
-            <input id="st-wc-rate" type="number" step="any" placeholder="ЗП работнику, ₽">
-            ${!isWorker ? `<input id="st-wc-crate" type="number" step="any" placeholder="Цена клиенту, ₽">` : ''}
-          </div>
-          <button type="button" onclick="addStageCustomWorkItem()" class="btn-sm btn-amber" style="width:100%;">Добавить в список</button>
+      const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы'))).sort((a, b) => a.localeCompare(b, 'ru'));
+  const workFormHtml = `<div class="card"><h4>➕ Добавить работы в ${curEstType === 'fact' ? 'отчёт' : 'КП'}</h4>
+    <div class="row" style="margin-bottom:6px;">
+      <select id="st-wcat-filter" onchange="renderStageWorkSheet()" style="margin:0;padding:7px;font-size:12px;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+      <input id="st-wsearch" placeholder="🔍 Поиск..." oninput="renderStageWorkSheet()" style="margin:0;padding:7px;font-size:12px;">
+    </div>
+    <div id="st-work-sheet" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:220px;overflow-y:auto;background:#fff;"></div>
+    <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;">
+      <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;">✍️ + Своя работа (не из прайса)</summary>
+      <div style="margin-top:6px;">
+        <input id="st-wc-name" placeholder="Наименование работы">
+        <div class="row">
+          <select id="st-wc-unit"><option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option><option value="выезд">выезд</option><option value="час">час</option><option value="услуга">услуга</option><option value="комплекс">комплекс</option></select>
+          <input id="st-wc-qty" type="number" step="any" placeholder="Кол-во">
         </div>
-      </details>
-      <div id="st-wcustom-list" style="margin-top:4px;"></div>
-      <div id="st-work-summary" style="font-size:13px;margin:8px 0;text-align:right;"></div>
-    </div>
-    <div id="st-shift-box" class="hidden">
-      <div id="st-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
-      <input id="st-shift-rate" type="number" step="any" value="${defShiftRate}" placeholder="Ставка за смену, ₽" oninput="updateStageShiftInfo()">
-      <div id="st-shift-info" style="font-weight:bold;color:#059669;font-size:13px;margin-bottom:6px;"></div>
-      <input id="st-shift-note" placeholder="Комментарий к сменам (необязательно)">
-    </div>
+        <div class="row">
+          <input id="st-wc-rate" type="number" step="any" placeholder="Себест. / ЗП, ₽">
+          ${!isWorker ? `<input id="st-wc-crate" type="number" step="any" placeholder="Цена клиенту, ₽">` : ''}
+        </div>
+        <button type="button" onclick="addStageCustomWorkItem()" class="btn-sm btn-amber" style="width:100%;">Добавить в список</button>
+      </div>
+    </details>
+    <div id="st-wcustom-list" style="margin-top:4px;"></div>
+    <div id="st-work-summary" style="font-size:13px;margin:8px 0;text-align:right;"></div>
     <button id="st-work-submit" onclick="addStageWorkItem()" class="btn-green">Добавить</button></div>`;
 
+  const markupPct = getMatMarkupPct();
   const firstStockPrice = cons.length ? (Number(cons.at(0)?.price) || 0) : 0;
-  const matFormHtml = `<div class="card"><h4>📦 Добавить материалы</h4>
+  const firstClientPrice = firstStockPrice ? Math.round(firstStockPrice * (1 + markupPct / 100)) : 0;
+  const matFormHtml = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;"><h4 style="margin:0;">📦 Добавить материалы</h4>${!isWorker ? `<div class="row" style="gap:4px;"><small style="color:#64748b;">Наценка %:</small><input type="number" step="any" min="0" value="${markupPct}" onchange="setMatMarkupPct(this.value)" style="width:58px;margin:0;padding:4px 6px;font-size:12px;text-align:center;"></div>` : ''}</div>
     <select id="st-m-mode" onchange="onStageMatModeChange()">
       <option value="stock">Со склада (с автоподстановкой цены)</option>
       <option value="manual">Вручную (из магазина / напрямую)</option>
@@ -642,8 +624,8 @@ function renderStageDetail() {
       <input id="st-m-name" placeholder="Название материала">
       <input id="st-m-unit" placeholder="Ед. изм. (шт, м, кг, меш)" value="шт">
     </div>
-    <div class="row"><input id="st-m-qty" type="number" step="any" placeholder="Кол-во"><input id="st-m-price" type="number" step="any" value="${firstStockPrice || ''}" placeholder="Закупка, ₽"></div>
-    ${!isWorker ? `<input id="st-m-cprice" type="number" step="any" value="${firstStockPrice || ''}" placeholder="Цена для клиента, ₽">` : ''}
+    <div class="row"><input id="st-m-qty" type="number" step="any" placeholder="Кол-во"><input id="st-m-price" type="number" step="any" value="${firstStockPrice || ''}" oninput="if(document.getElementById('st-m-cprice')) document.getElementById('st-m-cprice').value = this.value ? Math.round(Number(this.value)*(1+getMatMarkupPct()/100)) : ''" placeholder="Закупка, ₽"></div>
+    ${!isWorker ? `<input id="st-m-cprice" type="number" step="any" value="${firstClientPrice || ''}" placeholder="Цена для клиента, ₽">` : ''}
     <button type="button" onclick="addStageMatToCart()" class="btn-sm btn-amber" style="width:100%;margin-bottom:8px;">➕ В список материалов</button>
     <div id="st-m-cart" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;max-height:160px;overflow-y:auto;"></div>
     <button id="st-m-submit" onclick="addStageMatItem()" class="btn-green">Добавить материалы</button></div>`;
@@ -662,10 +644,19 @@ function renderStageDetail() {
     }).join('')}</div>` : '';
 
   const completeHtml = (!isWorker && !['done', 'completed', 'завершен', 'Завершен'].includes(String(s.status || ''))) ? `<div class="card"><button onclick="completeStage(${s.id})" class="btn-green">✅ Завершить этап и вернуть остатки на склад</button></div>` : '';
-  document.getElementById('p-view-stage-detail').innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px;"><div><small style="color:#64748b;">${o.name}</small><h3>${s.name}</h3></div><button onclick="openObj(${curObjId})" class="btn-sm btn-dark">← Этапы</button></div>${modeSwitcher}</div>${workFormHtml}${matFormHtml}${worksListHtml}${matsListHtml}${paysHtml}${completeHtml}`;
+  document.getElementById('p-view-stage-detail').innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px;"><div><small style="color:#64748b;">${o.name}</small><div class="row" style="gap:6px;"><h3 style="margin:0;">${s.name}</h3>${!isWorker ? `<button onclick="renameStageModal(${s.id})" class="btn-sm" style="padding:2px 7px;" title="Переименовать этап">✏️</button>` : ''}</div></div><button onclick="openObj(${curObjId})" class="btn-sm btn-dark">← Этапы</button></div>${modeSwitcher}</div>${workFormHtml}${matFormHtml}${worksListHtml}${matsListHtml}${paysHtml}${completeHtml}`;
   renderStageWorkSheet();
   renderStageMatCart();
 }
+async function renameStageModal(sid) {
+  const s = stages.find(x => Number(x.id) === Number(sid));
+  if (!s) return;
+  const nextName = prompt('Новое название этапа:', s.name)?.trim();
+  if (!nextName || nextName === s.name) return;
+  await api('object_stages?id=eq.' + sid, 'PATCH', { name: nextName });
+  await refresh();
+}
+
 let payVisibleLimit = 20;
 function resetPayLimit() { payVisibleLimit = 20; }
 function showMorePays() { payVisibleLimit += 20; renderSalaryMod(); }
@@ -1189,19 +1180,56 @@ function removeQuickCustom(idx) {
   quickCustomItems.splice(idx, 1);
   renderQuickSheet();
 }
+let qwShiftDates = new Set([new Date().toISOString().slice(0, 10)]), qwCalY = new Date().getFullYear(), qwCalM = new Date().getMonth();
+
+function renderQwShiftCal() {
+  const box = document.getElementById('qw-cal-box');
+  const info = document.getElementById('qw-shift-info');
+  if (!box) return;
+  const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const firstDay = (new Date(qwCalY, qwCalM, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(qwCalY, qwCalM + 1, 0).getDate();
+  let grid = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(d => `<div style="text-align:center;font-size:11px;color:#64748b;font-weight:bold;">${d}</div>`).join('');
+  for (let i = 0; i < firstDay; i++) grid += '<div></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${qwCalY}-${String(qwCalM + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const sel = qwShiftDates.has(iso);
+    grid += `<button type="button" onclick="toggleQwShiftDate('${iso}')" style="margin:0;padding:6px 0;font-size:12px;border-radius:8px;background:${sel ? '#059669' : '#fff'};color:${sel ? '#fff' : '#1e293b'};border:1px solid ${sel ? '#059669' : '#cbd5e1'};">${d}</button>`;
+  }
+  box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="shiftQwCalMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[qwCalM]} ${qwCalY}</strong><button type="button" onclick="shiftQwCalMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div>`;
+  const rate = Number(document.getElementById('qw-rate')?.value || 0);
+  const cnt = qwShiftDates.size;
+  if (info) info.textContent = `Выбрано смен: ${cnt} × ${rate.toLocaleString('ru-RU')} ₽ = ${(cnt * rate).toLocaleString('ru-RU')} ₽`;
+}
+
+function shiftQwCalMonth(d) {
+  qwCalM += d;
+  if (qwCalM < 0) { qwCalM = 11; qwCalY--; }
+  if (qwCalM > 11) { qwCalM = 0; qwCalY++; }
+  renderQwShiftCal();
+}
+
+function toggleQwShiftDate(iso) {
+  if (qwShiftDates.has(iso)) qwShiftDates.delete(iso); else qwShiftDates.add(iso);
+  renderQwShiftCal();
+}
 
 function openQuickWorkModal() {
+  quickQtyMap = {};
+  quickCustomItems = [];
+  qwShiftDates = new Set([new Date().toISOString().slice(0, 10)]);
   const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
-  const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы')));
+  const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы'))).sort((a, b) => a.localeCompare(b, 'ru'));
 
-  openModal(`<h3>➕ Записать смену или работы</h3>
+  openModal(`<h3>➕ Записать смены или работы</h3>
     <select id="qw-emp" onchange="onQuickWorkEmpChange()">${emps.filter(e => e.role !== 'office').map(e => `<option value="${e.id}" ${Number(e.id) === Number(user.id) ? 'selected' : ''}>${e.name}</option>`).join('')}</select>
     <select id="qw-obj" onchange="onQuickWorkObjChange()">${activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}</select>
     <select id="qw-stage"></select>
-    <select id="qw-mode" onchange="toggleQuickWorkMode()"><option value="shift">📅 Смена (оклад за день)</option><option value="piece">🛠️ Сдельно (таблица работ)</option></select>
+    <select id="qw-mode" onchange="toggleQuickWorkMode()"><option value="shift">📅 Смены (оклад за день)</option><option value="piece">🛠️ Сдельно (таблица работ)</option></select>
     <div id="qw-shift-box">
-      <input id="qw-date" type="date" value="${new Date().toISOString().slice(0, 10)}">
-      <input id="qw-rate" type="number" step="any" placeholder="Ставка за смену, ₽">
+      <div id="qw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:6px;background:#f8fafc;"></div>
+      <input id="qw-rate" type="number" step="any" placeholder="Ставка за смену, ₽" oninput="renderQwShiftCal()">
+      <div id="qw-shift-info" style="font-weight:bold;color:#059669;font-size:13px;margin-bottom:6px;"></div>
       <input id="qw-note" placeholder="Комментарий">
     </div>
     <div id="qw-piece-box" class="hidden">
@@ -1232,12 +1260,14 @@ function openQuickWorkModal() {
   onQuickWorkEmpChange();
   onQuickWorkObjChange();
   renderQuickSheet();
+  renderQwShiftCal();
 }
 
 function onQuickWorkEmpChange() {
   const emp = emps.find(e => Number(e.id) === Number(document.getElementById('qw-emp')?.value));
   const rInp = document.getElementById('qw-rate');
   if (rInp) rInp.value = (emp && emp.salary_type === 'day') ? Number(emp.base_salary || 0) : 0;
+  renderQwShiftCal();
 }
 
 function onQuickWorkObjChange() {
@@ -1262,11 +1292,12 @@ async function saveQuickWork() {
   if (!eid || !oid || !sid) return alert('Выберите сотрудника, объект и этап');
 
   if (m === 'shift') {
-    const dt = document.getElementById('qw-date')?.value || new Date().toISOString().slice(0, 10);
+    const daysList = Array.from(qwShiftDates).sort();
+    if (!daysList.length) return alert('Выберите хотя бы одну дату в календаре');
     const rate = Number(document.getElementById('qw-rate')?.value) || 0;
     const note = document.getElementById('qw-note')?.value.trim() || '';
-    const comment = ['Даты: ' + dt, note].filter(Boolean).join(' · ');
-    await api('work_logs', 'POST', { employee_id: eid, object_id: oid, stage_id: sid, work_name: 'Смена (оклад за день)', unit: 'смена', qty: 1, rate, total: rate, comment, status: 'approved', batch_id: 'SHF-' + Date.now() });
+    const comment = ['Даты: ' + daysList.join(', '), note].filter(Boolean).join(' · ');
+    await api('work_logs', 'POST', { employee_id: eid, object_id: oid, stage_id: sid, work_name: 'Смена (оклад за день)', unit: 'смена', qty: daysList.length, rate, total: daysList.length * rate, comment, status: 'approved', batch_id: 'SHF-' + Date.now() });
   } else {
     const items = [];
     Object.entries(quickQtyMap).forEach(([id, q]) => {
@@ -1290,7 +1321,6 @@ async function saveQuickWork() {
   closeModal();
   await refresh();
 }
-
 
 let officeAutoChecked = false;
 async function processAutoOfficeSalaries() {

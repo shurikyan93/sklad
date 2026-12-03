@@ -653,38 +653,11 @@ function renderShiftCalendar() {
   }
   box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="changeShiftMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[shiftCalMonth]} ${shiftCalYear}</strong><button type="button" onclick="changeShiftMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div>`;
 }
-function renderStageDetail() {
-  const s = stages.find(x => Number(x.id) === Number(curStageId)), o = objs.find(x => Number(x.id) === Number(curObjId));
-  if (!s || !o) return backToObjList();
-  const isWorker = user.role === 'worker', isAdmin = user.role === 'admin';
-  if (isWorker) curEstType = 'fact';
-
-  const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === curEstType);
-  const works = items.filter(i => i.item_kind === 'work'), mats = items.filter(i => i.item_kind === 'mat');
-  const pays = stagePays.filter(p => Number(p.stage_id) === Number(s.id));
-  const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
-  const totalWorker = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
-  const paidSum = pays.reduce((a, b) => a + Number(b.amount || 0), 0);
-  const diff = totalClient - paidSum;
-  const balHtml = diff < 0
-    ? `Переплата: <strong style="color:#059669;">+${Math.abs(diff).toLocaleString('ru-RU')} ₽</strong>`
-    : `Остаток: <strong style="color:${diff > 0 ? '#e11d48' : '#059669'};">${diff.toLocaleString('ru-RU')} ₽</strong>`;
-
-  const stageShiftSum = wLogs.filter(w => Number(w.stage_id) === Number(s.id) && w.unit === 'смена').reduce((a, b) => a + Number(b.total || 0), 0);
-  const premReserve = totalWorker - stageShiftSum;
-  const reserveHtml = (!isWorker && curEstType === 'fact') ? `<div style="font-size:12px;margin-top:6px;padding:6px 8px;border-radius:8px;background:${premReserve >= 0 ? '#ecfdf5' : '#fff1f2'};color:${premReserve >= 0 ? '#065f46' : '#9f1239'};">📊 Сметная ЗП: <strong>${totalWorker.toLocaleString('ru-RU')} ₽</strong> vs Оклад за смены: <strong>${stageShiftSum.toLocaleString('ru-RU')} ₽</strong> → Резерв в премию: <strong>${premReserve >= 0 ? '+' : ''}${premReserve.toLocaleString('ru-RU')} ₽</strong></div>` : '';
-
-  const modeSwitcher = !isWorker ? `
-    <div style="background:#e2e8f0;padding:4px;border-radius:12px;display:flex;gap:4px;margin-bottom:8px;">
-      <button onclick="setEstTab('fact')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;background:${curEstType === 'fact' ? '#059669' : 'transparent'};color:${curEstType === 'fact' ? '#fff' : '#475569'};">📑 Отчёт (факт)</button>
-      <button onclick="setEstTab('prelim')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;background:${curEstType === 'prelim' ? '#2563eb' : 'transparent'};color:${curEstType === 'prelim' ? '#fff' : '#475569'};">📋 КП (предвар.)</button>
-    </div>
-    <div class="row" style="margin-bottom:8px;"><button onclick="exportStagePDF('fact')" class="btn-sm btn-purple" style="flex:1;">📄 Отчёт в PDF</button><button onclick="exportStagePDF('prelim')" class="btn-sm btn-amber" style="flex:1;">📄 КП в PDF</button></div>
-    <div style="font-size:13px;background:#f8fafc;padding:8px;border-radius:10px;">Итого для заказчика: <strong>${totalClient.toLocaleString('ru-RU')} ₽</strong> · Оплачено: <strong style="color:#059669;">${paidSum.toLocaleString('ru-RU')} ₽</strong> · ${balHtml}${reserveHtml}</div>`
-    : `<div style="font-size:13px;background:#f0fdf4;padding:8px;border-radius:10px;color:#065f46;">📑 Внесение выполненных работ и смен по этапу (сдельная ЗП этапа: <strong>${totalWorker.toLocaleString('ru-RU')} ₽</strong>)</div>`;
-
-      const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы'))).sort((a, b) => a.localeCompare(b, 'ru'));
-  const workFormHtml = `<div class="card"><h4>➕ Добавить работы в ${curEstType === 'fact' ? 'отчёт' : 'КП'}</h4>
+function openStageWorksModal() {
+  stageWorkQtyMap = {}; stageCustomWorks = [];
+  const isWorker = user.role === 'worker';
+  const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы'))).sort((a, b) => a.localeCompare(b, 'ru'));
+  openModal(`<h3>🛠️ Работы в ${curEstType === 'fact' ? 'отчёт' : 'КП'}</h3>
     <div class="row" style="margin-bottom:6px;">
       <select id="st-wcat-filter" onchange="renderStageWorkSheet()" style="margin:0;padding:7px;font-size:12px;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
       <input id="st-wsearch" placeholder="🔍 Поиск..." oninput="renderStageWorkSheet()" style="margin:0;padding:7px;font-size:12px;">
@@ -707,47 +680,91 @@ function renderStageDetail() {
     </details>
     <div id="st-wcustom-list" style="margin-top:4px;"></div>
     <div id="st-work-summary" style="font-size:13px;margin:8px 0;text-align:right;"></div>
-    <button id="st-work-submit" onclick="addStageWorkItem()" class="btn-green">Добавить</button></div>`;
-
-  const markupPct = getMatMarkupPct();
-  const firstStockPrice = cons.length ? (Number(cons.at(0)?.price) || 0) : 0;
-  const firstClientPrice = firstStockPrice ? Math.round(firstStockPrice * (1 + markupPct / 100)) : 0;
-  const matFormHtml = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;"><h4 style="margin:0;">📦 Добавить материалы</h4>${!isWorker ? `<div class="row" style="gap:4px;"><small style="color:#64748b;">Наценка %:</small><input type="number" step="any" min="0" value="${markupPct}" onchange="setMatMarkupPct(this.value)" style="width:58px;margin:0;padding:4px 6px;font-size:12px;text-align:center;"></div>` : ''}</div>
-    <select id="st-m-mode" onchange="onStageMatModeChange()">
-      <option value="stock">Со склада (с автоподстановкой цены)</option>
-      <option value="manual">Вручную (из магазина / напрямую)</option>
-    </select>
-    <div id="st-m-stock-box">
-      <select id="st-m-sel" onchange="onStageStockMatChange()">${cons.map(c => `<option value="${c.id}">${c.name} (ост: ${c.qty} ${c.unit || 'шт'})</option>`).join('')}</select>
-    </div>
-    <div id="st-m-manual-box" class="hidden">
-      <input id="st-m-name" placeholder="Название материала">
-      <input id="st-m-unit" placeholder="Ед. изм. (шт, м, кг, меш)" value="шт">
-    </div>
-    <div class="row"><input id="st-m-qty" type="number" step="any" placeholder="Кол-во"><input id="st-m-price" type="number" step="any" value="${firstStockPrice || ''}" oninput="if(document.getElementById('st-m-cprice')) document.getElementById('st-m-cprice').value = this.value ? Math.round(Number(this.value)*(1+getMatMarkupPct()/100)) : ''" placeholder="Закупка, ₽"></div>
-    ${!isWorker ? `<input id="st-m-cprice" type="number" step="any" value="${firstClientPrice || ''}" placeholder="Цена для клиента, ₽">` : ''}
-    <button type="button" onclick="addStageMatToCart()" class="btn-sm btn-amber" style="width:100%;margin-bottom:8px;">➕ В список материалов</button>
-    <div id="st-m-cart" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;max-height:160px;overflow-y:auto;"></div>
-    <button id="st-m-submit" onclick="addStageMatItem()" class="btn-green">Добавить материалы</button></div>`;
-
-  const worksListHtml = `<div class="card"><h4>🛠️ Работы в ${curEstType === 'fact' ? 'отчёте' : 'КП'}</h4>${works.map(w => `<div class="list-row"><div><strong>${w.name}</strong><br><small style="color:#64748b;">${w.qty} ${w.unit || 'шт'}${!isWorker ? ` · Закуп: ${Number(w.cost_price || 0).toLocaleString('ru-RU')} ₽ · Клиенту: ${(Number(w.qty) * Number(w.client_price || 0)).toLocaleString('ru-RU')} ₽` : ''}</small></div>${!isWorker ? `<div class="row"><button onclick="editStageItemModal(${w.id})" class="btn-sm">✏️</button><button onclick="delStageItem(${w.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">Работ пока нет</div>'}</div>`;
-  const matsListHtml = `<div class="card"><h4>🧱 Материалы в ${curEstType === 'fact' ? 'отчёте' : 'КП'}</h4>${mats.map(m => `<div class="list-row"><div><strong>${m.name}</strong><br><small style="color:#64748b;">${m.qty} ${m.unit || 'шт'}${!isWorker ? ` · Закуп: ${Number(m.cost_price || 0).toLocaleString('ru-RU')} ₽ · Клиенту: ${(Number(m.qty) * Number(m.client_price || 0)).toLocaleString('ru-RU')} ₽` : ''}</small></div>${!isWorker ? `<div class="row"><button onclick="editStageItemModal(${m.id})" class="btn-sm">✏️</button><button onclick="delStageItem(${m.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">Материалов пока нет</div>'}</div>`;
-
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const paysHtml = !isWorker ? `<div class="card"><h4>💵 Оплаты от заказчика по этапу</h4>
-    <div class="row"><input id="st-pay-amt" type="number" step="any" placeholder="Сумма, ₽"><input id="st-pay-date" type="date" value="${todayIso}"></div>
-    <input id="st-pay-note" placeholder="Комментарий">
-    <button onclick="addStagePay()" class="btn-green">Внести оплату</button>
-    ${pays.map(p => {
-      const pDate = p.pay_date || (p.created_at ? String(p.created_at).slice(0, 10) : '');
-      return `<div class="list-row"><div><strong>${Number(p.amount).toLocaleString('ru-RU')} ₽</strong> <small style="color:#64748b;">${pDate ? '· ' + pDate : ''}${p.comment ? ' · ' + p.comment : ''}</small></div><div class="row"><button onclick="editStagePayModal(${p.id})" class="btn-sm">✏️</button>${isAdmin ? `<button onclick="delStagePay(${p.id})" class="btn-sm btn-red">✕</button>` : ''}</div></div>`;
-    }).join('')}</div>` : '';
-
-  const completeHtml = (!isWorker && !['done', 'completed', 'завершен', 'Завершен'].includes(String(s.status || ''))) ? `<div class="card"><button onclick="completeStage(${s.id})" class="btn-green">✅ Завершить этап и вернуть остатки на склад</button></div>` : '';
-  document.getElementById('p-view-stage-detail').innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px;"><div><small style="color:#64748b;">${o.name}</small><div class="row" style="gap:6px;"><h3 style="margin:0;">${s.name}</h3>${!isWorker ? `<button onclick="renameStageModal(${s.id})" class="btn-sm" style="padding:2px 7px;" title="Переименовать этап">✏️</button>` : ''}</div></div><button onclick="openObj(${curObjId})" class="btn-sm btn-dark">← Этапы</button></div>${modeSwitcher}</div>${workFormHtml}${matFormHtml}${worksListHtml}${matsListHtml}${paysHtml}${completeHtml}`;
+    <div class="row"><button id="st-work-submit" onclick="saveStageWorksFromModal()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   renderStageWorkSheet();
+}
+
+async function saveStageWorksFromModal() { await addStageWorkItem(); closeModal(); }
+
+function openStageMatsModal() {
+  stageMatCart = [];
+  const isWorker = user.role === 'worker', markupPct = getMatMarkupPct();
+  const firstP = cons.length ? (Number(cons.at(0)?.price) || 0) : 0;
+  const firstCP = firstP ? Math.round(firstP * (1 + markupPct / 100)) : 0;
+  openModal(`<div class="row" style="justify-content:space-between;margin-bottom:6px;"><h3 style="margin:0;">📦 Материалы</h3>${!isWorker ? `<div class="row" style="gap:4px;"><small style="color:#64748b;">Наценка %:</small><input type="number" step="any" min="0" value="${markupPct}" onchange="setMatMarkupPct(this.value)" style="width:56px;margin:0;padding:4px 6px;font-size:12px;text-align:center;"></div>` : ''}</div>
+    <select id="st-m-mode" onchange="onStageMatModeChange()"><option value="stock">Со склада</option><option value="manual">Вручную</option></select>
+    <div id="st-m-stock-box"><select id="st-m-sel" onchange="onStageStockMatChange()">${cons.map(c => `<option value="${c.id}">${c.name} (ост: ${c.qty} ${c.unit || 'шт'})</option>`).join('')}</select></div>
+    <div id="st-m-manual-box" class="hidden"><input id="st-m-name" placeholder="Название"><input id="st-m-unit" placeholder="Ед. изм." value="шт"></div>
+    <div class="row"><input id="st-m-qty" type="number" step="any" placeholder="Кол-во"><input id="st-m-price" type="number" step="any" value="${firstP || ''}" oninput="if(document.getElementById('st-m-cprice')) document.getElementById('st-m-cprice').value = this.value ? Math.round(Number(this.value)*(1+getMatMarkupPct()/100)) : ''" placeholder="Закупка, ₽"></div>
+    ${!isWorker ? `<input id="st-m-cprice" type="number" step="any" value="${firstCP || ''}" placeholder="Цена клиенту, ₽">` : ''}
+    <button type="button" onclick="addStageMatToCart()" class="btn-sm btn-amber" style="width:100%;margin-bottom:8px;">➕ В список</button>
+    <div id="st-m-cart" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;max-height:140px;overflow-y:auto;"></div>
+    <div class="row"><button id="st-m-submit" onclick="saveStageMatsFromModal()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   renderStageMatCart();
 }
+
+async function saveStageMatsFromModal() { await addStageMatItem(); closeModal(); }
+
+function openStagePayModal() {
+  const todayIso = new Date().toISOString().slice(0, 10);
+  openModal(`<h3>💵 Оплата от заказчика</h3>
+    <div class="row"><input id="st-pay-amt" type="number" step="any" placeholder="Сумма, ₽"><input id="st-pay-date" type="date" value="${todayIso}"></div>
+    <input id="st-pay-note" placeholder="Комментарий">
+    <div class="row"><button onclick="saveStagePayFromModal()" class="btn-green">Внести оплату</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+async function saveStagePayFromModal() { await addStagePay(); closeModal(); }
+function renderStageDetail() {
+  const s = stages.find(x => Number(x.id) === Number(curStageId)), o = objs.find(x => Number(x.id) === Number(curObjId));
+  if (!s || !o) return backToObjList();
+  const isWorker = user.role === 'worker', isAdmin = user.role === 'admin';
+  if (isWorker) curEstType = 'fact';
+
+  const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === curEstType);
+  const works = items.filter(i => i.item_kind === 'work'), mats = items.filter(i => i.item_kind === 'mat');
+  const pays = stagePays.filter(p => Number(p.stage_id) === Number(s.id));
+  const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+  const totalCost = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
+  const totalWorker = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
+  const paidSum = pays.reduce((a, b) => a + Number(b.amount || 0), 0);
+  const diff = totalClient - paidSum;
+  const balHtml = diff < 0
+    ? `Переплата: <strong style="color:#059669;">+${Math.abs(diff).toLocaleString('ru-RU')} ₽</strong>`
+    : `Остаток: <strong style="color:${diff > 0 ? '#e11d48' : '#059669'};">${diff.toLocaleString('ru-RU')} ₽</strong>`;
+
+  const marginVal = totalClient - totalCost;
+  const marginPct = totalClient > 0 ? Math.round((marginVal / totalClient) * 100) : 0;
+  const stageShiftSum = wLogs.filter(w => Number(w.stage_id) === Number(s.id) && w.unit === 'смена').reduce((a, b) => a + Number(b.total || 0), 0);
+  const premReserve = totalWorker - stageShiftSum;
+
+  const infoBanner = (!isWorker && curEstType === 'fact')
+    ? `<div style="font-size:12px;margin-top:6px;padding:6px 8px;border-radius:8px;background:${premReserve >= 0 ? '#ecfdf5' : '#fff1f2'};color:${premReserve >= 0 ? '#065f46' : '#9f1239'};">📊 Сметная ЗП: <strong>${totalWorker.toLocaleString('ru-RU')} ₽</strong> vs Оклад смен: <strong>${stageShiftSum.toLocaleString('ru-RU')} ₽</strong> → Резерв премии: <strong>${premReserve >= 0 ? '+' : ''}${premReserve.toLocaleString('ru-RU')} ₽</strong></div>`
+    : (!isWorker && curEstType === 'prelim')
+      ? `<div style="font-size:12px;margin-top:6px;padding:6px 8px;border-radius:8px;background:#eff6ff;color:#1e40af;">💰 Себестоимость КП: <strong>${totalCost.toLocaleString('ru-RU')} ₽</strong> · Ваша маржа: <strong style="color:${marginVal >= 0 ? '#059669' : '#e11d48'};">${marginVal >= 0 ? '+' : ''}${marginVal.toLocaleString('ru-RU')} ₽ (${marginPct}%)</strong></div>`
+      : '';
+
+  const modeSwitcher = !isWorker ? `
+    <div style="background:#e2e8f0;padding:4px;border-radius:12px;display:flex;gap:4px;margin-bottom:8px;">
+      <button onclick="setEstTab('fact')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;background:${curEstType === 'fact' ? '#059669' : 'transparent'};color:${curEstType === 'fact' ? '#fff' : '#475569'};">📑 Отчёт (факт)</button>
+      <button onclick="setEstTab('prelim')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;background:${curEstType === 'prelim' ? '#2563eb' : 'transparent'};color:${curEstType === 'prelim' ? '#fff' : '#475569'};">📋 КП (предвар.)</button>
+    </div>
+    <div class="row" style="margin-bottom:8px;"><button onclick="exportStagePDF('fact')" class="btn-sm btn-purple" style="flex:1;">📄 Отчёт в PDF</button><button onclick="exportStagePDF('prelim')" class="btn-sm btn-amber" style="flex:1;">📄 КП в PDF</button></div>
+    <div style="font-size:13px;background:#f8fafc;padding:8px;border-radius:10px;">Итого клиенту: <strong>${totalClient.toLocaleString('ru-RU')} ₽</strong> · Оплачено: <strong style="color:#059669;">${paidSum.toLocaleString('ru-RU')} ₽</strong> · ${balHtml}${infoBanner}</div>`
+    : `<div style="font-size:13px;background:#f0fdf4;padding:8px;border-radius:10px;color:#065f46;">📑 Объёмы работ и материалов по этапу</div>`;
+
+  const wSumClient = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+  const mSumClient = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+
+  const worksListHtml = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;"><h4 style="margin:0;">🛠️ Работы (${works.length})${!isWorker && wSumClient > 0 ? ` · <span style="color:#059669;">${wSumClient.toLocaleString('ru-RU')} ₽</span>` : ''}</h4>${!isWorker ? `<button type="button" onclick="openStageWorksModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Работы</button>` : ''}</div>${works.map(w => `<div class="list-row"><div><strong>${w.name}</strong><br><small style="color:#64748b;">${w.qty} ${w.unit || 'шт'}${!isWorker ? ` · Закуп: ${Number(w.cost_price || 0).toLocaleString('ru-RU')} ₽ · Клиенту: ${(Number(w.qty) * Number(w.client_price || 0)).toLocaleString('ru-RU')} ₽` : ''}</small></div>${!isWorker ? `<div class="row"><button onclick="editStageItemModal(${w.id})" class="btn-sm">✏️</button><button onclick="delStageItem(${w.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">Работ пока нет</div>'}</div>`;
+
+  const matsListHtml = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;"><h4 style="margin:0;">🧱 Материалы (${mats.length})${!isWorker && mSumClient > 0 ? ` · <span style="color:#059669;">${mSumClient.toLocaleString('ru-RU')} ₽</span>` : ''}</h4>${!isWorker ? `<button type="button" onclick="openStageMatsModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Материалы</button>` : ''}</div>${mats.map(m => `<div class="list-row"><div><strong>${m.name}</strong><br><small style="color:#64748b;">${m.qty} ${m.unit || 'шт'}${!isWorker ? ` · Закуп: ${Number(m.cost_price || 0).toLocaleString('ru-RU')} ₽ · Клиенту: ${(Number(m.qty) * Number(m.client_price || 0)).toLocaleString('ru-RU')} ₽` : ''}</small></div>${!isWorker ? `<div class="row"><button onclick="editStageItemModal(${m.id})" class="btn-sm">✏️</button><button onclick="delStageItem(${m.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">Материалов пока нет</div>'}</div>`;
+
+  const paysHtml = !isWorker ? `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;"><h4 style="margin:0;">💵 Оплаты от заказчика (${pays.length})</h4><button type="button" onclick="openStagePayModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Оплата</button></div>${pays.map(p => { const pDate = p.pay_date || (p.created_at ? String(p.created_at).slice(0, 10) : ''); return `<div class="list-row"><div><strong>${Number(p.amount).toLocaleString('ru-RU')} ₽</strong> <small style="color:#64748b;">${pDate ? '· ' + pDate : ''}${p.comment ? ' · ' + p.comment : ''}</small></div><div class="row"><button onclick="editStagePayModal(${p.id})" class="btn-sm">✏️</button>${isAdmin ? `<button onclick="delStagePay(${p.id})" class="btn-sm btn-red">✕</button>` : ''}</div></div>`; }).join('') || '<div style="font-size:12px;color:#94a3b8;">Оплат пока нет</div>'}</div>` : '';
+
+  const completeHtml = (!isWorker && !['done', 'completed', 'завершен', 'Завершен'].includes(String(s.status || ''))) ? `<div class="card"><button onclick="completeStage(${s.id})" class="btn-green">✅ Завершить этап и вернуть остатки на склад</button></div>` : '';
+  document.getElementById('p-view-stage-detail').innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px;"><div><small style="color:#64748b;">${o.name}</small><div class="row" style="gap:6px;"><h3 style="margin:0;">${s.name}</h3>${!isWorker ? `<button onclick="renameStageModal(${s.id})" class="btn-sm" style="padding:2px 7px;" title="Переименовать этап">✏️</button>` : ''}</div></div><button onclick="openObj(${curObjId})" class="btn-sm btn-dark">← Этапы</button></div>${modeSwitcher}</div>${worksListHtml}${matsListHtml}${paysHtml}${completeHtml}`;
+}
+
 async function renameStageModal(sid) {
   const s = stages.find(x => Number(x.id) === Number(sid));
   if (!s) return;
@@ -1690,8 +1707,15 @@ async function saveOrderBatch(key, isResubmit) {
 }
 
 async function approveOrderBatch(key) {
-  const items = getBatchLogs(key);
-  for (const w of items) await api('work_logs?id=eq.' + w.id, 'PATCH', { status: 'approved' });
+  const items = wLogs.filter(w => (w.batch_id || ('row-' + w.id)) === key);
+  for (const w of items) {
+    await api(`work_logs?id=eq.${w.id}`, 'PATCH', { status: 'approved' });
+    if (w.unit !== 'смена' && w.stage_id) {
+      const wt = wTypes.find(x => x.name === w.work_name);
+      const clientPrice = wt ? Number(wt.client_rate || 0) : Number(w.rate || 0);
+      await api('stage_items', 'POST', { stage_id: w.stage_id, estimate_type: 'fact', item_kind: 'work', name: w.work_name, unit: w.unit || 'шт', qty: Number(w.qty || 0), cost_price: Number(w.rate || 0), client_price: clientPrice });
+    }
+  }
   await refresh();
 }
 

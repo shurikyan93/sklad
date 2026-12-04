@@ -279,29 +279,44 @@ async function delTool(id) {
 }
 
 function openAddToolModal() {
+  const nextNum = tools.length ? Math.max(...tools.map(x => Number(x.id) || 0)) + 1 : 1;
   openModal(`<h3>🧰 Добавить инструмент</h3>
     <input id="t-name" placeholder="Название (напр. Перфоратор Bosch)">
-    <input id="t-sn" placeholder="Серийный номер">
-    <div class="row"><input id="t-date" type="date" value="${new Date().toISOString().slice(0, 10)}" title="Дата поступления"><input id="t-cost" type="number" placeholder="Стоимость, ₽"></div>
-    <label style="font-size:12px;color:#64748b;">Фото инструмента:</label>
+    <div class="row">
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Инв. номер:</small><input id="t-inv" value="${String(nextNum).padStart(3, '0')}" placeholder="Напр. 015 или EL-015" style="margin:2px 0 0;"></div>
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Серийный номер:</small><input id="t-sn" placeholder="S/N (необязательно)" style="margin:2px 0 0;"></div>
+    </div>
+    <div class="row" style="margin-top:6px;">
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Дата поступления:</small><input id="t-date" type="date" value="${new Date().toISOString().slice(0, 10)}" style="margin:2px 0 0;"></div>
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Стоимость, ₽:</small><input id="t-cost" type="number" placeholder="0" style="margin:2px 0 0;"></div>
+    </div>
+    <label style="font-size:12px;color:#64748b;margin-top:6px;display:block;">Фото инструмента:</label>
     <input type="file" id="t-photo" accept="image/*">
     <div class="row"><button id="btn-add-tool" onclick="addTool()" class="btn-green">Сохранить и создать QR</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
 async function addTool() {
   const name = document.getElementById('t-name').value.trim();
-  const serial_number = document.getElementById('t-sn').value.trim();
-  const purchase_date = document.getElementById('t-date')?.value || null;
-  const price = Number(document.getElementById('t-cost').value) || null;
-  if (!name) return alert('Введите название инструмента');
+  const invRaw = document.getElementById('t-inv')?.value.trim();
+  if (!name) return alert('Введите название');
   const btn = document.getElementById('btn-add-tool');
   if (btn) btn.textContent = 'Сохранение...';
   const photo_url = await uploadToolPhoto('t-photo');
-  await api('tools', 'POST', { name, serial_number, purchase_date, price, photo_url, status: 'stock', object_id: 1 });
-  closeModal();
-  await refresh();
+  const created = await api('tools', 'POST', {
+    name,
+    serial_number: document.getElementById('t-sn').value.trim(),
+    purchase_date: document.getElementById('t-date').value || null,
+    price: document.getElementById('t-cost').value ? Number(document.getElementById('t-cost').value) : null,
+    photo_url, status: 'stock', object_id: 1
+  });
+  const item = Array.isArray(created) ? created.at(0) : created;
+  if (item) {
+    const inv = invRaw || String(item.id).padStart(3, '0');
+    await api('tools?id=eq.' + item.id, 'PATCH', { inv_number: inv });
+    await api('logs', 'POST', { tool_id: item.id, employee_id: user.id, action: 'Поступил на склад', object_id: 1, created_at: new Date().toISOString() });
+  }
+  closeModal(); await refresh();
 }
-
 
 function openConsCard(id) {
   const c = cons.find(x => x.id === id);
@@ -386,9 +401,27 @@ async function addCons() {
   await refresh();
 }
 
+function findToolByCode(raw) {
+  const val = String(raw || '').trim().toUpperCase();
+  if (!val) return null;
+  const digits = val.replace(/\D/g, '');
+  const numVal = digits ? Number(digits) : null;
+  return tools.find(t => {
+    const code = (t.inv_number || ('TOOL-' + t.id)).toUpperCase();
+    if (code === val) return true;
+    if (numVal !== null) {
+      const codeDigits = code.replace(/\D/g, '');
+      if (codeDigits && Number(codeDigits) === numVal) return true;
+      if (Number(t.id) === numVal) return true;
+    }
+    return false;
+  });
+}
+
 function manualScan() {
-  const val = document.getElementById('manual-code').value.trim().toUpperCase();
-  const found = tools.find(t => (t.inv_number || ('TOOL-' + t.id)).toUpperCase() === val);
+  const val = document.getElementById('manual-code')?.value.trim();
+  if (!val) return;
+  const found = findToolByCode(val);
   if (found) openToolCard(found.id); else alert('Не найдено: ' + val);
 }
 

@@ -1244,15 +1244,17 @@ function renderQuickSheet() {
     return true;
   });
 
+    let lastCat = null;
   box.innerHTML = list.map(w => {
+    const wCat = w.category || 'Общие работы';
+    const catHdr = (wCat !== lastCat) ? `<div style="background:#f1f5f9;color:#334155;font-size:11px;font-weight:bold;padding:4px 8px;margin:4px -8px;text-transform:uppercase;letter-spacing:.4px;">📂 ${wCat}</div>` : '';
+    lastCat = wCat;
     const val = quickQtyMap[w.id] || '';
     const activeBg = Number(val) > 0 ? 'background:#f0fdf4;' : '';
-    return `<div class="list-row" style="padding:6px 4px;gap:8px;${activeBg}">
-      <div style="flex:1;min-width:0;font-size:12px;">
-        <strong>${w.name}</strong><br>
-        <small style="color:#64748b;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ · Клиент: ${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽ / ${w.unit || 'шт'}</small>
-      </div>
-      <input type="number" step="any" min="0" value="${val}" placeholder="0" oninput="onQuickSheetQty(${w.id}, this.value)" style="width:74px;margin:0;padding:6px 8px;text-align:center;font-weight:bold;">
+    return `${catHdr}<div class="list-row" style="padding:6px 2px;gap:8px;${activeBg}">
+      <div style="flex:1;min-width:0;font-size:12px;"><strong>${w.name}</strong> <small style="color:#94a3b8;">(${w.unit || 'шт'})</small></div>
+      <div style="text-align:right;line-height:1.2;"><strong style="font-size:13px;color:#0f172a;">${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;font-size:10px;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽</small></div>
+      <input type="number" step="any" min="0" value="${val}" placeholder="0" oninput="onQuickSheetQty(${w.id}, this.value)" style="width:66px;margin:0;padding:6px 4px;text-align:center;font-weight:bold;">
     </div>`;
   }).join('') || '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:10px;">Позиции не найдены</div>';
 

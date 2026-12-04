@@ -193,6 +193,9 @@ document.getElementById('hub-tools-btn')?.classList.toggle('hidden', uPerms.tool
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг клиентов ➔</small><strong style="font-size:14px;color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${clientDebt.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг по ЗП ➔</small><strong style="font-size:14px;color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">В работе ➔</small><strong style="font-size:14px;">${activeObjsList.length} об.</strong></div>
+      <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад${openSupplyCnt ? ` · 🛒 ${openSupplyCnt}` : ''} ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>
+      const stockTotal = cons.reduce((s, c) => s + (Number(c.qty) || 0) * (Number(c.price) || 0), 0);
+      const openSupplyCnt = (tLogs || []).filter(l => l.action === 'Заявка на закупку' && !String(l.comment || '').startsWith('[КУПЛЕНО]')).length;
       <div style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:7px 9px;border-radius:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
           <span style="font-size:11px;color:#cbd5e1;font-weight:bold;">📅 ${periodTitle}</span>

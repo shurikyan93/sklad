@@ -820,10 +820,10 @@ function onWorkerObjChange() {
 }
 
 function toggleWorkerWorkMode() {
-  const mode = document.getElementById('sw-mode')?.value || 'piece';
-  document.getElementById('sw-piece-box')?.classList.toggle('hidden', mode !== 'piece');
-  document.getElementById('sw-shift-box')?.classList.toggle('hidden', mode !== 'shift');
-  if (mode === 'shift') { renderWorkerShiftCal(); updateWorkerShiftInfo(); }
+  const m = document.getElementById('sw-mode')?.value || 'shift';
+  document.getElementById('sw-shift-box')?.classList.toggle('hidden', m !== 'shift');
+  document.getElementById('sw-piece-box')?.classList.toggle('hidden', m === 'shift');
+  if (m === 'shift' && typeof renderWorkerShiftCalendar === 'function') renderWorkerShiftCalendar();
 }
 
 function changeWorkerShiftMonth(d) {
@@ -955,14 +955,18 @@ function removeWorkerCustom(idx) {
 function openWorkerWorkModal() {
   workerQtyMap = {};
   workerCustomItems = [];
-  const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
-  const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы')));
+  const allObjs = objs.filter(o => o.id !== 1);
+  const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы'))).sort((a, b) => a.localeCompare(b, 'ru'));
 
   openModal(`<h3>➕ Сдать работы или смены</h3>
-    <select id="sw-obj" onchange="onWorkerObjChange()">${activeObjs.length ? activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('') : '<option value="">Нет активных объектов</option>'}</select>
+    <select id="sw-obj" onchange="onWorkerObjChange()">${allObjs.length ? allObjs.map(o => `<option value="${o.id}">${o.name}${getObjStatus(o.id) === 'done' ? ' (завершён)' : ''}</option>`).join('') : '<option value="">Нет объектов</option>'}</select>
     <select id="sw-stage"></select>
-    <select id="sw-mode" onchange="toggleWorkerWorkMode()"><option value="piece">🛠️ Сдельно (таблица работ)</option><option value="shift">📅 Смена (оклад за день)</option></select>
-    <div id="sw-piece-box">
+    <select id="sw-mode" onchange="toggleWorkerWorkMode()">
+      <option value="shift">📅 Смена (оклад за день)</option>
+      <option value="piece">🛠️ Сдельно (прайс-лист — в ЗП и отчёт)</option>
+      <option value="report_only">📋 Объём в рамках оклада (только в отчёт, ЗП = 0)</option>
+    </select>
+    <div id="sw-piece-box" class="hidden">
       <div class="row" style="margin-bottom:6px;">
         <select id="sw-cat-filter" onchange="renderWorkerSheet()" style="margin:0;padding:7px;font-size:12px;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
         <input id="sw-search" placeholder="🔍 Поиск..." oninput="renderWorkerSheet()" style="margin:0;padding:7px;font-size:12px;">
@@ -983,7 +987,7 @@ function openWorkerWorkModal() {
       <div id="sw-custom-list" style="margin-top:4px;"></div>
       <div id="sw-sheet-summary" style="font-size:13px;margin:8px 0;text-align:right;"></div>
     </div>
-    <div id="sw-shift-box" class="hidden">
+    <div id="sw-shift-box">
       <div id="sw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
       <div id="sw-shift-info" style="font-weight:bold;color:#059669;font-size:13px;margin-bottom:6px;"></div>
       <input id="sw-shift-note" placeholder="Комментарий к сменам (необязательно)">
@@ -991,6 +995,7 @@ function openWorkerWorkModal() {
     <div class="row"><button id="sw-submit-btn" onclick="submitWorkerWork()" class="btn-green">Отправить на проверку</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   onWorkerObjChange();
   renderWorkerSheet();
+  if (typeof renderWorkerShiftCalendar === 'function') renderWorkerShiftCalendar();
 }
 
 async function submitWorkerWork() {

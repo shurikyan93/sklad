@@ -995,7 +995,7 @@ function openWorkerWorkModal() {
   openModal(`<h3>➕ Сдать работы или смены</h3>
     <select id="sw-obj" onchange="onWorkerObjChange()">${allObjs.length ? allObjs.map(o => `<option value="${o.id}">${o.name}${getObjStatus(o.id) === 'done' ? ' (завершён)' : ''}</option>`).join('') : '<option value="">Нет объектов</option>'}</select>
     <select id="sw-stage"></select>
-    <select id="sw-mode" onchange="toggleWorkerWorkMode()">
+    <select id="sw-mode" onchange="toggleWorkerWorkMode()" style="${typeof getEmpPerms === 'function' && getEmpPerms(user).price === false ? 'display:none;' : ''}">
       <option value="shift">📅 Смена (оклад за день)</option>
       <option value="piece">🛠️ Сдельно (прайс-лист — в ЗП и отчёт)</option>
       <option value="report_only">📋 Объём в рамках оклада (только в отчёт, ЗП = 0)</option>
@@ -1562,7 +1562,8 @@ function renderSalaryMod() {
   document.getElementById('s-worker-form')?.classList.add('hidden');
   document.getElementById('s-worker-summary')?.classList.toggle('hidden', !isWorker || curSalTab !== 'pays');
   document.getElementById('s-worker-logs')?.classList.add('hidden');
-  document.getElementById('s-approve-box').classList.toggle('hidden', !isAdmin && !isForeman);
+  const canApprove = typeof getEmpPerms === 'function' ? !!getEmpPerms(user).approve : (isAdmin || isForeman);
+document.getElementById('s-approve-box').classList.toggle('hidden', !canApprove);
   document.getElementById('s-debt-box').classList.toggle('hidden', !isAdmin);
   document.getElementById('s-history-box').classList.remove('hidden');
 

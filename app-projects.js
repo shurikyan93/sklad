@@ -1753,12 +1753,52 @@ function getBatchLogs(key) {
   return wLogs.filter(w => w.batch_id === key);
 }
 
+async function addLineToBatch(key, isResubmit) {
+  const items = getBatchLogs(key);
+  const first = items.at(0);
+  if (!first) return;
+  const selId = Number(document.getElementById('ob-add-sel')?.value || 0);
+  const customName = document.getElementById('ob-add-cname')?.value.trim();
+  const qty = Number(document.getElementById('ob-add-qty')?.value || 0);
+  if (qty <= 0) return alert('Укажите количество');
+
+  const isReportOnly = String(first.comment || '').includes('В рамках оклада');
+  let work_name = '', unit = 'шт', rate = 0;
+  if (customName) {
+    work_name = customName;
+    unit = document.getElementById('ob-add-cunit')?.value || 'шт';
+    rate = isReportOnly ? 0 : (Number(document.getElementById('ob-add-crate')?.value) || 0);
+  } else {
+    const wt = wTypes.find(x => Number(x.id) === selId);
+    if (!wt) return alert('Выберите работу из прайса');
+    work_name = wt.name;
+    unit = wt.unit || 'шт';
+    rate = isReportOnly ? 0 : Number(wt.rate || 0);
+  }
+
+  await api('work_logs', 'POST', {
+    employee_id: first.employee_id,
+    object_id: first.object_id,
+    stage_id: first.stage_id,
+    work_name, unit, qty, rate,
+    total: qty * rate,
+    comment: first.comment || '',
+    status: first.status,
+    batch_id: first.batch_id || key,
+    created_at: first.created_at
+  });
+  await refresh();
+  editOrderBatchModal(key, isResubmit);
+}
+
 function editOrderBatchModal(key, isResubmit = false) {
   const items = getBatchLogs(key);
   if (!items.length) return;
   const first = items.at(0);
   const isStaff = user.role === 'admin' || user.role === 'foreman';
   const curDate = first.created_at ? String(first.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const sortedWt = typeof sortWorkTypes === 'function' ? sortWorkTypes(wTypes) : wTypes;
+
   const rowsHtml = items.map(w => `
     <div id="ob-row-${w.id}" style="border-bottom:1px solid #e2e8f0;padding:8px 0;">
       <div class="row" style="justify-content:space-between;margin-bottom:4px;">
@@ -1772,12 +1812,27 @@ function editOrderBatchModal(key, isResubmit = false) {
       </div>
     </div>`).join('');
 
+  const addBoxHtml = first.unit !== 'смена' ? `<details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;background:#f8fafc;">
+    <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;">➕ Добавить позицию в наряд</summary>
+    <div style="margin-top:6px;">
+      <select id="ob-add-sel" style="margin-bottom:4px;">${sortedWt.map(w => `<option value="${w.id}">[${w.category || 'Общие'}] ${w.name} (${w.rate} ₽/${w.unit || 'шт'})</option>`).join('')}</select>
+      <input id="ob-add-cname" placeholder="Или своя работа (не из прайса)" style="margin-bottom:4px;">
+      <div class="row">
+        <select id="ob-add-cunit" style="margin:0;"><option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option><option value="выезд">выезд</option><option value="час">час</option><option value="услуга">услуга</option><option value="комплекс">комплекс</option></select>
+        <input id="ob-add-qty" type="number" step="any" placeholder="Кол-во" style="margin:0;">
+        <input id="ob-add-crate" type="number" step="any" placeholder="Ставка (своя)" style="margin:0;">
+      </div>
+      <button type="button" onclick="addLineToBatch('${key}', ${isResubmit})" class="btn-sm btn-amber" style="width:100%;margin-top:6px;">+ Вставить строку</button>
+    </div>
+  </details>` : '';
+
   openModal(`<h3>${isResubmit ? '✏️ Исправить и отправить повторно' : '✏️ Редактирование наряда'}</h3>
     <div class="row" style="align-items:center;margin-bottom:8px;">
       <small style="color:#64748b;white-space:nowrap;">Дата выполнения:</small>
       <input id="ob-date" type="date" value="${curDate}" style="margin:0;padding:6px;">
     </div>
-    <div style="max-height:50vh;overflow-y:auto;">${rowsHtml}</div>
+    <div style="max-height:42vh;overflow-y:auto;">${rowsHtml}</div>
+    ${addBoxHtml}
     <div class="row" style="margin-top:10px;">
       <button onclick="saveOrderBatch('${key}', ${isResubmit})" class="btn-green">${isResubmit ? '✅ Отправить повторно' : '💾 Сохранить изменения'}</button>
       <button onclick="closeModal()" class="btn-red">Отмена</button>

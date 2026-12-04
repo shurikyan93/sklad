@@ -38,7 +38,7 @@ function showToolTab(t) {
     if (sec) sec.classList.toggle('hidden', x !== t);
     if (btn) btn.classList.toggle('active', x === t);
   });
-  renderToolsMod();
+  ();
 }
 
 function renderToolsMod() {
@@ -54,6 +54,12 @@ function renderToolsMod() {
   if (scBar) scBar.classList.toggle('hidden', !isStaff);
   if (scPrint) scPrint.classList.toggle('hidden', !isStaff);
   if (!isStaff && typeof setScanMode === 'function') setScanMode('single');
+const hdrEl = document.getElementById('t-hdr');
+if (hdrEl) {
+  const openReqs = (tLogs || []).filter(l => l.action === 'Заявка на закупку' && !String(l.comment || '').startsWith('[КУПЛЕНО]')).length;
+  const badgeReq = openReqs > 0 ? ` <span style="background:#f59e0b;color:#fff;padding:1px 6px;border-radius:999px;font-size:11px;">${openReqs}</span>` : '';
+  hdrEl.innerHTML = makeHdr('🧰 Склад и закупки') + `<div style="margin-top:8px;"><button type="button" onclick="openSupplyModal()" class="btn-sm btn-amber" style="width:100%;margin:0;padding:8px;font-weight:bold;">🛒 Заявки на закупку${badgeReq}</button></div>`;
+}
 
   if (curToolTab === 'tools') {
     ['all', 'stock', 'work', 'repair'].forEach(f => {
@@ -739,4 +745,56 @@ async function finishInv() {
   saveInvState();
   await refresh();
   showToolTab('logs');
+}
+function openSupplyModal() {
+  const reqs = (tLogs || []).filter(l => l.action === 'Заявка на закупку');
+  const active = reqs.filter(l => !String(l.comment || '').startsWith('[КУПЛЕНО]'));
+  const done = reqs.filter(l => String(l.comment || '').startsWith('[КУПЛЕНО]')).slice(0, 10);
+  const isCreator = user.role === 'admin' || user.role === 'foreman';
+
+  const objOpts = `<option value="1">📦 На склад (общий запас)</option><option value="0">🧰 Покупка инструмента</option>` +
+    objs.filter(o => o.id !== 1).map(o => `<option value="${o.id}">🏗️ Объект: ${o.name}</option>`).join('');
+
+  const createHtml = isCreator ? `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-bottom:10px;">
+    <strong style="font-size:12px;color:#1e293b;display:block;margin-bottom:4px;">➕ Новая заявка снабженцу:</strong>
+    <select id="sup-target" style="margin-bottom:6px;">${objOpts}</select>
+    <input id="sup-text" placeholder="Что купить и сколько (напр. Кабель 3х2.5 — 200 м, Автоматы 16А — 10 шт)" style="margin-bottom:6px;">
+    <button type="button" onclick="addSupplyReq()" class="btn-green" style="margin:0;">Отправить заявку</button>
+  </div>` : '';
+
+  const activeHtml = active.map(r => {
+    const ob = objs.find(o => Number(o.id) === Number(r.object_id));
+    const em = emps.find(e => Number(e.id) === Number(r.employee_id));
+    const targetLbl = Number(r.object_id) === 0 ? '🧰 Инструмент' : (ob && ob.id !== 1 ? '🏗️ ' + ob.name : '📦 На склад');
+    const dt = r.created_at ? new Date(r.created_at).toLocaleDateString('ru-RU') : '';
+    return `<div class="list-row" style="align-items:flex-start;gap:8px;padding:8px 2px;">
+      <div style="flex:1;min-width:0;font-size:12px;">
+        <span class="badge work" style="font-size:10px;">${targetLbl}</span> <small style="color:#64748b;">${dt}${em ? ' · ' + em.name : ''}</small><br>
+        <strong style="font-size:13px;display:block;margin-top:3px;">${r.comment || ''}</strong>
+      </div>
+      <button type="button" onclick="doneSupplyReq(${r.id})" class="btn-sm btn-green" style="width:auto;margin:0;white-space:nowrap;">✅ Куплено</button>
+    </div>`;
+  }).join('') || '<div style="text-align:center;color:#94a3b8;font-size:12px;padding:10px;">Активных заявок на закупку нет</div>';
+
+  const doneHtml = done.length ? `<details style="margin-top:8px;"><summary style="font-size:12px;color:#64748b;cursor:pointer;">📜 Выполненные закупки (${done.length})</summary>${done.map(r => `<div style="font-size:11px;color:#64748b;padding:4px 0;border-bottom:1px solid #f1f5f9;">${String(r.comment || '').replace('[КУПЛЕНО] ', '✅ ')}</div>`).join('')}</details>` : '';
+
+  openModal(`<h3>🛒 Заявки на закупку (${active.length})</h3>${createHtml}<div style="max-height:48vh;overflow-y:auto;">${activeHtml}</div>${doneHtml}<button type="button" onclick="closeModal()" class="btn-dark" style="margin-top:10px;">Закрыть</button>`);
+}
+
+async function addSupplyReq() {
+  const target = Number(document.getElementById('sup-target')?.value ?? 1);
+  const txt = document.getElementById('sup-text')?.value.trim();
+  if (!txt) return alert('Напишите, что нужно закупить');
+  await api('logs', 'POST', { employee_id: user.id, action: 'Заявка на закупку', object_id: target, comment: txt, created_at: new Date().toISOString() });
+  await refresh();
+  openSupplyModal();
+}
+
+async function doneSupplyReq(id) {
+  const r = (tLogs || []).find(x => Number(x.id) === Number(id));
+  if (!r) return;
+  const doneTxt = `[КУПЛЕНО] ${r.comment || ''} (${user.name})`;
+  await api(`logs?id=eq.${id}`, 'PATCH', { comment: doneTxt.slice(0, 250) });
+  await refresh();
+  openSupplyModal();
 }

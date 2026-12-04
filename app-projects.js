@@ -102,15 +102,16 @@ function copyClientLink(oid) {
   const totalClient = stageItems.filter(i => i.estimate_type === 'fact' && stIds.has(Number(i.stage_id))).reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const paidTotal = stagePays.filter(p => Number(p.object_id) === Number(oid) || stIds.has(Number(p.stage_id))).reduce((a, b) => a + Number(b.amount || 0), 0);
   const rest = Math.max(0, totalClient - paidTotal);
-  const text = `Здравствуйте! Ссылка на ход работ и смету по объекту «${o ? o.name : ''}»:\n${link}${rest > 0 ? `\nТекущий остаток к оплате: ${rest.toLocaleString('ru-RU')} ₽` : ''}`;
+  const msgOnly = `Здравствуйте! Ход выполнения работ и смета по объекту «${o ? o.name : ''}»${rest > 0 ? ` (текущий остаток к оплате: ${rest.toLocaleString('ru-RU')} ₽)` : ''}:`;
+  const fullText = `${msgOnly}\n${link}`;
 
   if (navigator.share) {
-    navigator.share({ title: o ? o.name : 'Кабинет заказчика', text, url: link }).catch(() => {});
+    navigator.share({ title: o ? o.name : 'Кабинет заказчика', text: msgOnly, url: link }).catch(() => {});
   } else {
-    const waUrl = `https://wa.me{encodeURIComponent(text)}`;
-    const tgUrl = `https://t.me{encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+    const waUrl = `https://wa.me{encodeURIComponent(fullText)}`;
+    const tgUrl = `https://t.me{encodeURIComponent(link)}&text=${encodeURIComponent(msgOnly)}`;
     openModal(`<h3>📲 Отправить ссылку заказчику</h3>
-      <p style="font-size:12px;color:#475569;background:#f8fafc;padding:8px;border-radius:8px;white-space:pre-line;">${text}</p>
+      <p style="font-size:12px;color:#475569;background:#f8fafc;padding:8px;border-radius:8px;white-space:pre-line;">${fullText}</p>
       <div class="row" style="margin-bottom:8px;">
         <a href="${waUrl}" target="_blank" rel="noopener" class="btn-green" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;">WhatsApp</a>
         <a href="${tgUrl}" target="_blank" rel="noopener" class="btn-purple" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;">Telegram</a>

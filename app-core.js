@@ -429,38 +429,102 @@ function onEmpRoleFormChange(prefix) {
   if (stSel && isOff) stSel.value = 'month';
 }
 
+const PERM_PRESETS = {
+  worker: { title: 'Монтажник', baseRole: 'worker', shifts: true, price: true, tools: true, docs: true, approve: false, finance: false },
+  helper: { title: 'Разнорабочий', baseRole: 'worker', shifts: true, price: false, tools: false, docs: false, approve: false, finance: false },
+  solo: { title: 'Мастер-одиночка', baseRole: 'admin', shifts: false, price: true, tools: true, docs: true, approve: false, finance: true },
+  foreman: { title: 'Прораб', baseRole: 'foreman', shifts: true, price: true, tools: true, docs: true, approve: true, finance: false },
+  admin: { title: 'Руководитель', baseRole: 'admin', shifts: true, price: true, tools: true, docs: true, approve: true, finance: true },
+  office: { title: 'Офис / АУП', baseRole: 'office', shifts: false, price: false, tools: false, docs: false, approve: false, finance: false }
+};
+
+function getEmpPerms(e) {
+  if (!e) return PERM_PRESETS.worker;
+  if (e.perms && typeof e.perms === 'object') return e.perms;
+  return PERM_PRESETS[e.role] || PERM_PRESETS.worker;
+}
+
+function applyEmpPreset(prefix, key) {
+  const p = PERM_PRESETS[key];
+  if (!p) return;
+  const tEl = document.getElementById(prefix + '-title');
+  const rEl = document.getElementById(prefix + '-role');
+  if (tEl && !tEl.dataset.custom) tEl.value = p.title;
+  if (rEl) rEl.value = p.baseRole;
+  ['shifts', 'price', 'tools', 'docs', 'approve', 'finance'].forEach(k => {
+    const cb = document.getElementById(`${prefix}-p-${k}`);
+    if (cb) cb.checked = !!p[k];
+  });
+  onEmpRoleFormChange(prefix);
+}
+
+function renderEmpPermForm(prefix, e = null) {
+  const p = getEmpPerms(e);
+  const titleVal = e ? (e.job_title || roleName(e.role)) : 'Монтажник';
+  const roleVal = e ? e.role : 'worker';
+  const isOff = roleVal === 'office';
+  const pinVal = e ? (isOff ? (String(e.pin || '').replace('AUTO-', '') || '1') : e.pin) : '';
+  const salType = e ? e.salary_type : 'month';
+  const salVal = e ? Number(e.base_salary || 0) : '';
+
+  return `<label style="font-size:12px;color:#64748b;">ФИО сотрудника:</label>
+    <input id="${prefix}-name" value="${e ? e.name : ''}" placeholder="Иванов Иван">
+    <label style="font-size:12px;color:#64748b;">Быстрый шаблон роли:</label>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:4px 0 8px;">
+      <button type="button" onclick="applyEmpPreset('${prefix}','worker')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">👷 Монтажник</button>
+      <button type="button" onclick="applyEmpPreset('${prefix}','helper')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">🧱 Разнорабочий</button>
+      <button type="button" onclick="applyEmpPreset('${prefix}','solo')" class="btn-sm btn-purple" style="margin:0;padding:6px 4px;font-size:11px;">⚡ Самозанятый</button>
+      <button type="button" onclick="applyEmpPreset('${prefix}','foreman')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">📋 Прораб</button>
+      <button type="button" onclick="applyEmpPreset('${prefix}','admin')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">👑 Руководитель</button>
+      <button type="button" onclick="applyEmpPreset('${prefix}','office')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">🏢 Офис/АУП</button>
+    </div>
+    <div class="row">
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Должность (любая):</small><input id="${prefix}-title" value="${titleVal}" oninput="this.dataset.custom='1'" style="margin:2px 0 0;"></div>
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Базовый уровень:</small><select id="${prefix}-role" onchange="onEmpRoleFormChange('${prefix}')" style="margin:2px 0 0;"><option value="worker" ${roleVal === 'worker' ? 'selected' : ''}>Исполнитель</option><option value="foreman" ${roleVal === 'foreman' ? 'selected' : ''}>Прораб</option><option value="admin" ${roleVal === 'admin' ? 'selected' : ''}>Руководитель</option><option value="office" ${roleVal === 'office' ? 'selected' : ''}>Офис (без входа)</option></select></div>
+    </div>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin:8px 0;font-size:12px;">
+      <strong style="display:block;margin-bottom:4px;color:#334155;">🔐 Права доступа:</strong>
+      <label style="display:block;margin:3px 0;"><input type="checkbox" id="${prefix}-p-shifts" ${p.shifts ? 'checked' : ''} style="width:auto;margin-right:6px;">📅 Сдача смен (календарь)</label>
+      <label style="display:block;margin:3px 0;"><input type="checkbox" id="${prefix}-p-price" ${p.price ? 'checked' : ''} style="width:auto;margin-right:6px;">🛠️ Прайс-лист и сдельные работы</label>
+      <label style="display:block;margin:3px 0;"><input type="checkbox" id="${prefix}-p-tools" ${p.tools ? 'checked' : ''} style="width:auto;margin-right:6px;">🧰 Склад инструмента и расходников</label>
+      <label style="display:block;margin:3px 0;"><input type="checkbox" id="${prefix}-p-docs" ${p.docs ? 'checked' : ''} style="width:auto;margin-right:6px;">📁 Просмотр схем и документов объекта</label>
+      <label style="display:block;margin:3px 0;"><input type="checkbox" id="${prefix}-p-approve" ${p.approve ? 'checked' : ''} style="width:auto;margin-right:6px;">✅ Принимает работы бригады на проверку</label>
+      <label style="display:block;margin:3px 0;"><input type="checkbox" id="${prefix}-p-finance" ${p.finance ? 'checked' : ''} style="width:auto;margin-right:6px;">💰 Видит цены заказчика, прибыль и расходы</label>
+    </div>
+    <div class="row">
+      <div style="flex:1;"><small id="${prefix}-pin-lbl" style="color:#64748b;font-size:11px;">${isOff ? 'День начисления (1–31):' : 'ПИН-код:'}</small><input id="${prefix}-pin" value="${pinVal}" placeholder="ПИН" style="margin:2px 0 0;"></div>
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Тип оклада:</small><select id="${prefix}-saltype" style="margin:2px 0 0;"><option value="month" ${salType !== 'day' ? 'selected' : ''}>В месяц</option><option value="day" ${salType === 'day' ? 'selected' : ''}>В день (смена)</option></select></div>
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Оклад, ₽:</small><input id="${prefix}-sal" type="number" value="${salVal}" placeholder="0" style="margin:2px 0 0;"></div>
+    </div>`;
+}
+
+function collectEmpForm(prefix) {
+  const name = document.getElementById(prefix + '-name').value.trim();
+  const job_title = document.getElementById(prefix + '-title').value.trim() || 'Сотрудник';
+  const role = document.getElementById(prefix + '-role').value;
+  const rawPin = document.getElementById(prefix + '-pin').value.trim();
+  const pin = role === 'office' ? ('AUTO-' + Math.min(31, Math.max(1, Number(rawPin) || 1))) : rawPin;
+  const salary_type = role === 'office' ? 'month' : document.getElementById(prefix + '-saltype').value;
+  const base_salary = Number(document.getElementById(prefix + '-sal').value) || 0;
+  const perms = {
+    shifts: !!document.getElementById(prefix + '-p-shifts')?.checked,
+    price: !!document.getElementById(prefix + '-p-price')?.checked,
+    tools: !!document.getElementById(prefix + '-p-tools')?.checked,
+    docs: !!document.getElementById(prefix + '-p-docs')?.checked,
+    approve: !!document.getElementById(prefix + '-p-approve')?.checked,
+    finance: !!document.getElementById(prefix + '-p-finance')?.checked
+  };
+  return { name, job_title, role, pin, salary_type, base_salary, perms };
+}
+
 function openAddEmpModal() {
-  openModal(`<h3>👷 Новый сотрудник</h3>
-    <label style="font-size:12px;color:#64748b;">ФИО или должность:</label>
-    <input id="ref-emp-name" placeholder="Например: Иванов Иван или Бухгалтер">
-    <label style="font-size:12px;color:#64748b;">Роль в системе:</label>
-    <select id="ref-emp-role" onchange="onEmpRoleFormChange('ref-emp')">
-      <option value="worker">Монтажник</option>
-      <option value="foreman">Прораб</option>
-      <option value="admin">Руководитель</option>
-      <option value="office">Офис / АУП (без входа)</option>
-    </select>
-    <label id="ref-emp-pin-lbl" style="font-size:12px;color:#64748b;">ПИН-код для входа:</label>
-    <input id="ref-emp-pin" placeholder="ПИН-код">
-    <label style="font-size:12px;color:#64748b;">Тип оплаты:</label>
-    <select id="ref-emp-saltype">
-      <option value="month">Оклад в месяц</option>
-      <option value="day">Оклад в день (смена)</option>
-    </select>
-    <label style="font-size:12px;color:#64748b;">Сумма оклада, ₽:</label>
-    <input id="ref-emp-sal" type="number" placeholder="0">
-    <div class="row"><button onclick="addEmp()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  openModal(`<h3>👷 Новый сотрудник</h3>${renderEmpPermForm('ref-emp')}<div class="row" style="margin-top:10px;"><button onclick="addEmp()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
 async function addEmp() {
-  const name = document.getElementById('ref-emp-name').value.trim();
-  const role = document.getElementById('ref-emp-role').value;
-  const rawPin = document.getElementById('ref-emp-pin').value.trim();
-  const salary_type = role === 'office' ? 'month' : document.getElementById('ref-emp-saltype').value;
-  const base_salary = Number(document.getElementById('ref-emp-sal').value) || 0;
-  if (!name || !rawPin) return alert(role === 'office' ? 'Укажите ФИО/должность и число месяца (1–31)' : 'Укажите ФИО и ПИН-код');
-  const pin = role === 'office' ? ('AUTO-' + Math.min(31, Math.max(1, Number(rawPin) || 1))) : rawPin;
-  await api('employees', 'POST', { name, pin, role, salary_type, base_salary });
+  const data = collectEmpForm('ref-emp');
+  if (!data.name || !data.pin) return alert('Укажите ФИО и ПИН-код');
+  await api('employees', 'POST', data);
   closeModal();
   await refresh();
 }
@@ -468,43 +532,17 @@ async function addEmp() {
 function editEmpModal(id) {
   const e = emps.find(x => x.id === id);
   if (!e) return;
-  const isOff = e.role === 'office';
-  const pinVal = isOff ? (String(e.pin || '').replace('AUTO-', '') || '1') : e.pin;
-  openModal(`<h3>✏️ Редактировать сотрудника</h3>
-    <label style="font-size:12px;color:#64748b;">ФИО или должность:</label>
-    <input id="ed-emp-name" value="${e.name}">
-    <label style="font-size:12px;color:#64748b;">Роль в системе:</label>
-    <select id="ed-emp-role" onchange="onEmpRoleFormChange('ed-emp')">
-      <option value="worker" ${e.role === 'worker' ? 'selected' : ''}>Монтажник</option>
-      <option value="foreman" ${e.role === 'foreman' ? 'selected' : ''}>Прораб</option>
-      <option value="admin" ${e.role === 'admin' ? 'selected' : ''}>Руководитель</option>
-      <option value="office" ${e.role === 'office' ? 'selected' : ''}>Офис / АУП (без входа)</option>
-    </select>
-    <label id="ed-emp-pin-lbl" style="font-size:12px;color:#64748b;">${isOff ? 'Число месяца начисления оклада (1–31):' : 'ПИН-код для входа:'}</label>
-    <input id="ed-emp-pin" type="${isOff ? 'number' : 'text'}" value="${pinVal}">
-    <label style="font-size:12px;color:#64748b;">Тип оплаты:</label>
-    <select id="ed-emp-stype">
-      <option value="month" ${e.salary_type !== 'day' ? 'selected' : ''}>Оклад в месяц</option>
-      <option value="day" ${e.salary_type === 'day' ? 'selected' : ''}>Оклад в день (смена)</option>
-    </select>
-    <label style="font-size:12px;color:#64748b;">Сумма оклада, ₽:</label>
-    <input id="ed-emp-sal" type="number" value="${Number(e.base_salary || 0)}">
-    <div class="row"><button onclick="saveEmp(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  openModal(`<h3>✏️ Карточка сотрудника</h3>${renderEmpPermForm('ed-emp', e)}<div class="row" style="margin-top:10px;"><button onclick="saveEmp(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
 async function saveEmp(id) {
-  const role = document.getElementById('ed-emp-role').value;
-  const rawPin = document.getElementById('ed-emp-pin').value.trim();
-  const pin = role === 'office' ? ('AUTO-' + Math.min(31, Math.max(1, Number(rawPin) || 1))) : rawPin;
-  const salary_type = role === 'office' ? 'month' : document.getElementById('ed-emp-stype').value;
-  await api('employees?id=eq.' + id, 'PATCH', {
-    name: document.getElementById('ed-emp-name').value.trim(),
-    pin, role, salary_type,
-    base_salary: Number(document.getElementById('ed-emp-sal').value) || 0
-  });
+  const data = collectEmpForm('ed-emp');
+  if (!data.name || !data.pin) return alert('Укажите ФИО и ПИН-код');
+  await api('employees?id=eq.' + id, 'PATCH', data);
   closeModal();
   await refresh();
 }
+
 
 async function delEmp(id) { if (confirm('Удалить сотрудника?')) { await api('employees?id=eq.' + id, 'DELETE'); await refresh(); } }
 

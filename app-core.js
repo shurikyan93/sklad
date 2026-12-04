@@ -200,7 +200,7 @@ function editHubPlanModal() {
           <div style="height:100%;width:${pct}%;background:${barColor};transition:width .3s;"></div>
         </div>
       </div>`;
-  } else if (isForeman) {
+    } else if (isForeman) {
     statsEl.classList.remove('hidden');
     const pend = wLogs.filter(w => w.status === 'pending').length;
     const activeObjs = objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) !== 'done' : x.status !== 'done')).length;

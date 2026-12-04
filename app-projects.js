@@ -1586,7 +1586,7 @@ function renderSalaryMod() {
       const paid = salPays.filter(p => Number(p.employee_id) === Number(e.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
       const debt = earned - paid;
       if (debt > 0) totalDebt += debt;
-      return `<div class="list-row" onclick="openPayModal(${e.id})" style="cursor:pointer;"><div><strong>${e.name}</strong><br><small style="color:#64748b;">Начислено: ${earned.toLocaleString('ru-RU')} ₽ · Выплачено: ${paid.toLocaleString('ru-RU')} ₽</small></div><strong style="color:${debt > 0 ? '#e11d48' : '#059669'};">${debt.toLocaleString('ru-RU')} ₽</strong></div>`;
+      return `<div class="list-row" style="gap:8px;"><div onclick="openPayModal(${e.id})" style="flex:1;min-width:0;cursor:pointer;"><strong>${e.name}</strong><br><small style="color:#64748b;">Начислено: ${earned.toLocaleString('ru-RU')} ₽ · Выплачено: ${paid.toLocaleString('ru-RU')} ₽</small></div><div class="row" style="gap:6px;"><strong onclick="openPayModal(${e.id})" style="cursor:pointer;color:${debt > 0 ? '#e11d48' : '#059669'};">${debt.toLocaleString('ru-RU')} ₽</strong><button type="button" onclick="openEmpStatementModal(${e.id})" class="btn-sm btn-dark" style="padding:4px 8px;margin:0;" title="Выписка движений за период">📄</button></div></div>`;
     }).join('');
     document.getElementById('s-total-debt').textContent = `Итого: ${totalDebt.toLocaleString('ru-RU')} ₽`;
   }
@@ -1608,6 +1608,68 @@ function renderSalaryMod() {
   }).join('') || '<div style="font-size:12px;color:#94a3b8;">Выплат пока нет</div>';
   document.getElementById('sp-more-btn').classList.toggle('hidden', filteredPays.length <= payVisibleLimit);
   renderStaffWorkJournal();
+}
+function openEmpStatementModal(empId) {
+  const emp = emps.find(e => Number(e.id) === Number(empId));
+  if (!emp) return;
+  const yearStart = new Date().getFullYear() + '-01-01';
+  const todayIso = new Date().toISOString().slice(0, 10);
+  openModal(`<h3>📄 Выписка: ${emp.name}</h3>
+    <div class="row" style="margin-bottom:8px;">
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">С даты:</small><input id="stmt-from" type="date" value="${yearStart}" onchange="renderEmpStatement(${empId})" style="margin:2px 0 0;"></div>
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">По дату:</small><input id="stmt-to" type="date" value="${todayIso}" onchange="renderEmpStatement(${empId})" style="margin:2px 0 0;"></div>
+    </div>
+    <div id="stmt-summary" style="background:#f8fafc;padding:8px;border-radius:10px;font-size:12px;margin-bottom:8px;"></div>
+    <div id="stmt-list" style="max-height:46vh;overflow-y:auto;border:1px solid #e2e8f0;border-radius:10px;padding:6px;"></div>
+    <div class="row" style="margin-top:8px;">
+      <button type="button" onclick="exportEmpStatementExcel(${empId})" class="btn-green">📊 В Excel</button>
+      <button type="button" onclick="closeModal()" class="btn-dark">Закрыть</button>
+    </div>`);
+  renderEmpStatement(empId);
+}
+
+function getEmpStatementRows(empId) {
+  const dFrom = document.getElementById('stmt-from')?.value || '2000-01-01';
+  const dTo = document.getElementById('stmt-to')?.value || '2099-12-31';
+  const rows = [];
+  wLogs.filter(w => Number(w.employee_id) === Number(empId) && w.status === 'approved').forEach(w => {
+    const dt = String(w.created_at || '').slice(0, 10);
+    if (dt < dFrom || dt > dTo) return;
+    const ob = objs.find(o => Number(o.id) === Number(w.object_id));
+    rows.push({ date: dt, title: `${w.work_name} (${w.qty} ${w.unit || 'шт'})`, sub: [ob ? ob.name : '', w.comment].filter(Boolean).join(' · '), plus: Number(w.total || 0), minus: 0 });
+  });
+  salPays.filter(p => Number(p.employee_id) === Number(empId)).forEach(p => {
+    const dt = String(p.pay_date || p.created_at || '').slice(0, 10);
+    if (dt < dFrom || dt > dTo) return;
+    rows.push({ date: dt, title: '💸 Выплата / аванс', sub: p.comment || '', plus: 0, minus: Number(p.amount || 0) });
+  });
+  rows.sort((a, b) => a.date.localeCompare(b.date));
+  let bal = 0;
+  rows.forEach(r => { bal += r.plus - r.minus; r.bal = bal; });
+  return rows;
+}
+
+function renderEmpStatement(empId) {
+  const rows = getEmpStatementRows(empId);
+  const sumPlus = rows.reduce((s, r) => s + r.plus, 0);
+  const sumMinus = rows.reduce((s, r) => s + r.minus, 0);
+  const diff = sumPlus - sumMinus;
+  document.getElementById('stmt-summary').innerHTML = `Начислено: <strong>${sumPlus.toLocaleString('ru-RU')} ₽</strong> · Выплачено: <strong style="color:#059669;">${sumMinus.toLocaleString('ru-RU')} ₽</strong> · Итог за период: <strong style="color:${diff > 0 ? '#e11d48' : '#059669'};">${diff.toLocaleString('ru-RU')} ₽</strong>`;
+  document.getElementById('stmt-list').innerHTML = rows.slice().reverse().map(r => `<div class="list-row" style="padding:5px 2px;font-size:12px;">
+    <div style="flex:1;min-width:0;padding-right:6px;"><strong>${r.date}</strong> · ${r.title}${r.sub ? `<br><small style="color:#64748b;">${r.sub}</small>` : ''}</div>
+    <div style="text-align:right;white-space:nowrap;">${r.plus ? `<strong style="color:#059669;">+${r.plus.toLocaleString('ru-RU')} ₽</strong>` : `<strong style="color:#e11d48;">−${r.minus.toLocaleString('ru-RU')} ₽</strong>`}<br><small style="color:#64748b;font-size:10px;">Ост: ${r.bal.toLocaleString('ru-RU')} ₽</small></div>
+  </div>`).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;font-size:12px;">Движений за выбранный период нет</div>';
+}
+
+function exportEmpStatementExcel(empId) {
+  if (typeof XLSX === 'undefined') return alert('Excel библиотека не загружена');
+  const emp = emps.find(e => Number(e.id) === Number(empId));
+  const rows = getEmpStatementRows(empId);
+  const data = [['Дата', 'Операция', 'Объект / Комментарий', 'Начислено, ₽', 'Выплачено, ₽', 'Остаток долга, ₽']];
+  rows.forEach(r => data.push([r.date, r.title, r.sub, r.plus || 0, r.minus || 0, r.bal]));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), 'Сверка ЗП');
+  XLSX.writeFile(wb, `Сверка_ЗП_${emp ? emp.name : empId}_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 let editShiftDates = new Set(), editShiftCalY = new Date().getFullYear(), editShiftCalM = new Date().getMonth();

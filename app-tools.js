@@ -178,12 +178,8 @@ function openToolCard(id) {
   let actions = '';
   if (status === 'stock') {
     actions = `<select id="tk-obj">${objOpt}</select><button onclick="toolTake(${id})" class="btn-green">Взять инструмент себе</button>`;
-  } else if (status === 'work') {
-  if (isStaff || isMine) {
-    actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть на склад</button>
-      <input id="rp-comm" placeholder="Опишите поломку..."><button onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
-  } else {
-
+    } else if (status === 'work') {
+    if (isStaff || isMine) {
       actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть на склад</button>
         <input id="rp-comm" placeholder="Опишите поломку..."><button onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
     } else {

@@ -290,17 +290,22 @@ function renderStageWorkSheet() {
     return true;
   });
 
+  let lastCat = null;
   box.innerHTML = list.map(w => {
-    const val = stageWorkQtyMap[w.id] || '';
-    const activeBg = Number(val) > 0 ? 'background:#f0fdf4;' : '';
-    return `<div class="list-row" style="padding:6px 4px;gap:8px;${activeBg}">
-      <div style="flex:1;min-width:0;font-size:12px;">
-        <strong>${w.name}</strong><br>
-        <small style="color:#64748b;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ · Клиент: ${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽ / ${w.unit || 'шт'}</small>
-      </div>
-      <input type="number" step="any" min="0" value="${val}" placeholder="0" oninput="onStageWorkSheetQty(${w.id}, this.value)" style="width:74px;margin:0;padding:6px 8px;text-align:center;font-weight:bold;">
-    </div>`;
-  }).join('') || '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:10px;">Позиции не найдены</div>';
+  const wCat = w.category || 'Общие работы';
+  const catHdr = (wCat !== lastCat) ? `<div style="background:#f1f5f9;color:#334155;font-size:11px;font-weight:bold;padding:4px 8px;margin:4px -8px;text-transform:uppercase;letter-spacing:.4px;">📂 ${wCat}</div>` : '';
+  lastCat = wCat;
+  const val = stageWorkQtyMap[w.id] || '';
+  const activeBg = Number(val) > 0 ? 'background:#f0fdf4;' : '';
+  const priceCol = user.role !== 'worker'
+    ? `<div style="text-align:right;line-height:1.2;"><strong style="font-size:13px;color:#0f172a;">${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;font-size:10px;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽</small></div>`
+    : `<div style="text-align:right;font-size:12px;font-weight:bold;color:#059669;">${Number(w.rate || 0).toLocaleString('ru-RU')} ₽</div>`;
+  return `${catHdr}<div class="list-row" style="padding:6px 2px;gap:8px;${activeBg}">
+    <div style="flex:1;min-width:0;font-size:12px;"><strong>${w.name}</strong> <small style="color:#94a3b8;">(${w.unit || 'шт'})</small></div>
+    ${priceCol}
+    <input type="number" step="any" min="0" value="${val}" placeholder="0" oninput="onStageWorkSheetQty(${w.id}, this.value)" style="width:66px;margin:0;padding:6px 4px;text-align:center;font-weight:bold;">
+  </div>`;
+}).join('') || '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:10px;">Позиции не найдены</div>';
 
   const customBox = document.getElementById('st-wcustom-list');
   if (customBox) {
@@ -443,6 +448,9 @@ function addStageMatToCart() {
     const cid = Number(document.getElementById('st-m-sel')?.value || 0);
     stockItem = cons.find(x => Number(x.id) === cid);
     if (!stockItem) return alert('Выберите материал со склада');
+    if (curEstType === 'fact' && qty > Number(stockItem.qty || 0)) {
+    return alert(`На складе доступно только ${stockItem.qty} ${stockItem.unit || 'шт'}`);
+}
     name = stockItem.name;
     unit = stockItem.unit || 'шт';
   } else {
@@ -691,15 +699,19 @@ async function saveStageWorksFromModal() { await addStageWorkItem(); closeModal(
 function openStageMatsModal() {
   stageMatCart = [];
   const isWorker = user.role === 'worker', markupPct = getMatMarkupPct();
-  const firstP = cons.length ? (Number(cons.at(0)?.price) || 0) : 0;
+  const availCons = cons.filter(c => Number(c.qty || 0) > 0);
+  const firstP = availCons.length ? (Number(availCons[0].price) || 0) : 0;
   const firstCP = firstP ? Math.round(firstP * (1 + markupPct / 100)) : 0;
   openModal(`<div class="row" style="justify-content:space-between;margin-bottom:6px;"><h3 style="margin:0;">📦 Материалы</h3>${!isWorker ? `<div class="row" style="gap:4px;"><small style="color:#64748b;">Наценка %:</small><input type="number" step="any" min="0" value="${markupPct}" onchange="setMatMarkupPct(this.value)" style="width:56px;margin:0;padding:4px 6px;font-size:12px;text-align:center;"></div>` : ''}</div>
-    <select id="st-m-mode" onchange="onStageMatModeChange()"><option value="stock">Со склада</option><option value="manual">Вручную</option></select>
-    <div id="st-m-stock-box"><select id="st-m-sel" onchange="onStageStockMatChange()">${cons.map(c => `<option value="${c.id}">${c.name} (ост: ${c.qty} ${c.unit || 'шт'})</option>`).join('')}</select></div>
-    <div id="st-m-manual-box" class="hidden"><input id="st-m-name" placeholder="Название"><input id="st-m-unit" placeholder="Ед. изм." value="шт"></div>
-    <div class="row"><input id="st-m-qty" type="number" step="any" placeholder="Кол-во"><input id="st-m-price" type="number" step="any" value="${firstP || ''}" oninput="if(document.getElementById('st-m-cprice')) document.getElementById('st-m-cprice').value = this.value ? Math.round(Number(this.value)*(1+getMatMarkupPct()/100)) : ''" placeholder="Закупка, ₽"></div>
-    ${!isWorker ? `<input id="st-m-cprice" type="number" step="any" value="${firstCP || ''}" placeholder="Цена клиенту, ₽">` : ''}
-    <button type="button" onclick="addStageMatToCart()" class="btn-sm btn-amber" style="width:100%;margin-bottom:8px;">➕ В список</button>
+    <select id="st-m-mode" onchange="onStageMatModeChange()"><option value="stock">Со склада (в наличии: ${availCons.length} поз.)</option><option value="manual">Вручную (с чека / накладной)</option></select>
+    <div id="st-m-stock-box"><select id="st-m-sel" onchange="onStageStockMatChange()">${availCons.length ? availCons.map(c => `<option value="${c.id}">${c.name} (ост: ${c.qty} ${c.unit || 'шт'})</option>`).join('') : '<option value="">На складе нет материалов в наличии</option>'}</select></div>
+    <div id="st-m-manual-box" class="hidden"><input id="st-m-name" placeholder="Название материала"><select id="st-m-unit"><option value="шт">шт</option><option value="м">м</option><option value="уп">уп</option><option value="компл">компл</option><option value="кг">кг</option><option value="л">л</option><option value="меш">меш</option></select></div>
+    <div class="row" style="align-items:flex-end;">
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Количество:</small><input id="st-m-qty" type="number" step="any" placeholder="0" style="margin:2px 0 0;"></div>
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Закупка за ед., ₽:</small><input id="st-m-price" type="number" step="any" value="${firstP || ''}" placeholder="0" oninput="if(document.getElementById('st-m-cprice')) document.getElementById('st-m-cprice').value = this.value ? Math.round(Number(this.value)*(1+getMatMarkupPct()/100)) : ''" style="margin:2px 0 0;"></div>
+    </div>
+    ${!isWorker ? `<div style="margin-top:6px;"><small style="color:#64748b;font-size:11px;">Цена для заказчика за ед., ₽:</small><input id="st-m-cprice" type="number" step="any" value="${firstCP || ''}" placeholder="0" style="margin:2px 0 6px;"></div>` : ''}
+    <button type="button" onclick="addStageMatToCart()" class="btn-sm btn-amber" style="width:100%;margin-bottom:8px;">➕ В список материалов</button>
     <div id="st-m-cart" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;max-height:140px;overflow-y:auto;"></div>
     <div class="row"><button id="st-m-submit" onclick="saveStageMatsFromModal()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   renderStageMatCart();
@@ -757,7 +769,7 @@ function renderStageDetail() {
   const wSumClient = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const mSumClient = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
 
-  const worksListHtml = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;"><h4 style="margin:0;">🛠️ Работы (${works.length})${!isWorker && wSumClient > 0 ? ` · <span style="color:#059669;">${wSumClient.toLocaleString('ru-RU')} ₽</span>` : ''}</h4>${!isWorker ? `<button type="button" onclick="openStageWorksModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Работы</button>` : ''}</div>${works.map(w => `<div class="list-row"><div><strong>${w.name}</strong><br><small style="color:#64748b;">${w.qty} ${w.unit || 'шт'}${!isWorker ? ` · Закуп: ${Number(w.cost_price || 0).toLocaleString('ru-RU')} ₽ · Клиенту: ${(Number(w.qty) * Number(w.client_price || 0)).toLocaleString('ru-RU')} ₽` : ''}</small></div>${!isWorker ? `<div class="row"><button onclick="editStageItemModal(${w.id})" class="btn-sm">✏️</button><button onclick="delStageItem(${w.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">Работ пока нет</div>'}</div>`;
+  const worksListHtml = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;"><h4 style="margin:0;">🛠️ Работы (${works.length})${!isWorker && wSumClient > 0 ? ` · <span style="color:#059669;">${wSumClient.toLocaleString('ru-RU')} ₽</span>` : ''}</h4>${!isWorker ? `<button type="button" onclick="openStageWorksModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Работы</button>` : ''}</div>${works.map(w => `<div class="list-row"><div><strong>${w.name}</strong><br><small style="color:#64748b;">${w.qty} ${w.unit || 'шт'}${!isWorker ? ` · ЗП: ${Number(w.cost_price || 0).toLocaleString('ru-RU')} ₽ · Клиенту: ${(Number(w.qty) * Number(w.client_price || 0)).toLocaleString('ru-RU')} ₽` : ''}</small></div>${!isWorker ? `<div class="row"><button onclick="editStageItemModal(${w.id})" class="btn-sm">✏️</button><button onclick="delStageItem(${w.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">Работ пока нет</div>'}</div>`;
 
   const matsListHtml = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;"><h4 style="margin:0;">🧱 Материалы (${mats.length})${!isWorker && mSumClient > 0 ? ` · <span style="color:#059669;">${mSumClient.toLocaleString('ru-RU')} ₽</span>` : ''}</h4>${!isWorker ? `<button type="button" onclick="openStageMatsModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Материалы</button>` : ''}</div>${mats.map(m => `<div class="list-row"><div><strong>${m.name}</strong><br><small style="color:#64748b;">${m.qty} ${m.unit || 'шт'}${!isWorker ? ` · Закуп: ${Number(m.cost_price || 0).toLocaleString('ru-RU')} ₽ · Клиенту: ${(Number(m.qty) * Number(m.client_price || 0)).toLocaleString('ru-RU')} ₽` : ''}</small></div>${!isWorker ? `<div class="row"><button onclick="editStageItemModal(${m.id})" class="btn-sm">✏️</button><button onclick="delStageItem(${m.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">Материалов пока нет</div>'}</div>`;
 
@@ -1344,7 +1356,7 @@ function openQuickWorkModal() {
     <select id="qw-emp" onchange="onQuickWorkEmpChange()">${emps.filter(e => e.role !== 'office').map(e => `<option value="${e.id}" ${Number(e.id) === Number(user.id) ? 'selected' : ''}>${e.name}</option>`).join('')}</select>
     <select id="qw-obj" onchange="onQuickWorkObjChange()">${activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}</select>
     <select id="qw-stage"></select>
-    <select id="qw-mode" onchange="toggleQuickWorkMode()"><option value="shift">📅 Смены (оклад за день)</option><option value="piece">🛠️ Сдельно (таблица работ)</option></select>
+    <select id="qw-mode" onchange="toggleQuickWorkMode()"><option value="shift">📅 Смены (оклад за день)</option><option value="piece">🛠️ Сдельно (прайс-лист)</option></select>
     <div id="qw-shift-box">
       <div id="qw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:6px;background:#f8fafc;"></div>
       <input id="qw-rate" type="number" step="any" placeholder="Ставка за смену, ₽" oninput="renderQwShiftCal()">

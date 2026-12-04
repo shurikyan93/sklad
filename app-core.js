@@ -365,6 +365,24 @@ function renderRefPriceList() {
     return true;
   });
 
+  let lastCat = null;
+  const rowsHtml = list.map(w => {
+    const wCat = w.category || 'Общие работы';
+    const catHdr = (wCat !== lastCat) ? `<div style="background:#f1f5f9;color:#334155;font-size:11px;font-weight:bold;padding:5px 8px;margin:8px 0 4px;border-radius:6px;text-transform:uppercase;letter-spacing:.4px;">📂 ${wCat}</div>` : '';
+    lastCat = wCat;
+    return `${catHdr}<div class="list-row" style="padding:7px 2px;gap:8px;">
+      <div style="flex:1;min-width:0;font-size:13px;"><strong>${w.name}</strong> <small style="color:#94a3b8;">(${w.unit || 'шт'})</small></div>
+      <div style="text-align:right;line-height:1.2;">
+        <strong style="font-size:13px;color:#0f172a;">${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong><br>
+        <small style="color:#059669;font-size:11px;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽</small>
+      </div>
+      <div class="row" style="gap:4px;">
+        <button onclick="editWorkTypeModal(${w.id})" class="btn-sm" style="padding:4px 7px;">✏️</button>
+        <button onclick="delWorkType(${w.id})" class="btn-sm btn-red" style="padding:4px 7px;">✕</button>
+      </div>
+    </div>`;
+  }).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Ничего не найдено</div>';
+
   document.getElementById('ref-wt-list').innerHTML =
     `<div class="row" style="gap:6px;margin-bottom:8px;">
       <select id="ref-wt-cat-filter" onchange="renderRefPriceList()" style="flex:1;margin:0;padding:7px;font-size:12px;">
@@ -372,8 +390,7 @@ function renderRefPriceList() {
         ${cats.map(c => `<option value="${c}" ${c === curCat ? 'selected' : ''}>${c}</option>`).join('')}
       </select>
       <button type="button" onclick="openCategoriesModal()" class="btn-sm btn-dark" style="width:auto;margin:0;white-space:nowrap;">📁 Категории (${cats.length})</button>
-    </div>` +
-    (list.map(w => `<div class="list-row"><div><small style="color:#2563eb;font-weight:bold;">${w.category || 'Общие работы'}</small><br><strong>${w.name}</strong> <small style="color:#64748b;">(${w.unit || 'шт'})</small><br><small style="color:#059669;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ · Клиент: ${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</small></div><div class="row"><button onclick="editWorkTypeModal(${w.id})" class="btn-sm">✏️</button><button onclick="delWorkType(${w.id})" class="btn-sm btn-red">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Ничего не найдено</div>');
+    </div>` + rowsHtml;
 }
 
 function onEmpRoleFormChange(prefix) {

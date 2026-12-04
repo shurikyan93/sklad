@@ -377,6 +377,8 @@ async function addStageWorkItem() {
   }
   stageWorkQtyMap = {};
   stageCustomWorks = [];
+  const curSt = stages.find(x => Number(x.id) === Number(curStageId));
+  if (curSt && curSt.status === 'done') await api(`object_stages?id=eq.${curStageId}`, 'PATCH', { status: 'work' });
   await refresh();
 }
 
@@ -545,7 +547,7 @@ function openStageCloseModal(stageId) {
         <strong>${m.name}</strong><br>
         <small style="color:#64748b;">В отчёте: ${Number(m.qty || 0)} ${m.unit || 'шт'}</small>
       </div>
-      <input type="number" step="any" min="0" max="${Number(m.qty || 0)}" id="ret-qty-${idx}" data-item-id="${m.id}" value="0" style="width:92px;margin:0;padding:6px 8px;text-align:right;">
+      <input type="number" step="any" min="0" max="${Number(m.qty || 0)}" id="ret-qty-${idx}" data-item-id="${m.id}" value="" placeholder="0" oninput="if(Number(this.value)>${Number(m.qty || 0)}){this.value=${Number(m.qty || 0)};}" style="width:92px;margin:0;padding:6px 8px;text-align:right;">
       <span style="font-size:12px;color:#475569;min-width:28px;">${m.unit || 'шт'}</span>
     </div>`).join('') : '<div style="text-align:center;color:#94a3b8;padding:10px;">Материалов в отчёте этапа нет</div>';
 
@@ -782,10 +784,10 @@ function onWorkerObjChange() {
   const oid = Number(document.getElementById('sw-obj')?.value || 0);
   const stSel = document.getElementById('sw-stage');
   if (!stSel) return;
-  const list = stages.filter(s => Number(s.object_id) === oid && s.status !== 'done');
+  const list = stages.filter(s => Number(s.object_id) === oid);
   stSel.innerHTML = list.length
-    ? list.map(s => `<option value="${s.id}">${s.name}</option>`).join('')
-    : '<option value="">Нет активных этапов</option>';
+    ? list.map(s => `<option value="${s.id}">${s.name}${s.status === 'done' ? ' (завершён)' : ''}</option>`).join('')
+    : '<option value="">Нет этапов</option>';
 }
 
 function toggleWorkerWorkMode() {
@@ -1708,12 +1710,20 @@ async function saveOrderBatch(key, isResubmit) {
 
 async function approveOrderBatch(key) {
   const items = wLogs.filter(w => (w.batch_id || ('row-' + w.id)) === key);
+  const tag = `[${key}]`;
   for (const w of items) {
     await api(`work_logs?id=eq.${w.id}`, 'PATCH', { status: 'approved' });
     if (w.unit !== 'смена' && w.stage_id) {
       const wt = wTypes.find(x => x.name === w.work_name);
       const clientPrice = wt ? Number(wt.client_rate || 0) : Number(w.rate || 0);
-      await api('stage_items', 'POST', { stage_id: w.stage_id, estimate_type: 'fact', item_kind: 'work', name: w.work_name, unit: w.unit || 'шт', qty: Number(w.qty || 0), cost_price: Number(w.rate || 0), client_price: clientPrice });
+      const existing = stageItems.find(i => Number(i.stage_id) === Number(w.stage_id) && i.estimate_type === 'fact' && i.item_kind === 'work' && i.name === w.work_name);
+      if (existing) {
+        await api(`stage_items?id=eq.${existing.id}`, 'PATCH', { qty: Number(w.qty || 0), cost_price: Number(w.rate || 0), client_price: clientPrice });
+      } else {
+        await api('stage_items', 'POST', { stage_id: w.stage_id, estimate_type: 'fact', item_kind: 'work', name: w.work_name, unit: w.unit || 'шт', qty: Number(w.qty || 0), cost_price: Number(w.rate || 0), client_price: clientPrice });
+      }
+      const st = stages.find(x => Number(x.id) === Number(w.stage_id));
+      if (st && st.status === 'done') await api(`object_stages?id=eq.${w.stage_id}`, 'PATCH', { status: 'work' });
     }
   }
   await refresh();

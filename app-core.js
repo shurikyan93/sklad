@@ -578,4 +578,13 @@ if (document.readyState === 'loading') {
 } else {
   initLoginScreen();
 }
+document.addEventListener('focusin', e => {
+  const el = e.target;
+  if (!el || el.tagName !== 'INPUT') return;
+  if (el.type === 'number' && (el.value === '0' || el.value === '0.00')) {
+    el.select();
+  } else if ((el.type === 'text' || el.type === 'search') && (el.id.includes('search') || el.placeholder?.toLowerCase().includes('поиск'))) {
+    el.select();
+  }
+});
 

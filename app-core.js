@@ -668,4 +668,29 @@ document.addEventListener('focusin', e => {
     el.select();
   }
 });
+function attachSearchClearBtns() {
+  document.querySelectorAll('input[placeholder*="Поиск"], input[id*="search"]').forEach(inp => {
+    if (inp.dataset.hasClear) return;
+    inp.dataset.hasClear = '1';
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:relative;flex:1;min-width:0;display:flex;align-items:center;';
+    if (inp.style.margin) wrap.style.margin = inp.style.margin;
+    else if (inp.style.marginBottom) wrap.style.marginBottom = inp.style.marginBottom;
+    else wrap.style.marginBottom = '8px';
+    inp.style.margin = '0';
+    inp.style.paddingRight = '30px';
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+
+    const btn = document.createElement('span');
+    btn.textContent = '✕';
+    btn.style.cssText = 'position:absolute;right:8px;width:20px;height:20px;border-radius:50%;background:#cbd5e1;color:#fff;font-size:11px;font-weight:bold;display:none;align-items:center;justify-content:center;cursor:pointer;user-select:none;';
+    const sync = () => { btn.style.display = inp.value ? 'flex' : 'none'; };
+    btn.onclick = () => { inp.value = ''; sync(); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus(); };
+    inp.addEventListener('input', sync);
+    wrap.appendChild(btn);
+    sync();
+  });
+}
+setInterval(attachSearchClearBtns, 600);
 

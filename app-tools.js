@@ -37,8 +37,8 @@ function showToolTab(t) {
     const btn = document.getElementById('nt-' + x);
     if (sec) sec.classList.toggle('hidden', x !== t);
     if (btn) btn.classList.toggle('active', x === t);
-  });
-  ();
+    });
+  renderToolsMod();
 }
 
 function renderToolsMod() {

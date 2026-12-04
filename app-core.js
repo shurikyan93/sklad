@@ -187,13 +187,15 @@ document.getElementById('hub-tools-btn')?.classList.toggle('hidden', uPerms.tool
     if (pendCount > 0) alerts.push(`<div onclick="openModule('salary')" style="cursor:pointer;padding:4px 0;">⏳ Работ/смен на проверке: <strong>${pendCount}</strong> ➔</div>`);
     if (stuckTools > 0) alerts.push(`<div onclick="openModule('tools')" style="cursor:pointer;padding:4px 0;">🔧 Инструмент на закрытых объектах: <strong>${stuckTools} шт.</strong> ➔</div>`);
     if (minusObjs > 0) alerts.push(`<div onclick="openModule('projects')" style="cursor:pointer;padding:4px 0;">💸 Объектов в кассовом минусе (затраты > оплат): <strong>${minusObjs}</strong> ➔</div>`);
-    const alertHtml = alerts.length ? `<div style="grid-column:1/-1;background:rgba(225,29,72,.18);border:1px solid rgba(251,113,133,.4);padding:8px 10px;border-radius:10px;font-size:12px;color:#ffe4e6;"><div style="font-weight:bold;color:#fda4af;margin-bottom:2px;">⚠️ Требует внимания</div>${alerts.join('')}</div>` : '';
+     const alertHtml = alerts.length ? `<div style="grid-column:1/-1;background:rgba(225,29,72,.18);border:1px solid rgba(251,113,133,.4);padding:8px 10px;border-radius:10px;font-size:12px;color:#ffe4e6;"><div style="font-weight:bold;color:#fda4af;margin-bottom:2px;">⚠️ Требует внимания</div>${alerts.join('')}</div>` : '';
+ const stockTotal = cons.reduce((s, c) => s + (Number(c.qty) || 0) * (Number(c.price) || 0), 0);
+ const openSupplyCnt = (tLogs || []).filter(l => l.action === 'Заявка на закупку' && !String(l.comment || '').startsWith('[КУПЛЕНО]')).length;
 
-        statsEl.innerHTML = `${alertHtml}
-      <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг клиентов ➔</small><strong style="font-size:14px;color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${clientDebt.toLocaleString('ru-RU')} ₽</strong></div>
-      <div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг по ЗП ➔</small><strong style="font-size:14px;color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong></div>
-      <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">В работе ➔</small><strong style="font-size:14px;">${activeObjsList.length} об.</strong></div>
-      <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад${openSupplyCnt ? ` · 🛒 ${openSupplyCnt}` : ''} ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>
+ statsEl.innerHTML = `${alertHtml}
+   <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг клиентов ➔</small><strong style="font-size:14px;color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${clientDebt.toLocaleString('ru-RU')} ₽</strong></div>
+   <div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг по ЗП ➔</small><strong style="font-size:14px;color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong></div>
+   <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">В работе ➔</small><strong style="font-size:14px;">${activeObjsList.length} об.</strong></div>
+   <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад${openSupplyCnt ? ` · 🛒 ${openSupplyCnt}` : ''} ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>
       const stockTotal = cons.reduce((s, c) => s + (Number(c.qty) || 0) * (Number(c.price) || 0), 0);
       const openSupplyCnt = (tLogs || []).filter(l => l.action === 'Заявка на закупку' && !String(l.comment || '').startsWith('[КУПЛЕНО]')).length;
       <div style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:7px 9px;border-radius:10px;">

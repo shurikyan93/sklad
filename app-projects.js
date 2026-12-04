@@ -43,8 +43,20 @@ function renderProjList() {
   const list = objs.filter(o => o.id !== 1).filter(o => (projFilter === 'all' || getObjStatus(o.id) === projFilter) && (!q || o.name.toLowerCase().includes(q) || (o.address || '').toLowerCase().includes(q)));
   document.getElementById('p-list').innerHTML = list.map(o => {
     const st = getObjStatus(o.id);
-    const cnt = stages.filter(s => Number(s.object_id) === Number(o.id)).length;
-    return `<div class="card" onclick="openObj(${o.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;"><div><strong>${o.name}</strong><br><small style="color:#64748b;">Этапов: ${cnt}${o.address ? ' · ' + o.address : ''}</small></div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
+    const oStages = stages.filter(s => Number(s.object_id) === Number(o.id));
+    const stIds = new Set(oStages.map(s => Number(s.id)));
+    const badges = [];
+    if (isStaff) {
+      const paid = stagePays.filter(p => Number(p.object_id) === Number(o.id) || stIds.has(Number(p.stage_id))).reduce((s, p) => s + Number(p.amount || 0), 0);
+      const matCost = stageItems.filter(i => i.estimate_type === 'fact' && i.item_kind === 'mat' && stIds.has(Number(i.stage_id))).reduce((s, i) => s + Number(i.qty || 0) * Number(i.cost_price || 0), 0);
+      const wCost = wLogs.filter(w => w.status === 'approved' && (Number(w.object_id) === Number(o.id) || stIds.has(Number(w.stage_id)))).reduce((s, w) => s + Number(w.total || 0), 0);
+      const diff = (matCost + wCost) - paid;
+      if (diff > 0 && st !== 'done') badges.push(`<span class="badge repair" style="font-size:10px;">💸 Минус −${diff.toLocaleString('ru-RU')} ₽</span>`);
+      const stuckCnt = tools.filter(t => Number(t.object_id) === Number(o.id)).length;
+      if (st === 'done' && stuckCnt > 0) badges.push(`<span class="badge work" style="font-size:10px;">🔧 Инструмент: ${stuckCnt} шт.</span>`);
+    }
+    const tagsHtml = badges.length ? `<div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap;">${badges.join('')}</div>` : '';
+    return `<div class="card" onclick="openObj(${o.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:flex-start;"><div><strong>${o.name}</strong><br><small style="color:#64748b;">Этапов: ${oStages.length}${o.address ? ' · ' + o.address : ''}</small>${tagsHtml}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Объектов не найдено</div>';
 }
 
@@ -83,12 +95,30 @@ async function saveObjEdit(id) {
 }
 
 function copyClientLink(oid) {
+  const o = objs.find(x => Number(x.id) === Number(oid));
   const base = location.origin + location.pathname;
   const link = `${base}?client_obj=${oid}`;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(link).then(() => alert('🔗 Ссылка для заказчика скопирована!\n\nОтправьте её клиенту в WhatsApp или Telegram:\n' + link)).catch(() => prompt('Скопируйте ссылку для заказчика:', link));
+  const stIds = new Set(stages.filter(s => Number(s.object_id) === Number(oid)).map(s => Number(s.id)));
+  const totalClient = stageItems.filter(i => i.estimate_type === 'fact' && stIds.has(Number(i.stage_id))).reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+  const paidTotal = stagePays.filter(p => Number(p.object_id) === Number(oid) || stIds.has(Number(p.stage_id))).reduce((a, b) => a + Number(b.amount || 0), 0);
+  const rest = Math.max(0, totalClient - paidTotal);
+  const text = `Здравствуйте! Ссылка на ход работ и смету по объекту «${o ? o.name : ''}»:\n${link}${rest > 0 ? `\nТекущий остаток к оплате: ${rest.toLocaleString('ru-RU')} ₽` : ''}`;
+
+  if (navigator.share) {
+    navigator.share({ title: o ? o.name : 'Кабинет заказчика', text, url: link }).catch(() => {});
   } else {
-    prompt('Скопируйте ссылку для заказчика:', link);
+    const waUrl = `https://wa.me{encodeURIComponent(text)}`;
+    const tgUrl = `https://t.me{encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+    openModal(`<h3>📲 Отправить ссылку заказчику</h3>
+      <p style="font-size:12px;color:#475569;background:#f8fafc;padding:8px;border-radius:8px;white-space:pre-line;">${text}</p>
+      <div class="row" style="margin-bottom:8px;">
+        <a href="${waUrl}" target="_blank" rel="noopener" class="btn-green" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;">WhatsApp</a>
+        <a href="${tgUrl}" target="_blank" rel="noopener" class="btn-purple" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;">Telegram</a>
+      </div>
+      <div class="row">
+        <button type="button" onclick="navigator.clipboard?.writeText('${link}');alert('Ссылка скопирована!')" class="btn-dark">📋 Скопировать</button>
+        <button type="button" onclick="closeModal()" class="btn-red">Закрыть</button>
+      </div>`);
   }
 }
 
@@ -158,7 +188,11 @@ function openObj(oid) {
       const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
       const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
       const paidSum = stagePays.filter(p => Number(p.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.amount || 0), 0);
-      const sub = isWorker ? '' : `<br><small style="color:#64748b;">Смета: ${totalClient.toLocaleString('ru-RU')} ₽ · Оплачено: ${paidSum.toLocaleString('ru-RU')} ₽</small>`;
+      const stMatCost = items.filter(i => i.item_kind === 'mat').reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
+const stWCost = wLogs.filter(w => w.status === 'approved' && Number(w.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.total || 0), 0);
+const stMinus = (stMatCost + stWCost) - paidSum;
+const minusTag = (!isWorker && st !== 'done' && stMinus > 0) ? ` <span class="badge repair" style="font-size:10px;">💸 Минус −${stMinus.toLocaleString('ru-RU')} ₽</span>` : '';
+const sub = isWorker ? '' : `<br><small style="color:#64748b;">Смета: ${totalClient.toLocaleString('ru-RU')} ₽ · Оплачено: ${paidSum.toLocaleString('ru-RU')} ₽</small>${minusTag}`;
       return `<div class="card" onclick="openStage(${s.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;"><div><strong>${s.name}</strong>${sub}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
     }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапов пока нет</div>');
 }

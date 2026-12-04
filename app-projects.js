@@ -1676,12 +1676,26 @@ function getEmpStatementRows(empId) {
     const dt = String(w.created_at || '').slice(0, 10);
     if (dt < dFrom || dt > dTo) return;
     const ob = objs.find(o => Number(o.id) === Number(w.object_id));
-    rows.push({ date: dt, title: `${w.work_name} (${w.qty} ${w.unit || 'шт'})`, sub: [ob ? ob.name : '', w.comment].filter(Boolean).join(' · '), plus: Number(w.total || 0), minus: 0 });
+    const st = stages.find(s => Number(s.id) === Number(w.stage_id));
+    const objFull = [ob && ob.id !== 1 ? ob.name : '', st ? st.name : ''].filter(Boolean).join(' / ');
+    const opType = w.unit === 'смена' ? 'Смена (оклад)' : 'Сдельная работа';
+    rows.push({
+      date: dt, opType, objFull: objFull || '—',
+      title: `${w.work_name} (${w.qty} ${w.unit || 'шт'})`,
+      workName: w.work_name, qty: Number(w.qty || 0), unit: w.unit || 'шт', rate: Number(w.rate || 0),
+      sub: [objFull, w.comment].filter(Boolean).join(' · '), comment: w.comment || '',
+      plus: Number(w.total || 0), minus: 0
+    });
   });
   salPays.filter(p => Number(p.employee_id) === Number(empId)).forEach(p => {
     const dt = String(p.pay_date || p.created_at || '').slice(0, 10);
     if (dt < dFrom || dt > dTo) return;
-    rows.push({ date: dt, title: '💸 Выплата / аванс', sub: p.comment || '', plus: 0, minus: Number(p.amount || 0) });
+    rows.push({
+      date: dt, opType: 'Выплата / аванс', objFull: '—',
+      title: '💸 Выплата / аванс', workName: p.comment || 'Выдача зарплаты',
+      qty: '', unit: '', rate: '', sub: p.comment || '', comment: p.comment || '',
+      plus: 0, minus: Number(p.amount || 0)
+    });
   });
   rows.sort((a, b) => a.date.localeCompare(b.date));
   let bal = 0;
@@ -1704,12 +1718,30 @@ function renderEmpStatement(empId) {
 function exportEmpStatementExcel(empId) {
   if (typeof XLSX === 'undefined') return alert('Excel библиотека не загружена');
   const emp = emps.find(e => Number(e.id) === Number(empId));
+  const dFrom = document.getElementById('stmt-from')?.value || '';
+  const dTo = document.getElementById('stmt-to')?.value || '';
   const rows = getEmpStatementRows(empId);
-  const data = [['Дата', 'Операция', 'Объект / Комментарий', 'Начислено, ₽', 'Выплачено, ₽', 'Остаток долга, ₽']];
-  rows.forEach(r => data.push([r.date, r.title, r.sub, r.plus || 0, r.minus || 0, r.bal]));
+  const sumPlus = rows.reduce((s, r) => s + r.plus, 0);
+  const sumMinus = rows.reduce((s, r) => s + r.minus, 0);
+
+  const data = [
+    ['РАСЧЁТНЫЙ ЛИСТОК / ВЫПИСКА ПО ЗАРПЛАТЕ'],
+    ['Сотрудник:', emp ? emp.name : '', '', 'Период:', `${dFrom} — ${dTo}`],
+    [],
+    ['Дата', 'Тип операции', 'Объект / Этап', 'Наименование / Комментарий', 'Кол-во', 'Ед.', 'Ставка, ₽', 'Начислено, ₽', 'Выплачено, ₽', 'Остаток, ₽']
+  ];
+  rows.forEach(r => {
+    const desc = r.comment && r.comment !== r.workName ? `${r.workName} (${r.comment})` : r.workName;
+    data.push([r.date, r.opType, r.objFull, desc, r.qty, r.unit, r.rate, r.plus || '', r.minus || '', r.bal]);
+  });
+  data.push([]);
+  data.push(['', '', '', 'ИТОГО ЗА ПЕРИОД:', '', '', '', sumPlus, sumMinus, sumPlus - sumMinus]);
+
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  ws['!cols'] = [{ wch: 12 }, { wch: 16 }, { wch: 24 }, { wch: 32 }, { wch: 9 }, { wch: 7 }, { wch: 11 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), 'Сверка ЗП');
-  XLSX.writeFile(wb, `Сверка_ЗП_${emp ? emp.name : empId}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.utils.book_append_sheet(wb, ws, 'Сверка ЗП');
+  XLSX.writeFile(wb, `Табель_ЗП_${emp ? emp.name : empId}_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 let editShiftDates = new Set(), editShiftCalY = new Date().getFullYear(), editShiftCalM = new Date().getMonth();

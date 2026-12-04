@@ -119,17 +119,6 @@ function editHubPlanModal() {
   openHub();
 }
 
-function openHub() {
-  activeMod = null;
-  if (typeof stopCam === 'function') stopCam();
-  if (typeof stopReceiptCam === 'function') stopReceiptCam();
-  document.querySelectorAll('[id^="mod-"], nav').forEach(el => el.classList.add('hidden'));
-  document.getElementById('hub-screen').classList.remove('hidden');
-  document.getElementById('hub-user').textContent = user.name;
-  const uPerms = typeof getEmpPerms === 'function' ? getEmpPerms(user) : {};
-document.getElementById('hub-role').textContent = user.job_title || roleName(user.role);
-document.getElementById('hub-tools-btn')?.classList.toggle('hidden', uPerms.tools === false);
-
   const isAdmin = user.role === 'admin', isForeman = user.role === 'foreman', isWorker = user.role === 'worker';
   document.getElementById('hub-proj-btn')?.classList.toggle('hidden', isWorker && !uPerms.docs);
   document.getElementById('hub-overhead-btn').classList.toggle('hidden', !isAdmin);
@@ -164,12 +153,11 @@ document.getElementById('hub-tools-btn')?.classList.toggle('hidden', uPerms.tool
     const pMat = stageItems.filter(i => i.estimate_type === 'fact' && i.item_kind === 'mat' && inPeriod(i.created_at)).reduce((s, i) => s + Number(i.qty || 0) * Number(i.cost_price || 0), 0);
     const pProfit = pInc - pWork - pMat - pOh;
 
-        const monthPlan = Number(localStorage.getItem('portal_month_plan') || 500000);
+    const monthPlan = Number(localStorage.getItem('portal_month_plan') || 500000);
     const monthsPassed = now.getMonth() + 1;
     const targetPlan = hubPeriod === 'month' ? monthPlan : monthPlan * monthsPassed;
     const planLabel = hubPeriod === 'month' ? '🎯 План месяца' : `🎯 План за ${monthsPassed} мес.`;
     const pct = targetPlan > 0 ? Math.min(100, Math.round((pInc / targetPlan) * 100)) : 0;
-    const leftToPlan = Math.max(0, targetPlan - pInc);
     const barColor = pInc >= targetPlan ? '#10b981' : '#f59e0b';
 
     const pendCount = wLogs.filter(w => w.status === 'pending').length;
@@ -183,13 +171,8 @@ document.getElementById('hub-tools-btn')?.classList.toggle('hidden', uPerms.tool
       return (matCost + wCost) > paid && (matCost + wCost) > 0;
     }).length;
 
-    const alerts = [];
-    if (pendCount > 0) alerts.push(`<div onclick="openModule('salary')" style="cursor:pointer;padding:4px 0;">⏳ Работ/смен на проверке: <strong>${pendCount}</strong> ➔</div>`);
-    if (stuckTools > 0) alerts.push(`<div onclick="openModule('tools')" style="cursor:pointer;padding:4px 0;">🔧 Инструмент на закрытых объектах: <strong>${stuckTools} шт.</strong> ➔</div>`);
-    if (minusObjs > 0) alerts.push(`<div onclick="openModule('projects')" style="cursor:pointer;padding:4px 0;">💸 Объектов в кассовом минусе (затраты > оплат): <strong>${minusObjs}</strong> ➔</div>`);
-     const alertHtml = alerts.length ? `<div style="grid-column:1/-1;background:rgba(225,29,72,.18);border:1px solid rgba(251,113,133,.4);padding:8px 10px;border-radius:10px;font-size:12px;color:#ffe4e6;"><div style="font-weight:bold;color:#fda4af;margin-bottom:2px;">⚠️ Требует внимания</div>${alerts.join('')}</div>` : '';
- const stockTotal = cons.reduce((s, c) => s + (Number(c.qty) || 0) * (Number(c.price) || 0), 0);
- const openSupplyCnt = (tLogs || []).filter(l => l.action === 'Заявка на закупку' && !String(l.comment || '').startsWith('[КУПЛЕНО]')).length;
+    const stockTotal = cons.reduce((s, c) => s + (Number(c.qty) || 0) * (Number(c.price) || 0), 0);
+    const openSupplyCnt = (tLogs || []).filter(l => l.action === 'Заявка на закупку' && !String(l.comment || '').startsWith('[КУПЛЕНО]')).length;
 
  statsEl.innerHTML = `${alertHtml}
    <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг клиентов ➔</small><strong style="font-size:14px;color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${clientDebt.toLocaleString('ru-RU')} ₽</strong></div>

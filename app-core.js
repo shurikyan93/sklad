@@ -352,6 +352,13 @@ function sortWorkTypes(list) {
   });
 }
 
+let openRefCats = new Set();
+
+function toggleRefCat(cat) {
+  if (openRefCats.has(cat)) openRefCats.delete(cat); else openRefCats.add(cat);
+  renderRefPriceList();
+}
+
 function renderRefPriceList() {
   const q = (document.getElementById('ref-wt-search')?.value || '').trim().toLowerCase();
   const catSel = document.getElementById('ref-wt-cat-filter');
@@ -365,12 +372,18 @@ function renderRefPriceList() {
     return true;
   });
 
-  let lastCat = null;
-  const rowsHtml = list.map(w => {
-    const wCat = w.category || 'Общие работы';
-    const catHdr = (wCat !== lastCat) ? `<div style="background:#f1f5f9;color:#334155;font-size:11px;font-weight:bold;padding:5px 8px;margin:8px 0 4px;border-radius:6px;text-transform:uppercase;letter-spacing:.4px;">📂 ${wCat}</div>` : '';
-    lastCat = wCat;
-    return `${catHdr}<div class="list-row" style="padding:7px 2px;gap:8px;">
+  const groups = {};
+  list.forEach(w => {
+    const c = w.category || 'Общие работы';
+    if (!groups[c]) groups[c] = [];
+    groups[c].push(w);
+  });
+
+  const rowsHtml = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'ru')).map(c => {
+    const items = groups[c];
+    const isOpen = q.length > 0 || curCat !== 'all' || openRefCats.has(c);
+    const safeCat = c.replace(/'/g, "\\'");
+    const body = isOpen ? items.map(w => `<div class="list-row" style="padding:7px 4px;gap:8px;border-bottom:1px solid #f1f5f9;">
       <div style="flex:1;min-width:0;font-size:13px;"><strong>${w.name}</strong> <small style="color:#94a3b8;">(${w.unit || 'шт'})</small></div>
       <div style="text-align:right;line-height:1.2;">
         <strong style="font-size:13px;color:#0f172a;">${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong><br>
@@ -380,11 +393,19 @@ function renderRefPriceList() {
         <button onclick="editWorkTypeModal(${w.id})" class="btn-sm" style="padding:4px 7px;">✏️</button>
         <button onclick="delWorkType(${w.id})" class="btn-sm btn-red" style="padding:4px 7px;">✕</button>
       </div>
+    </div>`).join('') : '';
+
+    return `<div style="margin-top:6px;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff;">
+      <div onclick="toggleRefCat('${safeCat}')" style="cursor:pointer;background:#f8fafc;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:bold;color:#1e293b;">
+        <span>${isOpen ? '📂' : '📁'} ${c}</span>
+        <span style="font-size:11px;color:#64748b;">${items.length} поз. ${isOpen ? '▲' : '▼'}</span>
+      </div>
+      ${isOpen ? `<div style="padding:2px 6px;">${body}</div>` : ''}
     </div>`;
   }).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Ничего не найдено</div>';
 
   document.getElementById('ref-wt-list').innerHTML =
-    `<div class="row" style="gap:6px;margin-bottom:8px;">
+    `<div class="row" style="gap:6px;margin-bottom:6px;">
       <select id="ref-wt-cat-filter" onchange="renderRefPriceList()" style="flex:1;margin:0;padding:7px;font-size:12px;">
         <option value="all">Все категории (${wTypes.length})</option>
         ${cats.map(c => `<option value="${c}" ${c === curCat ? 'selected' : ''}>${c}</option>`).join('')}

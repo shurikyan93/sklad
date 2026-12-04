@@ -189,29 +189,30 @@ document.getElementById('hub-tools-btn')?.classList.toggle('hidden', uPerms.tool
     if (minusObjs > 0) alerts.push(`<div onclick="openModule('projects')" style="cursor:pointer;padding:4px 0;">💸 Объектов в кассовом минусе (затраты > оплат): <strong>${minusObjs}</strong> ➔</div>`);
     const alertHtml = alerts.length ? `<div style="grid-column:1/-1;background:rgba(225,29,72,.18);border:1px solid rgba(251,113,133,.4);padding:8px 10px;border-radius:10px;font-size:12px;color:#ffe4e6;"><div style="font-weight:bold;color:#fda4af;margin-bottom:2px;">⚠️ Требует внимания</div>${alerts.join('')}</div>` : '';
 
-    statsEl.innerHTML = `${alertHtml}
-      <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;"><small>Долг заказчиков ➔</small><strong style="color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${clientDebt.toLocaleString('ru-RU')} ₽</strong></div>
-      <div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;"><small>Долг по ЗП ➔</small><strong style="color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong></div>
-      <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;"><small>Объектов в работе ➔</small><strong>${activeObjsList.length}</strong></div>
-      <div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.06);padding:5px 8px;border-radius:10px;margin-top:2px;">
-        <span style="font-size:11px;color:#cbd5e1;">📅 ${periodTitle}</span>
-        <div style="display:flex;gap:4px;">
-          <button type="button" onclick="setHubPeriod('month')" style="margin:0;padding:4px 8px;font-size:11px;border-radius:7px;width:auto;background:${hubPeriod === 'month' ? '#059669' : 'rgba(255,255,255,.1)'};color:#fff;">Месяц</button>
-          <button type="button" onclick="setHubPeriod('year')" style="margin:0;padding:4px 8px;font-size:11px;border-radius:7px;width:auto;background:${hubPeriod === 'year' ? '#059669' : 'rgba(255,255,255,.1)'};color:#fff;">С начала года</button>
+        statsEl.innerHTML = `${alertHtml}
+      <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг клиентов ➔</small><strong style="font-size:14px;color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${clientDebt.toLocaleString('ru-RU')} ₽</strong></div>
+      <div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг по ЗП ➔</small><strong style="font-size:14px;color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong></div>
+      <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">В работе ➔</small><strong style="font-size:14px;">${activeObjsList.length} об.</strong></div>
+      <div style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:7px 9px;border-radius:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:11px;color:#cbd5e1;font-weight:bold;">📅 ${periodTitle}</span>
+          <div style="display:flex;gap:4px;">
+            <button type="button" onclick="setHubPeriod('month')" style="margin:0;padding:3px 8px;font-size:10px;border-radius:6px;width:auto;background:${hubPeriod === 'month' ? '#059669' : 'rgba(255,255,255,.12)'};color:#fff;">Месяц</button>
+            <button type="button" onclick="setHubPeriod('year')" style="margin:0;padding:3px 8px;font-size:10px;border-radius:6px;width:auto;background:${hubPeriod === 'year' ? '#059669' : 'rgba(255,255,255,.12)'};color:#fff;">С начала года</button>
+          </div>
         </div>
-      </div>
-      <div class="stat-box"><small>Поступления</small><strong style="color:#34d399;">${pInc.toLocaleString('ru-RU')} ₽</strong></div>
-      <div class="stat-box"><small>Накладные расходы</small><strong>${pOh.toLocaleString('ru-RU')} ₽</strong></div>
-      <div class="stat-box"><small>Прибыль за период</small><strong style="color:${pProfit >= 0 ? '#34d399' : '#fb7185'};">${pProfit.toLocaleString('ru-RU')} ₽</strong></div>
-      <div style="grid-column:1/-1;background:rgba(255,255,255,.08);padding:9px 10px;border-radius:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:5px;">
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px;text-align:center;">
+          <div style="background:rgba(0,0,0,.18);padding:4px;border-radius:7px;"><small style="font-size:9px;color:#94a3b8;display:block;">Поступления</small><strong style="font-size:12px;color:#34d399;">${pInc.toLocaleString('ru-RU')} ₽</strong></div>
+          <div style="background:rgba(0,0,0,.18);padding:4px;border-radius:7px;"><small style="font-size:9px;color:#94a3b8;display:block;">Накладные</small><strong style="font-size:12px;">${pOh.toLocaleString('ru-RU')} ₽</strong></div>
+          <div style="background:rgba(0,0,0,.18);padding:4px;border-radius:7px;"><small style="font-size:9px;color:#94a3b8;display:block;">Прибыль</small><strong style="font-size:12px;color:${pProfit >= 0 ? '#34d399' : '#fb7185'};">${pProfit.toLocaleString('ru-RU')} ₽</strong></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;margin-bottom:3px;">
           <span style="color:#e2e8f0;">${planLabel}: <strong>${pInc.toLocaleString('ru-RU')}</strong> / ${targetPlan.toLocaleString('ru-RU')} ₽ (${pct}%)</span>
-          <button type="button" onclick="editHubPlanModal()" style="margin:0;padding:2px 7px;font-size:11px;width:auto;background:rgba(255,255,255,.15);color:#fff;">✏️ Цель</button>
+          <button type="button" onclick="editHubPlanModal()" style="margin:0;padding:1px 6px;font-size:10px;width:auto;background:rgba(255,255,255,.15);color:#fff;">✏️ Цель</button>
         </div>
-        <div style="height:7px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden;">
+        <div style="height:5px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden;">
           <div style="height:100%;width:${pct}%;background:${barColor};transition:width .3s;"></div>
         </div>
-        <div style="font-size:10px;color:#94a3b8;margin-top:4px;text-align:right;">${leftToPlan > 0 ? 'До цели периода: ' + leftToPlan.toLocaleString('ru-RU') + ' ₽' : '✅ Цель периода выполнена!'}</div>
       </div>`;
   } else if (isForeman) {
     statsEl.classList.remove('hidden');
@@ -434,8 +435,9 @@ function onEmpRoleFormChange(prefix) {
 const PERM_PRESETS = {
   worker: { title: 'Монтажник', baseRole: 'worker', shifts: true, price: true, tools: true, docs: true, approve: false, finance: false },
   helper: { title: 'Разнорабочий', baseRole: 'worker', shifts: true, price: false, tools: false, docs: false, approve: false, finance: false },
+  supply: { title: 'Снабженец', baseRole: 'worker', shifts: false, price: false, tools: true, docs: true, approve: false, finance: false },
   solo: { title: 'Мастер-одиночка', baseRole: 'admin', shifts: false, price: true, tools: true, docs: true, approve: false, finance: true },
-  foreman: { title: 'Прораб', baseRole: 'foreman', shifts: true, price: true, tools: true, docs: true, approve: true, finance: false },
+  foreman: { title: 'Начальник', baseRole: 'foreman', shifts: true, price: true, tools: true, docs: true, approve: true, finance: false },
   admin: { title: 'Руководитель', baseRole: 'admin', shifts: true, price: true, tools: true, docs: true, approve: true, finance: true },
   office: { title: 'Офис / АУП', baseRole: 'office', shifts: false, price: false, tools: false, docs: false, approve: false, finance: false }
 };
@@ -476,13 +478,14 @@ function renderEmpPermForm(prefix, e = null) {
       <button type="button" onclick="applyEmpPreset('${prefix}','worker')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">👷 Монтажник</button>
       <button type="button" onclick="applyEmpPreset('${prefix}','helper')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">🧱 Разнорабочий</button>
       <button type="button" onclick="applyEmpPreset('${prefix}','solo')" class="btn-sm btn-purple" style="margin:0;padding:6px 4px;font-size:11px;">⚡ Самозанятый</button>
-      <button type="button" onclick="applyEmpPreset('${prefix}','foreman')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">📋 Прораб</button>
-      <button type="button" onclick="applyEmpPreset('${prefix}','admin')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">👑 Руководитель</button>
-      <button type="button" onclick="applyEmpPreset('${prefix}','office')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">🏢 Офис/АУП</button>
+         <button type="button" onclick="applyEmpPreset('${prefix}','supply')" class="btn-sm btn-amber" style="margin:0;padding:6px 4px;font-size:11px;">🚚 Снабженец</button>
+   <button type="button" onclick="applyEmpPreset('${prefix}','foreman')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">📋 Начальник</button>
+   <button type="button" onclick="applyEmpPreset('${prefix}','admin')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">👑 Руководитель</button>
+   <button type="button" onclick="applyEmpPreset('${prefix}','office')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">🏢 Офис/АУП</button>
     </div>
     <div class="row">
       <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Должность (любая):</small><input id="${prefix}-title" value="${titleVal}" oninput="this.dataset.custom='1'" style="margin:2px 0 0;"></div>
-      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Базовый уровень:</small><select id="${prefix}-role" onchange="onEmpRoleFormChange('${prefix}')" style="margin:2px 0 0;"><option value="worker" ${roleVal === 'worker' ? 'selected' : ''}>Исполнитель</option><option value="foreman" ${roleVal === 'foreman' ? 'selected' : ''}>Прораб</option><option value="admin" ${roleVal === 'admin' ? 'selected' : ''}>Руководитель</option><option value="office" ${roleVal === 'office' ? 'selected' : ''}>Офис (без входа)</option></select></div>
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Базовый уровень:</small><select id="${prefix}-role" onchange="onEmpRoleFormChange('${prefix}')" style="margin:2px 0 0;"><option value="worker" ${roleVal === 'worker' ? 'selected' : ''}>Исполнитель</option><option value="foreman" ${roleVal === 'foreman' ? 'selected' : ''}>Начальник</option><option value="admin" ${roleVal === 'admin' ? 'selected' : ''}>Руководитель</option><option value="office" ${roleVal === 'office' ? 'selected' : ''}>Офис (без входа)</option></select></div>
     </div>
     <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin:8px 0;font-size:12px;">
       <strong style="display:block;margin-bottom:4px;color:#334155;">🔐 Права доступа:</strong>

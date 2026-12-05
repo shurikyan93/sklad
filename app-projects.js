@@ -77,6 +77,8 @@ function renderProjList() {
       if (diff > 0 && st !== 'done') badges.push(`<span class="badge repair" style="font-size:10px;">💸 Минус −${diff.toLocaleString('ru-RU')} ₽</span>`);
       const stuckCnt = tools.filter(t => Number(t.object_id) === Number(o.id)).length;
       if (st === 'done' && stuckCnt > 0) badges.push(`<span class="badge work" style="font-size:10px;">🔧 Инструмент: ${stuckCnt} шт.</span>`);
+      const profitObj = paid - (matCost + wCost);
+if (st === 'done') badges.push(`<span class="badge ${profitObj >= 0 ? 'stock' : 'repair'}" style="font-size:10px;">💰 Прибыль: ${profitObj >= 0 ? '+' : ''}${profitObj.toLocaleString('ru-RU')} ₽</span>`);
     }
     const tagsHtml = badges.length ? `<div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap;">${badges.join('')}</div>` : '';
     return `<div class="card" onclick="openObj(${o.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:flex-start;"><div><strong>${o.name}</strong><br><small style="color:#64748b;">Этапов: ${oStages.length}${o.address ? ' · ' + o.address : ''}</small>${tagsHtml}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
@@ -1824,15 +1826,68 @@ document.getElementById('s-approve-box').classList.toggle('hidden', !canApprove)
   }
   const fEmp = isWorker ? String(user.id) : (filterSel.value || 'all');
   const filteredPays = salPays.filter(p => fEmp === 'all' || Number(p.employee_id) === Number(fEmp));
-  const shownPays = filteredPays.slice(0, payVisibleLimit);
+    const monthsNom = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const groupsMap = new Map();
+  filteredPays.forEach(p => {
+    const dt = String(p.pay_date || p.created_at || '').slice(0, 10);
+    const ym = dt.slice(0, 7) || '0000-00';
+    if (!groupsMap.has(ym)) groupsMap.set(ym, []);
+    groupsMap.get(ym).push(p);
+  });
 
-  document.getElementById('s-pay-history').innerHTML = shownPays.map(p => {
-    const e = emps.find(x => Number(x.id) === Number(p.employee_id));
-    return `<div class="list-row"><div><strong>${isWorker ? '' : (e ? e.name + ' · ' : '')}${Number(p.amount || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${p.pay_date || new Date(p.created_at).toLocaleDateString('ru-RU')}${p.comment ? ' · ' + p.comment : ''}</small></div>${isAdmin ? `<div class="row"><button onclick="editPayModal(${p.id})" class="btn-sm">✏️</button><button onclick="delPay(${p.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`;
-  }).join('') || '<div style="font-size:12px;color:#94a3b8;">Выплат пока нет</div>';
-  document.getElementById('sp-more-btn').classList.toggle('hidden', filteredPays.length <= payVisibleLimit);
+  let idxM = 0;
+  const groupedHtml = Array.from(groupsMap.entries()).map(([ym, list]) => {
+    const [y, m] = ym.split('-');
+    const title = Number(m) ? `${monthsNom[Number(m) - 1]} ${y}` : 'Без даты';
+    const mSum = list.reduce((s, x) => s + Number(x.amount || 0), 0);
+    const isOpen = idxM++ === 0 ? 'open' : '';
+    const rowsHtml = list.map(p => {
+      const e = emps.find(x => Number(x.id) === Number(p.employee_id));
+      return `<div class="list-row" style="padding:6px 2px;"><div><strong>${isWorker ? '' : (e ? e.name + ' · ' : '')}${Number(p.amount || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${p.pay_date || new Date(p.created_at).toLocaleDateString('ru-RU')}${p.comment ? ' · ' + p.comment : ''}</small></div>${isAdmin ? `<div class="row"><button onclick="editPayModal(${p.id})" class="btn-sm">✏️</button><button onclick="delPay(${p.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`;
+    }).join('');
+    return `<details ${isOpen} style="border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px;margin-bottom:6px;background:#f8fafc;">
+      <summary style="cursor:pointer;font-size:13px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;">
+        <span>📅 ${title} (${list.length})</span>
+        <span style="color:#059669;">${mSum.toLocaleString('ru-RU')} ₽</span>
+      </summary>
+      <div style="margin-top:6px;background:#fff;border-radius:8px;padding:2px 6px;">${rowsHtml}</div>
+    </details>`;
+  }).join('');
+
+  document.getElementById('s-pay-history').innerHTML = groupedHtml || '<div style="font-size:12px;color:#94a3b8;">Выплат пока нет</div>';
+  document.getElementById('sp-more-btn')?.classList.add('hidden');
   renderStaffWorkJournal();
 }
+
+function shareEmpStatementMessenger(empId) {
+  const emp = emps.find(e => Number(e.id) === Number(empId));
+  if (!emp) return;
+  const dFrom = document.getElementById('stmt-from')?.value || '';
+  const dTo = document.getElementById('stmt-to')?.value || '';
+  const rows = typeof getEmpStatementRows === 'function' ? getEmpStatementRows(empId) : [];
+  const sumPlus = rows.reduce((s, r) => s + r.plus, 0);
+  const sumMinus = rows.reduce((s, r) => s + r.minus, 0);
+  const diff = sumPlus - sumMinus;
+
+  const lines = rows.slice(-15).map(r => `${r.date.slice(5)}: ${r.title} (${r.plus ? '+' + r.plus.toLocaleString('ru-RU') : '−' + r.minus.toLocaleString('ru-RU')} ₽)`).join('\n');
+  const text = `📋 Расчётный листок: ${emp.name}\nПериод: ${dFrom} — ${dTo}\n\n${lines ? lines + '\n\n' : ''}✅ Начислено: ${sumPlus.toLocaleString('ru-RU')} ₽\n💸 Выплачено: ${sumMinus.toLocaleString('ru-RU')} ₽\n💰 Остаток к выплате: ${diff.toLocaleString('ru-RU')} ₽`;
+
+  if (navigator.share) {
+    navigator.share({ title: `Табель ЗП — ${emp.name}`, text }).catch(() => {});
+  } else {
+    openModal(`<h3>📲 Отправить расчётный листок</h3>
+      <pre style="font-size:12px;background:#f8fafc;padding:10px;border-radius:10px;white-space:pre-wrap;border:1px solid #e2e8f0;margin-bottom:8px;">${text}</pre>
+      <div class="row" style="margin-bottom:6px;">
+        <a href="https://wa.me{encodeURIComponent(text)}" target="_blank" rel="noopener" class="btn-green" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;">WhatsApp</a>
+        <a href="https://t.me{encodeURIComponent(' ')}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener" class="btn-purple" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;">Telegram</a>
+      </div>
+      <div class="row">
+        <button type="button" onclick="navigator.clipboard?.writeText(\`${text.replace(/`/g, '')}\`);alert('Скопировано!')" class="btn-dark">📋 Скопировать</button>
+        <button type="button" onclick="closeModal()" class="btn-red">Закрыть</button>
+      </div>`);
+  }
+}
+
 function openEmpStatementModal(empId) {
   const emp = emps.find(e => Number(e.id) === Number(empId));
   if (!emp) return;
@@ -1848,6 +1903,7 @@ function openEmpStatementModal(empId) {
     <div class="row" style="margin-top:8px;">
       <button type="button" onclick="exportEmpStatementExcel(${empId})" class="btn-green">📊 В Excel</button>
       <button type="button" onclick="closeModal()" class="btn-dark">Закрыть</button>
+      <button type="button" onclick="shareEmpStatementMessenger(${empId})" class="btn-sm btn-green">📲 В мессенджер</button>
     </div>`);
   renderEmpStatement(empId);
 }

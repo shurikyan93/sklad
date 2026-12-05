@@ -147,28 +147,123 @@ function copyClientLink(oid) {
 }
 
 function openAddDocModal(oid) {
-  openModal(`<h3>📁 Добавить документ / схему</h3>
-    <label style="font-size:12px;color:#64748b;">Название документа:</label>
-    <input id="doc-title" placeholder="Напр.: Однолинейная схема щита или Проект">
-    <label style="font-size:12px;color:#64748b;">Ссылка на файл / папку (Яндекс.Диск, Облако, PDF):</label>
-    <input id="doc-url" placeholder="https://...">
-    <div class="row"><button onclick="saveObjDoc(${oid})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  openModal(`<h3>📄 Добавить документ или схему</h3>
+    <input id="doc-title" placeholder="Название (напр. Схема щита 1 этаж)">
+    <label style="font-size:12px;color:#64748b;display:block;margin-bottom:4px;">📎 Прикрепить файл с ПК / телефона (фото или PDF):</label>
+    <input id="doc-file" type="file" accept="image/*,.pdf" onchange="if(!document.getElementById('doc-title').value && this.files[0]) document.getElementById('doc-title').value = this.files[0].name.replace(/\.[^.]+$/, '')">
+    <div style="text-align:center;font-size:11px;color:#94a3b8;margin:4px 0;">— или вставьте ссылку на облако —</div>
+    <input id="doc-url" placeholder="https://yandex.ru...">
+    <div class="row"><button id="btn-save-doc" onclick="saveObjDoc(${oid})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
 async function saveObjDoc(oid) {
   const title = document.getElementById('doc-title')?.value.trim();
+  const fileInp = document.getElementById('doc-file');
   let url = document.getElementById('doc-url')?.value.trim();
-  if (!title || !url) return alert('Укажите название и ссылку на документ');
-  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  if (!title) return alert('Укажите название документа');
+
+  const btn = document.getElementById('btn-save-doc');
+  if (btn) { btn.disabled = true; btn.textContent = 'Сохранение...'; }
+
+  if (fileInp && fileInp.files && fileInp.files.length) {
+    const file = fileInp.files[0];
+    if (file.type.startsWith('image/')) {
+      url = await new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, 1200 / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', 0.78));
+        };
+        img.onerror = () => resolve(null);
+        img.src = URL.createObjectURL(file);
+      });
+    } else if (file.size <= 2.5 * 1024 * 1024) {
+      url = await new Promise(resolve => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => resolve(null);
+        r.readAsDataURL(file);
+      });
+    } else {
+      if (btn) { btn.disabled = false; btn.textContent = 'Сохранить'; }
+      return alert('PDF-файл больше 2.5 МБ лучше загрузить на Яндекс.Диск и вставить ссылку');
+    }
+  } else if (url && !/^https?:\/\//i.test(url)) {
+    url = 'https://' + url;
+  }
+
+  if (!url) {
+    if (btn) { btn.disabled = false; btn.textContent = 'Сохранить'; }
+    return alert('Выберите файл с устройства или вставьте ссылку');
+  }
   await api('object_docs', 'POST', { object_id: oid, title, url });
   closeModal();
   await refresh();
 }
 
 async function delObjDoc(id) {
-  if (!confirm('Удалить ссылку на документ?')) return;
+  if (!confirm('Удалить документ?')) return;
   await api('object_docs?id=eq.' + id, 'DELETE');
   await refresh();
+}
+
+function openObj(oid) {
+  curObjId = oid; stopReceiptCam();
+  document.getElementById('p-view-list').classList.add('hidden');
+  document.getElementById('p-view-stage-detail').classList.add('hidden');
+  const box = document.getElementById('p-view-stages');
+  box.classList.remove('hidden');
+  const o = objs.find(x => Number(x.id) === Number(oid));
+  if (!o) return backToObjList();
+  const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
+  const docs = (typeof objDocs !== 'undefined' ? objDocs : []).filter(d => Number(d.object_id) === Number(oid) && !String(d.title || '').startsWith('[STAGE:'));
+  const isWorker = user.role === 'worker', isAdmin = user.role === 'admin';
+  const stNames = { work: 'В работе', wait_pay: 'Ждёт оплаты', done: 'Завершён' };
+
+  const openDocItem = d => d.url.startsWith('data:image/')
+    ? `<span onclick="openModal('<img src=\\'${d.url}\\' style=\\'width:100%;border-radius:10px;\\'><button onclick=\\'closeModal()\\' class=\\'btn-dark\\' style=\\'margin-top:8px;\\'>Закрыть</button>')" style="color:#2563eb;font-weight:bold;font-size:13px;cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🖼️ ${d.title}</span>`
+    : `<a href="${d.url}" download="${d.title}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:bold;font-size:13px;text-decoration:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📄 ${d.title} ↗</a>`;
+
+  const docsHtml = `<div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:${docs.length ? '6px' : '0'};">
+      <h4 style="margin:0;">📁 Документы и схемы (${docs.length})</h4>
+      ${!isWorker ? `<button type="button" onclick="openAddDocModal(${o.id})" class="btn-sm btn-green" style="width:auto;margin:0;">+ Добавить</button>` : ''}
+    </div>
+    ${docs.map(d => `<div class="list-row" style="padding:5px 0;">
+      ${openDocItem(d)}
+      ${!isWorker ? `<button type="button" onclick="delObjDoc(${d.id})" class="btn-sm btn-red" style="padding:2px 7px;margin-left:6px;">✕</button>` : ''}
+    </div>`).join('') || '<div style="font-size:12px;color:#94a3b8;margin-top:4px;">Проекты, схемы щитов и чертежи ещё не прикреплены</div>'}
+  </div>`;
+
+  const stagesHtml = isWorker ? '' : (oStages.map(s => {
+    const st = getStageStatus(s);
+    const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
+    const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+    const paidSum = stagePays.filter(p => Number(p.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.amount || 0), 0);
+    const stMatCost = items.filter(i => i.item_kind === 'mat').reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
+    const stWCost = wLogs.filter(w => w.status === 'approved' && Number(w.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.total || 0), 0);
+    const stMinus = (stMatCost + stWCost) - paidSum;
+    const minusTag = (st !== 'done' && stMinus > 0) ? ` <span class="badge repair" style="font-size:10px;">💸 Минус −${stMinus.toLocaleString('ru-RU')} ₽</span>` : '';
+    const sub = `<br><small style="color:#64748b;">Смета: ${totalClient.toLocaleString('ru-RU')} ₽ · Оплачено: ${paidSum.toLocaleString('ru-RU')} ₽</small>${minusTag}`;
+    return `<div class="card" onclick="openStage(${s.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;"><div><strong>${s.name}</strong>${sub}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
+  }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапов пока нет</div>');
+
+  box.innerHTML = `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-start;">
+      <div style="flex:1;padding-right:8px;"><h3>${o.name}</h3><small style="color:#64748b;">${o.address || 'Адрес не указан'}</small></div>
+      <div class="row">
+        ${!isWorker ? `<button onclick="copyClientLink(${o.id})" class="btn-sm btn-purple" title="Ссылка для заказчика">🔗 Клиенту</button>` : ''}
+        ${!isWorker ? `<button onclick="editObjModal(${o.id})" class="btn-sm" title="Редактировать">✏️</button>` : ''}
+        ${isAdmin ? `<button onclick="delObj(${o.id})" class="btn-sm btn-red" title="Удалить объект">🗑️</button>` : ''}
+        <button onclick="backToObjList()" class="btn-sm btn-dark">← Объекты</button>
+      </div>
+    </div>
+    ${!isWorker ? `<div class="row" style="margin-top:10px;"><input id="new-stage-name" placeholder="Название нового этапа" style="margin:0;"><button onclick="addStage()" class="btn-sm btn-green">+ Этап</button></div>` : ''}
+  </div>${docsHtml}${stagesHtml}`;
 }
 
 function openObj(oid) {
@@ -2293,7 +2388,69 @@ function exportReportExcel() {
   XLSX.writeFile(wb, 'Финансовый_отчет.xlsx');
 }
 
-async function delStageItem(id) { if (!confirm('Удалить позицию?')) return; await api('stage_items?id=eq.' + id, 'DELETE'); await refresh(); }
+function getDeletedItemsTrash() {
+  try {
+    const now = Date.now();
+    const list = JSON.parse(localStorage.getItem('portal_items_trash') || '[]').filter(x => now - x.deletedAt < 86400000);
+    localStorage.setItem('portal_items_trash', JSON.stringify(list));
+    return list;
+  } catch (e) { return []; }
+}
+
+function pushToItemsTrash(itemsList) {
+  try {
+    const trash = getDeletedItemsTrash();
+    const now = Date.now();
+    itemsList.forEach(it => {
+      const ob = objs.find(o => stages.some(s => Number(s.id) === Number(it.stage_id) && Number(s.object_id) === Number(o.id)));
+      const st = stages.find(s => Number(s.id) === Number(it.stage_id));
+      trash.unshift({ deletedAt: now, objName: ob ? ob.name : '', stageName: st ? st.name : '', item: it });
+    });
+    localStorage.setItem('portal_items_trash', JSON.stringify(trash.slice(0, 300)));
+  } catch (e) {}
+}
+
+async function delStageItem(id) {
+  if (!confirm('Удалить позицию в корзину (хранится 24 часа)?')) return;
+  const it = stageItems.find(x => Number(x.id) === Number(id));
+  if (it) pushToItemsTrash([it]);
+  await api('stage_items?id=eq.' + id, 'DELETE');
+  await refresh();
+}
+
+function openItemsTrashModal() {
+  const trash = getDeletedItemsTrash();
+  const rows = trash.map((t, idx) => {
+    const it = t.item;
+    const leftHrs = Math.max(1, Math.round((86400000 - (Date.now() - t.deletedAt)) / 3600000));
+    return `<div class="list-row" style="padding:7px 2px;gap:8px;">
+      <div style="flex:1;min-width:0;font-size:12px;">
+        <strong>${it.name}</strong> (${it.qty} ${it.unit || 'шт'})<br>
+        <small style="color:#64748b;">${[t.objName, t.stageName].filter(Boolean).join(' / ')} · ещё ${leftHrs} ч.</small>
+      </div>
+      <button type="button" onclick="restoreTrashItem(${idx})" class="btn-sm btn-green" style="margin:0;">♻️ Вернуть</button>
+    </div>`;
+  }).join('') || '<div style="text-align:center;color:#94a3b8;padding:16px;font-size:12px;">Корзина пуста (удалённые позиции хранятся 24 часа)</div>';
+
+  openModal(`<h3>🗑️ Корзина позиций (${trash.length})</h3>
+    <div style="max-height:50vh;overflow-y:auto;margin-bottom:8px;">${rows}</div>
+    <button type="button" onclick="closeModal()" class="btn-dark">Закрыть</button>`);
+}
+
+async function restoreTrashItem(idx) {
+  const trash = getDeletedItemsTrash();
+  const entry = trash[idx];
+  if (!entry) return;
+  const it = { ...entry.item };
+  delete it.id;
+  delete it.created_at;
+  await api('stage_items', 'POST', it);
+  trash.splice(idx, 1);
+  try { localStorage.setItem('portal_items_trash', JSON.stringify(trash)); } catch (e) {}
+  await refresh();
+  openItemsTrashModal();
+}
+
 async function addStagePay() {
   const amount = Number(document.getElementById('st-pay-amt').value) || 0;
   const pay_date = document.getElementById('st-pay-date')?.value || new Date().toISOString().slice(0, 10);

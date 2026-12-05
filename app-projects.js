@@ -921,9 +921,16 @@ function onWorkerObjChange() {
 
 function toggleWorkerWorkMode() {
   const m = document.getElementById('sw-mode')?.value || 'shift';
-  document.getElementById('sw-shift-box')?.classList.toggle('hidden', m !== 'shift');
-  document.getElementById('sw-piece-box')?.classList.toggle('hidden', m === 'shift');
-  if (m === 'shift') renderWorkerShiftCal();
+  const isShift = m === 'shift';
+  document.getElementById('sw-shift-box')?.classList.toggle('hidden', !isShift);
+  document.getElementById('sw-piece-box')?.classList.toggle('hidden', isShift);
+  const host = document.getElementById('sw-piece-host');
+  const target = document.getElementById(isShift ? 'sw-vols-host' : 'sw-piece-box');
+  if (host && target && host.parentNode !== target) target.appendChild(host);
+  const crateInp = document.getElementById('sw-crate');
+  if (crateInp) crateInp.classList.toggle('hidden', isShift);
+  if (isShift) renderWorkerShiftCal();
+  renderWorkerSheet();
 }
 
 function changeWorkerShiftMonth(d) {
@@ -1057,45 +1064,50 @@ function openWorkerWorkModal() {
   workerCustomItems = [];
   const allObjs = objs.filter(o => o.id !== 1);
   const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы'))).sort((a, b) => a.localeCompare(b, 'ru'));
+  const hidePrice = typeof getEmpPerms === 'function' && getEmpPerms(user).price === false;
 
-  openModal(`<h3>➕ Сдать работы или смены</h3>
+  openModal(`<h3>➕ Сдать смену или работы</h3>
     <select id="sw-obj" onchange="onWorkerObjChange()">${allObjs.length ? allObjs.map(o => `<option value="${o.id}">${o.name}${getObjStatus(o.id) === 'done' ? ' (завершён)' : ''}</option>`).join('') : '<option value="">Нет объектов</option>'}</select>
     <select id="sw-stage"></select>
-    <select id="sw-mode" onchange="toggleWorkerWorkMode()" style="${typeof getEmpPerms === 'function' && getEmpPerms(user).price === false ? 'display:none;' : ''}">
+    <select id="sw-mode" onchange="toggleWorkerWorkMode()" style="${hidePrice ? 'display:none;' : ''}">
       <option value="shift">📅 Смена (оклад за день)</option>
-      <option value="piece">🛠️ Сдельно (прайс-лист — в ЗП и отчёт)</option>
-      <option value="report_only">📋 Объём в рамках оклада (только в отчёт, ЗП = 0)</option>
+      <option value="piece">🛠️ Сдельно (прайс-лист — в ЗП)</option>
     </select>
-    <div id="sw-piece-box" class="hidden">
-      <div class="row" style="margin-bottom:6px;">
-        <select id="sw-cat-filter" onchange="renderWorkerSheet()" style="margin:0;padding:7px;font-size:12px;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
-        <input id="sw-search" placeholder="🔍 Поиск..." oninput="renderWorkerSheet()" style="margin:0;padding:7px;font-size:12px;">
-      </div>
-      <div id="sw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:220px;overflow-y:auto;background:#fff;"></div>
-      <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;">
-        <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;">✍️ + Своя работа (не из прайса)</summary>
-        <div style="margin-top:6px;">
-          <input id="sw-cname" placeholder="Наименование работы">
-          <div class="row">
-            <select id="sw-cunit"><option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option><option value="выезд">выезд</option><option value="час">час</option><option value="услуга">услуга</option><option value="комплекс">комплекс</option></select>
-            <input id="sw-crate-qty" type="number" step="any" placeholder="Кол-во">
-            <input id="sw-crate" type="number" step="any" placeholder="Ставка, ₽">
-          </div>
-          <button type="button" onclick="addWorkerCustomItem()" class="btn-sm btn-amber" style="width:100%;">Добавить в наряд</button>
-        </div>
-      </details>
-      <div id="sw-custom-list" style="margin-top:4px;"></div>
-      <div id="sw-sheet-summary" style="font-size:13px;margin:8px 0;text-align:right;"></div>
-    </div>
     <div id="sw-shift-box">
       <div id="sw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
       <div id="sw-shift-info" style="font-weight:bold;color:#059669;font-size:13px;margin-bottom:6px;"></div>
       <input id="sw-shift-note" placeholder="Комментарий к сменам (необязательно)">
+      <details id="sw-shift-vols-det" style="margin-top:6px;border:1px dashed #cbd5e1;border-radius:10px;padding:8px;background:#f8fafc;">
+        <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;">➕ Добавить выполненные объёмы (в отчёт этапа)</summary>
+        <div id="sw-vols-host" style="margin-top:8px;"></div>
+      </details>
     </div>
-    <div class="row"><button id="sw-submit-btn" onclick="submitWorkerWork()" class="btn-green">Отправить на проверку</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <div id="sw-piece-box" class="hidden">
+      <div id="sw-piece-host">
+        <div class="row" style="margin-bottom:6px;">
+          <select id="sw-cat-filter" onchange="renderWorkerSheet()" style="margin:0;padding:7px;font-size:12px;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+          <input id="sw-search" placeholder="🔍 Поиск..." oninput="renderWorkerSheet()" style="margin:0;padding:7px;font-size:12px;">
+        </div>
+        <div id="sw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:200px;overflow-y:auto;background:#fff;"></div>
+        <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;">
+          <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;">✍️ + Своя работа (не из прайса)</summary>
+          <div style="margin-top:6px;">
+            <input id="sw-cname" placeholder="Наименование работы">
+            <div class="row">
+              <select id="sw-cunit">${typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option>'}</select>
+              <input id="sw-crate-qty" type="number" step="any" placeholder="Кол-во">
+              <input id="sw-crate" type="number" step="any" placeholder="Ставка, ₽">
+            </div>
+            <button type="button" onclick="addWorkerCustomItem()" class="btn-sm btn-amber" style="width:100%;">Добавить в список</button>
+          </div>
+        </details>
+        <div id="sw-custom-list" style="margin-top:4px;"></div>
+        <div id="sw-sheet-summary" style="font-size:13px;margin:8px 0;text-align:right;"></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px;"><button id="sw-submit-btn" onclick="submitWorkerWork()" class="btn-green">Отправить на проверку</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   onWorkerObjChange();
-  renderWorkerSheet();
-  renderWorkerShiftCal();
+  toggleWorkerWorkMode();
 }
 
 async function submitWorkerWork() {

@@ -1153,7 +1153,7 @@ function updateSjDateLabel() {
   const lbl = document.getElementById('sj-date-lbl');
   if (!lbl) return;
   lbl.textContent = (!sjDateFrom && !sjDateTo)
-    ? '📅 Весь период'
+    ? '📅 Период'
     : (sjDateFrom && (!sjDateTo || sjDateFrom === sjDateTo))
       ? `📅 ${sjDateFrom}`
       : `📅 ${sjDateFrom || '...'} — ${sjDateTo || '...'}`;
@@ -2046,6 +2046,54 @@ async function confirmRejectBatch(key) {
   for (const w of items) await api('work_logs?id=eq.' + w.id, 'PATCH', { status: 'rejected', comment: reason });
   closeModal();
   await refresh();
+}
+async function compressAndSaveStagePhoto(oid, sid, fileInputId) {
+  const inp = document.getElementById(fileInputId);
+  if (!inp || !inp.files || !inp.files.length) return;
+  for (const file of Array.from(inp.files)) {
+    const dataUrl = await new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1000 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.75));
+      };
+      img.onerror = () => resolve(null);
+      img.src = URL.createObjectURL(file);
+    });
+    if (dataUrl) {
+      const dt = new Date().toLocaleDateString('ru-RU');
+      await api('object_docs', 'POST', { object_id: oid, title: `[STAGE:${sid}] Фотоотчёт от ${dt}`, url: dataUrl });
+    }
+  }
+  await refresh();
+  openStagePhotoModal(oid, sid);
+}
+
+async function delStagePhoto(docId, oid, sid) {
+  if (!confirm('Удалить фото из отчёта?')) return;
+  await api('object_docs?id=eq.' + docId, 'DELETE');
+  await refresh();
+  openStagePhotoModal(oid, sid);
+}
+
+function openStagePhotoModal(oid, sid) {
+  const photos = (objDocs || []).filter(d => Number(d.object_id) === Number(oid) && String(d.title || '').startsWith(`[STAGE:${sid}]`));
+  const grid = photos.map(p => `<div style="position:relative;">
+    <img src="${p.url}" style="width:100%;height:110px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;">
+    <button type="button" onclick="delStagePhoto(${p.id}, ${oid}, ${sid})" class="btn-sm btn-red" style="position:absolute;top:4px;right:4px;padding:2px 6px;">✕</button>
+  </div>`).join('');
+
+  openModal(`<h3>📸 Фотоотчёт по этапу (${photos.length})</h3>
+    <div class="row" style="margin-bottom:10px;">
+      <label class="btn-green" style="flex:1;text-align:center;padding:10px;border-radius:12px;font-weight:bold;cursor:pointer;margin:0;color:#fff;">📷 Сфоткать<input id="st-cam-inp" type="file" accept="image/*" capture="environment" class="hidden" onchange="compressAndSaveStagePhoto(${oid}, ${sid}, 'st-cam-inp')"></label>
+      <label class="btn-purple" style="flex:1;text-align:center;padding:10px;border-radius:12px;font-weight:bold;cursor:pointer;margin:0;color:#fff;">🖼️ Из галереи<input id="st-gal-inp" type="file" accept="image/*" multiple class="hidden" onchange="compressAndSaveStagePhoto(${oid}, ${sid}, 'st-gal-inp')"></label>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:48vh;overflow-y:auto;">${grid || '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:16px;font-size:12px;">Фотографий пока нет</div>'}</div>
+    <button type="button" onclick="closeModal()" class="btn-dark" style="margin-top:10px;">Готово</button>`);
 }
 
 function openPayModal(empId) {

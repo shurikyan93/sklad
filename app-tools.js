@@ -8,25 +8,30 @@ function setToolFilter(f) {
 async function uploadToolPhoto(inpId) {
   const inp = document.getElementById(inpId);
   if (!inp || !inp.files || !inp.files.length) return null;
-  const rawFile = inp.files.item(0);
-  const blob = await new Promise(resolve => {
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, 1200 / img.width);
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * scale);
-      c.height = Math.round(img.height * scale);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      c.toBlob(b => resolve(b || rawFile), 'image/jpeg', 0.8);
-    };
-    img.onerror = () => resolve(rawFile);
-    img.src = URL.createObjectURL(rawFile);
-  });
-  const fn = Date.now() + '_' + Math.random().toString(36).slice(2, 7) + '.jpg';
-  const res = await fetch(`${SB_URL}/storage/v1/object/tool-photos/${fn}`, {
-    method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'image/jpeg' }, body: blob
-  });
-  return res.ok ? `${SB_URL}/storage/v1/object/public/tool-photos/${fn}` : null;
+  try {
+    const rawFile = inp.files.item(0);
+    const blob = await new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1200 / img.width);
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(b => resolve(b || rawFile), 'image/jpeg', 0.8);
+      };
+      img.onerror = () => resolve(rawFile);
+      img.src = URL.createObjectURL(rawFile);
+    });
+    const fn = Date.now() + '_' + Math.random().toString(36).slice(2, 7) + '.jpg';
+    const res = await fetch(`${SB_URL}/storage/v1/object/tool-photos/${fn}`, {
+      method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'image/jpeg' }, body: blob
+    });
+    return res.ok ? `${SB_URL}/storage/v1/object/public/tool-photos/${fn}` : null;
+  } catch (e) {
+    console.warn('Фото не загружено:', e);
+    return null;
+  }
 }
 
 function showToolTab(t) {

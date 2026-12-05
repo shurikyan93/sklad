@@ -30,17 +30,40 @@ function getStageStatus(s) {
 function getObjStatus(oid) {
   const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
   if (!oStages.length) return 'work';
-  return oStages.every(s => getStageStatus(s) === 'done') ? 'done' : 'work';
+  if (oStages.some(s => getStageStatus(s) === 'work')) return 'work';
+  if (oStages.some(s => getStageStatus(s) === 'wait_pay')) return 'wait_pay';
+  return 'done';
+}
+
+function getObjLastTs(oid) {
+  const o = objs.find(x => Number(x.id) === Number(oid));
+  let maxTs = o && o.created_at ? new Date(o.created_at).getTime() : Number(oid) * 1000;
+  const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
+  const stIds = new Set(oStages.map(s => Number(s.id)));
+  oStages.forEach(s => { if (s.created_at) maxTs = Math.max(maxTs, new Date(s.created_at).getTime()); });
+  stageItems.filter(i => stIds.has(Number(i.stage_id))).forEach(i => { if (i.created_at) maxTs = Math.max(maxTs, new Date(i.created_at).getTime()); });
+  stagePays.filter(p => Number(p.object_id) === Number(oid) || stIds.has(Number(p.stage_id))).forEach(p => { if (p.created_at) maxTs = Math.max(maxTs, new Date(p.created_at).getTime()); });
+  wLogs.filter(w => Number(w.object_id) === Number(oid) || stIds.has(Number(w.stage_id))).forEach(w => { if (w.created_at) maxTs = Math.max(maxTs, new Date(w.created_at).getTime()); });
+  return maxTs;
 }
 
 function renderProjList() {
-  const stNames = { work: 'В работе', done: 'Завершён' };
+  const stNames = { work: 'В работе', wait_pay: 'Ждёт оплаты', done: 'Завершён' };
+  const stOrder = { work: 1, wait_pay: 2, done: 3 };
   const q = (document.getElementById('p-search')?.value || '').trim().toLowerCase();
   const isStaff = user && (user.role === 'admin' || user.role === 'foreman');
   const fab = document.getElementById('fab-add-obj');
   if (fab) fab.classList.toggle('hidden', !isStaff);
 
-  const list = objs.filter(o => o.id !== 1).filter(o => (projFilter === 'all' || getObjStatus(o.id) === projFilter) && (!q || o.name.toLowerCase().includes(q) || (o.address || '').toLowerCase().includes(q)));
+  const list = objs.filter(o => o.id !== 1)
+    .filter(o => (projFilter === 'all' || getObjStatus(o.id) === projFilter) && (!q || o.name.toLowerCase().includes(q) || (o.address || '').toLowerCase().includes(q)))
+    .sort((a, b) => {
+      const sa = stOrder[getObjStatus(a.id)] || 9;
+      const sb = stOrder[getObjStatus(b.id)] || 9;
+      if (sa !== sb) return sa - sb;
+      return getObjLastTs(b.id) - getObjLastTs(a.id);
+    });
+
   document.getElementById('p-list').innerHTML = list.map(o => {
     const st = getObjStatus(o.id);
     const oStages = stages.filter(s => Number(s.object_id) === Number(o.id));
@@ -771,15 +794,52 @@ function openStageMatsModal() {
 
 async function saveStageMatsFromModal() { await addStageMatItem(); closeModal(); }
 
+function openStageMatsModal() {
+  stageMatCart = [];
+  const isWorker = user.role === 'worker', markupPct = getMatMarkupPct();
+  const hasTools = typeof getFeatures === 'function' ? !!getFeatures().tools : true;
+  const availCons = hasTools ? cons.filter(c => Number(c.qty || 0) > 0) : [];
+  const firstP = availCons.length ? (Number(availCons[0].price) || 0) : 0;
+  const firstCP = firstP ? Math.round(firstP * (1 + markupPct / 100)) : 0;
+  const unitOpts = typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option><option value="м">м</option><option value="уп">уп</option><option value="компл">компл</option><option value="кг">кг</option><option value="л">л</option>';
+
+  openModal(`<div class="row" style="justify-content:space-between;margin-bottom:6px;"><h3 style="margin:0;">📦 Материалы</h3>${!isWorker ? `<div class="row" style="gap:4px;"><small style="color:#64748b;">Наценка %:</small><input type="number" step="any" min="0" value="${markupPct}" onchange="setMatMarkupPct(this.value)" style="width:56px;margin:0;padding:4px 6px;font-size:12px;text-align:center;"></div>` : ''}</div>
+    <select id="st-m-mode" onchange="onStageMatModeChange()" style="${!hasTools ? 'display:none;' : ''}">
+      ${hasTools ? `<option value="stock">Со склада (в наличии: ${availCons.length} поз.)</option>` : ''}
+      <option value="manual" ${!hasTools ? 'selected' : ''}>Вручную (с чека / накладной)</option>
+    </select>
+    <div id="st-m-stock-box" class="${!hasTools ? 'hidden' : ''}"><select id="st-m-sel" onchange="onStageStockMatChange()">${availCons.length ? availCons.map(c => `<option value="${c.id}">${c.name} (ост: ${c.qty} ${c.unit || 'шт'})</option>`).join('') : '<option value="">На складе нет материалов в наличии</option>'}</select></div>
+    <div id="st-m-manual-box" class="${hasTools ? 'hidden' : ''}">
+      <input id="st-m-name" placeholder="Название материала">
+      <div class="row" style="gap:6px;"><select id="st-m-unit" style="margin:0;flex:1;">${unitOpts}</select><button type="button" onclick="addNewUnitPrompt('st-m-unit')" class="btn-sm btn-dark" style="margin:0;padding:10px 12px;" title="Добавить свою ед. изм.">+</button></div>
+    </div>
+    <div class="row" style="align-items:flex-end;margin-top:6px;">
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Количество:</small><input id="st-m-qty" type="number" step="any" placeholder="0" style="margin:2px 0 0;"></div>
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Закупка за ед., ₽:</small><input id="st-m-price" type="number" step="any" value="${firstP || ''}" placeholder="0" oninput="if(document.getElementById('st-m-cprice')) document.getElementById('st-m-cprice').value = this.value ? Math.round(Number(this.value)*(1+getMatMarkupPct()/100)) : ''" style="margin:2px 0 0;"></div>
+    </div>
+    ${!isWorker ? `<div style="margin-top:6px;"><small style="color:#64748b;font-size:11px;">Цена для заказчика за ед., ₽:</small><input id="st-m-cprice" type="number" step="any" value="${firstCP || ''}" placeholder="0" style="margin:2px 0 6px;"></div>` : ''}
+    <button type="button" onclick="addStageMatToCart()" class="btn-sm btn-amber" style="width:100%;margin-bottom:8px;">➕ В список материалов</button>
+    <div id="st-m-cart" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;max-height:140px;overflow-y:auto;"></div>
+    <div class="row"><button id="st-m-submit" onclick="saveStageMatsFromModal()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  renderStageMatCart();
+}
+
+async function saveStageMatsFromModal() { await addStageMatItem(); closeModal(); }
+
 function openStagePayModal() {
   const todayIso = new Date().toISOString().slice(0, 10);
+  const items = stageItems.filter(i => Number(i.stage_id) === Number(curStageId) && i.estimate_type === 'fact');
+  const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+  const paidSum = stagePays.filter(p => Number(p.stage_id) === Number(curStageId)).reduce((a, b) => a + Number(b.amount || 0), 0);
+  const rest = Math.max(0, Math.round((totalClient - paidSum) * 100) / 100);
   openModal(`<h3>💵 Оплата от заказчика</h3>
-    <div class="row"><input id="st-pay-amt" type="number" step="any" placeholder="Сумма, ₽"><input id="st-pay-date" type="date" value="${todayIso}"></div>
+    <div class="row"><input id="st-pay-amt" type="number" step="any" value="${rest || ''}" placeholder="Сумма, ₽"><input id="st-pay-date" type="date" value="${todayIso}"></div>
     <input id="st-pay-note" placeholder="Комментарий">
     <div class="row"><button onclick="saveStagePayFromModal()" class="btn-green">Внести оплату</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
 async function saveStagePayFromModal() { await addStagePay(); closeModal(); }
+
 function renderStageDetail() {
   const s = stages.find(x => Number(x.id) === Number(curStageId)), o = objs.find(x => Number(x.id) === Number(curObjId));
   if (!s || !o) return backToObjList();
@@ -791,7 +851,6 @@ function renderStageDetail() {
   const pays = stagePays.filter(p => Number(p.stage_id) === Number(s.id));
   const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const totalCost = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
-  const totalWorker = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
   const paidSum = pays.reduce((a, b) => a + Number(b.amount || 0), 0);
   const diff = totalClient - paidSum;
   const balHtml = diff < 0
@@ -800,14 +859,20 @@ function renderStageDetail() {
 
   const marginVal = totalClient - totalCost;
   const marginPct = totalClient > 0 ? Math.round((marginVal / totalClient) * 100) : 0;
-  const stageShiftSum = wLogs.filter(w => Number(w.stage_id) === Number(s.id) && w.unit === 'смена').reduce((a, b) => a + Number(b.total || 0), 0);
-  const premReserve = totalWorker - stageShiftSum;
 
-  const infoBanner = (!isWorker && curEstType === 'fact')
-    ? `<div style="font-size:12px;margin-top:6px;padding:6px 8px;border-radius:8px;background:${premReserve >= 0 ? '#ecfdf5' : '#fff1f2'};color:${premReserve >= 0 ? '#065f46' : '#9f1239'};">📊 Сметная ЗП: <strong>${totalWorker.toLocaleString('ru-RU')} ₽</strong> vs Оклад смен: <strong>${stageShiftSum.toLocaleString('ru-RU')} ₽</strong> → Резерв премии: <strong>${premReserve >= 0 ? '+' : ''}${premReserve.toLocaleString('ru-RU')} ₽</strong></div>`
-    : (!isWorker && curEstType === 'prelim')
-      ? `<div style="font-size:12px;margin-top:6px;padding:6px 8px;border-radius:8px;background:#eff6ff;color:#1e40af;">💰 Себестоимость КП: <strong>${totalCost.toLocaleString('ru-RU')} ₽</strong> · Ваша маржа: <strong style="color:${marginVal >= 0 ? '#059669' : '#e11d48'};">${marginVal >= 0 ? '+' : ''}${marginVal.toLocaleString('ru-RU')} ₽ (${marginPct}%)</strong></div>`
-      : '';
+  const infoBanner = (!isWorker && curEstType === 'prelim')
+    ? `<div style="font-size:12px;margin-top:6px;padding:6px 8px;border-radius:8px;background:#eff6ff;color:#1e40af;">💰 Себестоимость КП: <strong>${totalCost.toLocaleString('ru-RU')} ₽</strong> · Ваша маржа: <strong style="color:${marginVal >= 0 ? '#059669' : '#e11d48'};">${marginVal >= 0 ? '+' : ''}${marginVal.toLocaleString('ru-RU')} ₽ (${marginPct}%)</strong></div>`
+    : '';
+
+  const stagePhotos = (objDocs || []).filter(d => Number(d.object_id) === Number(o.id) && String(d.title || '').startsWith(`[STAGE:${s.id}]`));
+  const photosStrip = stagePhotos.length
+    ? `<div style="display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:4px;">${stagePhotos.map(p => `<img src="${p.url}" onclick="openModal('<img src=\\'${p.url}\\' style=\\'width:100%;border-radius:10px;\\'><button onclick=\\'closeModal()\\' class=\\'btn-dark\\' style=\\'margin-top:8px;\\'>Закрыть</button>')" style="width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;flex-shrink:0;cursor:pointer;">`).join('')}</div>`
+    : '';
+
+  const photoBtnHtml = `<div style="margin-top:8px;">
+    <button type="button" onclick="openStagePhotoModal(${o.id}, ${s.id})" class="btn-sm btn-dark" style="width:100%;padding:8px;">📸 Фотоотчёт по этапу (${stagePhotos.length})</button>
+    ${photosStrip}
+  </div>`;
 
   const modeSwitcher = !isWorker ? `
     <div style="background:#e2e8f0;padding:4px;border-radius:12px;display:flex;gap:4px;margin-bottom:8px;">
@@ -815,8 +880,8 @@ function renderStageDetail() {
       <button onclick="setEstTab('prelim')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;background:${curEstType === 'prelim' ? '#2563eb' : 'transparent'};color:${curEstType === 'prelim' ? '#fff' : '#475569'};">📋 КП (предвар.)</button>
     </div>
     <div class="row" style="margin-bottom:8px;"><button onclick="exportStagePDF('fact')" class="btn-sm btn-purple" style="flex:1;">📄 Отчёт в PDF</button><button onclick="exportStagePDF('prelim')" class="btn-sm btn-amber" style="flex:1;">📄 КП в PDF</button></div>
-    <div style="font-size:13px;background:#f8fafc;padding:8px;border-radius:10px;">Итого клиенту: <strong>${totalClient.toLocaleString('ru-RU')} ₽</strong> · Оплачено: <strong style="color:#059669;">${paidSum.toLocaleString('ru-RU')} ₽</strong> · ${balHtml}${infoBanner}</div>`
-    : `<div style="font-size:13px;background:#f0fdf4;padding:8px;border-radius:10px;color:#065f46;">📑 Объёмы работ и материалов по этапу</div>`;
+    <div style="font-size:13px;background:#f8fafc;padding:8px;border-radius:10px;">Итого клиенту: <strong>${totalClient.toLocaleString('ru-RU')} ₽</strong> · Оплачено: <strong style="color:#059669;">${paidSum.toLocaleString('ru-RU')} ₽</strong> · ${balHtml}${infoBanner}</div>${photoBtnHtml}`
+    : `<div style="font-size:13px;background:#f0fdf4;padding:8px;border-radius:10px;color:#065f46;">📑 Объёмы работ и материалов по этапу</div>${photoBtnHtml}`;
 
   const wSumClient = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const mSumClient = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);

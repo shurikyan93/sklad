@@ -784,11 +784,19 @@ async function finishInv() {
   await refresh();
   showToolTab('logs');
 }
+function canManageSupply() {
+  if (!user) return false;
+  if (user.role === 'admin' || user.role === 'foreman') return true;
+  const p = typeof getEmpPerms === 'function' ? getEmpPerms(user) : {};
+  return user.job_title === 'Снабженец' || (!!p.tools && !p.shifts && !p.price);
+}
+
 function openSupplyModal() {
   const reqs = (tLogs || []).filter(l => l.action === 'Заявка на закупку');
   const active = reqs.filter(l => !String(l.comment || '').startsWith('[КУПЛЕНО]'));
   const done = reqs.filter(l => String(l.comment || '').startsWith('[КУПЛЕНО]')).slice(0, 10);
   const isCreator = user.role === 'admin' || user.role === 'foreman';
+  const canBuy = canManageSupply();
 
   const objOpts = `<option value="1">📦 На склад (общий запас)</option><option value="0">🧰 Покупка инструмента</option>` +
     objs.filter(o => o.id !== 1).map(o => `<option value="${o.id}">🏗️ Объект: ${o.name}</option>`).join('');
@@ -796,21 +804,23 @@ function openSupplyModal() {
   const createHtml = isCreator ? `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-bottom:10px;">
     <strong style="font-size:12px;color:#1e293b;display:block;margin-bottom:4px;">➕ Новая заявка снабженцу:</strong>
     <select id="sup-target" style="margin-bottom:6px;">${objOpts}</select>
-    <input id="sup-text" placeholder="Что купить и сколько (напр. Кабель 3х2.5 — 200 м, Автоматы 16А — 10 шт)" style="margin-bottom:6px;">
+    <input id="sup-text" placeholder="Что купить и сколько (напр. Перфоратор или Кабель 3х2.5 — 200 м)" style="margin-bottom:6px;">
     <button type="button" onclick="addSupplyReq()" class="btn-green" style="margin:0;">Отправить заявку</button>
   </div>` : '';
 
   const activeHtml = active.map(r => {
+    const isToolReq = Number(r.object_id) === 0 || String(r.comment || '').startsWith('[ИНСТРУМЕНТ]');
     const ob = objs.find(o => Number(o.id) === Number(r.object_id));
     const em = emps.find(e => Number(e.id) === Number(r.employee_id));
-    const targetLbl = Number(r.object_id) === 0 ? '🧰 Инструмент' : (ob && ob.id !== 1 ? '🏗️ ' + ob.name : '📦 На склад');
+    const targetLbl = isToolReq ? '🧰 Инструмент' : (ob && ob.id !== 1 ? '🏗️ ' + ob.name : '📦 На склад');
+    const cleanText = String(r.comment || '').replace('[ИНСТРУМЕНТ] ', '');
     const dt = r.created_at ? new Date(r.created_at).toLocaleDateString('ru-RU') : '';
     return `<div class="list-row" style="align-items:flex-start;gap:8px;padding:8px 2px;">
       <div style="flex:1;min-width:0;font-size:12px;">
         <span class="badge work" style="font-size:10px;">${targetLbl}</span> <small style="color:#64748b;">${dt}${em ? ' · ' + em.name : ''}</small><br>
-        <strong style="font-size:13px;display:block;margin-top:3px;">${r.comment || ''}</strong>
+        <strong style="font-size:13px;display:block;margin-top:3px;">${cleanText}</strong>
       </div>
-      <button type="button" onclick="doneSupplyReq(${r.id})" class="btn-sm btn-green" style="width:auto;margin:0;white-space:nowrap;">✅ Куплено</button>
+      ${canBuy ? `<button type="button" onclick="openSupplyBuyModal(${r.id})" class="btn-sm btn-green" style="width:auto;margin:0;white-space:nowrap;">✅ Куплено</button>` : ''}
     </div>`;
   }).join('') || '<div style="text-align:center;color:#94a3b8;font-size:12px;padding:10px;">Активных заявок на закупку нет</div>';
 
@@ -820,18 +830,118 @@ function openSupplyModal() {
 }
 
 async function addSupplyReq() {
-  const target = Number(document.getElementById('sup-target')?.value ?? 1);
+  const rawTarget = Number(document.getElementById('sup-target')?.value ?? 1);
   const txt = document.getElementById('sup-text')?.value.trim();
   if (!txt) return alert('Напишите, что нужно закупить');
-  await api('logs', 'POST', { employee_id: user.id, action: 'Заявка на закупку', object_id: target, comment: txt, created_at: new Date().toISOString() });
+  const isTool = rawTarget === 0;
+  await api('logs', 'POST', {
+    employee_id: user.id,
+    action: 'Заявка на закупку',
+    object_id: isTool ? 1 : rawTarget,
+    comment: isTool ? `[ИНСТРУМЕНТ] ${txt}` : txt,
+    created_at: new Date().toISOString()
+  });
   await refresh();
   openSupplyModal();
 }
-
-async function doneSupplyReq(id) {
+function openSupplyBuyModal(id) {
   const r = (tLogs || []).find(x => Number(x.id) === Number(id));
   if (!r) return;
-  const doneTxt = `[КУПЛЕНО] ${r.comment || ''} (${user.name})`;
+  const isTool = String(r.comment || '').startsWith('[ИНСТРУМЕНТ]');
+  const cleanName = String(r.comment || '').replace('[ИНСТРУМЕНТ] ', '');
+  const unitOpts = typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option><option value="м">м</option><option value="уп">уп</option><option value="компл">компл</option>';
+  const oStages = !isTool && Number(r.object_id) > 1 ? stages.filter(s => Number(s.object_id) === Number(r.object_id)) : [];
+  const stageSel = oStages.length ? `<label style="font-size:11px;color:#64748b;">Сразу списать в этап объекта:</label><select id="sb-stage"><option value="0">Оставить на складе</option>${oStages.map(s => `<option value="${s.id}" selected>🏗️ В этап: ${s.name}</option>`).join('')}</select>` : '';
+
+  openModal(`<h3>✅ Оприходовать закупку</h3>
+    <p style="font-size:12px;color:#64748b;margin-bottom:6px;">Заявка: <strong>${cleanName}</strong></p>
+    <input id="sb-name" value="${cleanName}" placeholder="Точное наименование по чеку">
+    <div class="row" style="gap:6px;">
+      <input id="sb-qty" type="number" step="any" value="1" placeholder="Кол-во" style="margin:0;flex:1;">
+      ${!isTool ? `<select id="sb-unit" style="margin:0;width:85px;">${unitOpts}</select>` : ''}
+      <input id="sb-price" type="number" step="any" placeholder="Цена за 1 ед., ₽" style="margin:0;flex:1;">
+    </div>
+    ${stageSel}
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-top:8px;">
+      <label style="font-size:12px;color:#334155;font-weight:bold;display:block;margin-bottom:4px;">🧾 Чек (фото или QR):</label>
+      <div class="row" style="gap:6px;">
+        <label class="btn-sm btn-dark" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">📷 Фото чека<input id="sb-receipt" type="file" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('sb-rc-st').textContent='✅ Фото чека прикреплено'"></label>
+        <button type="button" onclick="scanSupplyReceiptQR()" class="btn-sm btn-purple" style="flex:1;padding:8px;">🔍 QR чека</button>
+      </div>
+      <div id="sb-rc-st" style="font-size:11px;color:#059669;margin-top:4px;"></div>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <button id="btn-sb-ok" onclick="confirmSupplyBuy(${id}, ${isTool})" class="btn-green">Провести закупку</button>
+      <button onclick="openSupplyModal()" class="btn-red">Назад</button>
+    </div>`);
+}
+
+function scanSupplyReceiptQR() {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment';
+  inp.onchange = () => {
+    if (!inp.files || !inp.files[0] || typeof jsQR === 'undefined') return;
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const idata = ctx.getImageData(0, 0, c.width, c.height);
+      const code = jsQR(idata.data, c.width, c.height);
+      if (code && code.data) {
+        const m = code.data.match(/[?&]s=([0-9.]+)/);
+        const qty = Number(document.getElementById('sb-qty')?.value) || 1;
+        if (m && document.getElementById('sb-price')) {
+          document.getElementById('sb-price').value = Math.round((Number(m[1]) / qty) * 100) / 100;
+        }
+        document.getElementById('sb-rc-st').textContent = '✅ QR чека считан: ' + (m ? m[1] + ' ₽' : code.data.slice(0, 30));
+      } else {
+        alert('QR-код на фото не распознан, введите цену вручную');
+      }
+    };
+    img.src = URL.createObjectURL(inp.files[0]);
+  };
+  inp.click();
+}
+
+async function confirmSupplyBuy(id, isTool) {
+  const r = (tLogs || []).find(x => Number(x.id) === Number(id));
+  if (!r) return;
+  const name = document.getElementById('sb-name')?.value.trim();
+  const qty = Number(document.getElementById('sb-qty')?.value) || 1;
+  const unit = document.getElementById('sb-unit')?.value || 'шт';
+  const price = Number(document.getElementById('sb-price')?.value) || 0;
+  const sid = Number(document.getElementById('sb-stage')?.value || 0);
+  if (!name) return alert('Укажите наименование');
+
+  const btn = document.getElementById('btn-sb-ok');
+  if (btn) { btn.disabled = true; btn.textContent = 'Сохранение...'; }
+  const receiptPhoto = await uploadToolPhoto('sb-receipt');
+
+  if (isTool) {
+    const created = await api('tools', 'POST', { name, purchase_date: new Date().toISOString().slice(0, 10), price: price || null, photo_url: receiptPhoto, status: 'stock', object_id: 1 });
+    const item = Array.isArray(created) ? created[0] : created;
+    if (item) await api('tools?id=eq.' + item.id, 'PATCH', { inv_number: String(item.id).padStart(3, '0') });
+  } else {
+    const existing = cons.find(c => c.name.trim().toLowerCase() === name.toLowerCase() && (c.unit || 'шт') === unit);
+    const addToStock = sid > 0 ? 0 : qty;
+    if (existing) {
+      await api('consumables?id=eq.' + existing.id, 'PATCH', { qty: Number(existing.qty || 0) + addToStock, price: price || existing.price });
+    } else if (addToStock > 0) {
+      await api('consumables', 'POST', { name, qty: addToStock, unit, price });
+    }
+    if (sid > 0) {
+      const markup = typeof getMatMarkupPct === 'function' ? getMatMarkupPct() : 20;
+      const clientP = price ? Math.round(price * (1 + markup / 100)) : 0;
+      await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'mat', name, unit, qty, cost_price: price, client_price: clientP });
+    }
+    if (receiptPhoto && Number(r.object_id) > 1) {
+      await api('object_docs', 'POST', { object_id: Number(r.object_id), title: `🧾 Чек закупки: ${name}`, url: receiptPhoto });
+    }
+  }
+
+  const doneTxt = `[КУПЛЕНО] ${name} (${qty} ${isTool ? 'шт' : unit}${price ? ', ' + price + ' ₽' : ''}) — ${user.name}`;
   await api(`logs?id=eq.${id}`, 'PATCH', { comment: doneTxt.slice(0, 250) });
   await refresh();
   openSupplyModal();

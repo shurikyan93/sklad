@@ -327,6 +327,16 @@ async function addTool() {
   closeModal(); await refresh();
 }
 
+function onConsObjChange() {
+  const oid = Number(document.getElementById('cs-obj')?.value || 0);
+  const stSel = document.getElementById('cs-stage');
+  if (!stSel) return;
+  const oStages = stages.filter(s => Number(s.object_id) === oid);
+  stSel.innerHTML = oStages.length
+    ? oStages.map(s => `<option value="${s.id}">${s.name}</option>`).join('')
+    : '<option value="0">Без привязки к этапу</option>';
+}
+
 function openConsCard(id) {
   const c = cons.find(x => x.id === id);
   if (!c) return;
@@ -336,7 +346,8 @@ function openConsCard(id) {
     <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong>${c.name}</strong><button onclick="closeModal()" class="btn-sm" style="background:#e2e8f0;color:#000;">✕</button></div>
     <p style="font-size:13px;color:#64748b;margin-bottom:10px;">Остаток на складе: <strong>${c.qty} ${c.unit || 'шт'}</strong></p>
     <input id="cs-qty" type="number" step="any" value="1">
-    <select id="cs-obj">${objOpt}</select>
+    <select id="cs-obj" onchange="onConsObjChange()">${objOpt}</select>
+    <select id="cs-stage"></select>
     <button onclick="consTake(${id})" class="btn-green">Переместить / списать на объект</button>
     ${isStaff ? `<div class="row" style="margin-top:8px;">
       <button onclick="consAddQty(${id})" class="btn-amber" style="flex:1;">+ Пополнить</button>
@@ -344,6 +355,7 @@ function openConsCard(id) {
       <button onclick="consDel(${id})" class="btn-red btn-sm">🗑️</button>
     </div>` : ''}
   `);
+  onConsObjChange();
 }
 
 function editConsModal(id) {
@@ -369,11 +381,22 @@ async function saveCons(id) {
 }
 
 async function consTake(id) {
-  const c = cons.find(x => x.id === id), val = Number(document.getElementById('cs-qty').value), oid = Number(document.getElementById('cs-obj').value) || 1;
+  const c = cons.find(x => x.id === id);
+  const val = Number(document.getElementById('cs-qty').value);
+  const oid = Number(document.getElementById('cs-obj').value) || 1;
+  const sid = Number(document.getElementById('cs-stage')?.value || 0);
   if (val <= 0 || val > Number(c.qty)) return alert('Недостаточно на складе!');
   await api('consumables?id=eq.' + id, 'PATCH', { qty: Number(c.qty) - val });
-  await api('logs', 'POST', { employee_id: user.id, action: `Переместил со склада на объект: ${c.name}`, object_id: oid, comment: `${val} ${c.unit || 'шт'}`, created_at: new Date().toISOString() });
-  closeModal(); await refresh();
+  const costP = Number(c.price || 0);
+  const markup = typeof getMatMarkupPct === 'function' ? getMatMarkupPct() : 20;
+  const clientP = costP ? Math.round(costP * (1 + markup / 100)) : 0;
+  const stObj = stages.find(s => Number(s.id) === sid);
+  if (sid > 0) {
+    await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'mat', name: c.name, unit: c.unit || 'шт', qty: val, cost_price: costP, client_price: clientP });
+  }
+  await api('logs', 'POST', { employee_id: user.id, action: `Списал со склада: ${c.name}`, object_id: oid, comment: `${val} ${c.unit || 'шт'}${stObj ? ' · Этап: ' + stObj.name : ''}`, created_at: new Date().toISOString() });
+  closeModal();
+  await refresh();
 }
 
 async function consAddQty(id) {
@@ -391,14 +414,19 @@ async function consDel(id) {
 }
 
 function openAddConsModal() {
+  const unitOpts = typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option><option value="м">м</option><option value="уп">уп</option><option value="рул">рул</option><option value="компл">компл</option><option value="кг">кг</option><option value="л">л</option>';
   openModal(`<h3>📦 Поступление / новый расходник</h3>
     <input id="c-name" placeholder="Название (напр. Кабель ВВГнг 3x2.5)">
-    <div class="row"><input id="c-qty" type="number" step="any" placeholder="Кол-во"><input id="c-unit" placeholder="Ед. (м, шт, бухта)"></div>
-    <input id="c-price" type="number" step="any" placeholder="Цена за 1 ед., ₽">
+    <div class="row" style="gap:6px;">
+      <input id="c-qty" type="number" step="any" placeholder="Кол-во" style="margin:0;flex:1;">
+      <select id="c-unit" style="margin:0;width:95px;">${unitOpts}</select>
+      <button type="button" onclick="addNewUnitPrompt('c-unit')" class="btn-sm btn-dark" style="margin:0;padding:10px 12px;" title="Добавить свою ед. изм.">+</button>
+    </div>
+    <input id="c-price" type="number" step="any" placeholder="Цена за 1 ед., ₽" style="margin-top:8px;">
     <div class="row"><button onclick="addCons()" class="btn-green">Добавить на склад</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>
     <div class="row" style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;">
       <button onclick="downloadConsTemplate()" class="btn-sm btn-amber" style="flex:1;">📥 Шаблон Excel</button>
-      <label class="btn-sm btn-dark" style="flex:1;text-align:center;cursor:pointer;border-radius:10px;">📤 Загрузить Excel<input type="file" accept=".xlsx,.xls" class="hidden" onchange="importConsExcel(this)"></label>
+      <label class="btn-sm btn-dark" style="color:#fff;flex:1;text-align:center;cursor:pointer;border-radius:10px;">📤 Загрузить Excel<input type="file" accept=".xlsx,.xls" class="hidden" onchange="importConsExcel(this)"></label>
     </div>`);
 }
 

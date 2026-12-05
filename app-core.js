@@ -184,14 +184,22 @@ function openHub() {
   document.getElementById('hub-screen').classList.remove('hidden');
   document.getElementById('hub-user').textContent = user.name;
   const uPerms = typeof getEmpPerms === 'function' ? getEmpPerms(user) : {};
-  document.getElementById('hub-role').textContent = user.job_title || roleName(user.role);
-  document.getElementById('hub-tools-btn')?.classList.toggle('hidden', uPerms.tools === false);
-  const isAdmin = user.role === 'admin', isForeman = user.role === 'foreman', isWorker = user.role === 'worker';
-  document.getElementById('hub-proj-btn')?.classList.toggle('hidden', isWorker && !uPerms.docs);
-  document.getElementById('hub-overhead-btn').classList.toggle('hidden', !isAdmin);
-  document.getElementById('hub-reports-btn').classList.toggle('hidden', !isAdmin);
-  document.getElementById('hub-ref-btn').classList.toggle('hidden', !isAdmin);
-  document.getElementById('hub-proj-sub').textContent = isWorker ? 'Фактически выполненные работы и материалы по этапам' : 'Этапы работ, КП/Отчёт в PDF, чеки и оплаты';
+const feat = getFeatures();
+const isAdmin = user.role === 'admin', isForeman = user.role === 'foreman', isWorker = user.role === 'worker';
+
+const roleEl = document.getElementById('hub-role');
+if (roleEl) {
+  roleEl.innerHTML = isAdmin
+    ? `${user.job_title || roleName(user.role)} · <span onclick="openFeaturesModal()" style="cursor:pointer;text-decoration:underline;color:#38bdf8;">⚙️ Настройки</span>`
+    : (user.job_title || roleName(user.role));
+}
+
+document.getElementById('hub-tools-btn')?.classList.toggle('hidden', uPerms.tools === false || !feat.tools);
+document.getElementById('hub-proj-btn')?.classList.toggle('hidden', isWorker && !uPerms.docs);
+document.getElementById('hub-salary-btn')?.classList.toggle('hidden', !feat.salary);
+document.getElementById('hub-overhead-btn')?.classList.toggle('hidden', !isAdmin || !feat.overhead);
+document.getElementById('hub-reports-btn')?.classList.toggle('hidden', !isAdmin || !feat.reports);
+document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (!feat.salary && !feat.price));
 
   const statsEl = document.getElementById('admin-hub-stats');
   if (isAdmin) {
@@ -251,7 +259,7 @@ function openHub() {
       <div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг по ЗП ➔</small><strong style="font-size:14px;color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">В работе ➔</small><strong style="font-size:14px;">${activeObjsList.length} об.</strong></div>
       <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад${openSupplyCnt ? ` · 🛒 ${openSupplyCnt}` : ''} ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>
-      <div style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:7px 9px;border-radius:10px;">
+      <div class="${!feat.kpi ? 'hidden' : ''}" style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:7px 9px;border-radius:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
           <span style="font-size:11px;color:#cbd5e1;font-weight:bold;">📅 ${periodTitle}</span>
           <div style="display:flex;gap:4px;">

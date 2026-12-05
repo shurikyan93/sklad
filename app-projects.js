@@ -858,7 +858,7 @@ function toggleWorkerWorkMode() {
   const m = document.getElementById('sw-mode')?.value || 'shift';
   document.getElementById('sw-shift-box')?.classList.toggle('hidden', m !== 'shift');
   document.getElementById('sw-piece-box')?.classList.toggle('hidden', m === 'shift');
-  if (m === 'shift' && typeof renderWorkerShiftCalendar === 'function') renderWorkerShiftCalendar();
+  if (m === 'shift') renderWorkerShiftCal();
 }
 
 function changeWorkerShiftMonth(d) {
@@ -1030,7 +1030,7 @@ function openWorkerWorkModal() {
     <div class="row"><button id="sw-submit-btn" onclick="submitWorkerWork()" class="btn-green">Отправить на проверку</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   onWorkerObjChange();
   renderWorkerSheet();
-  if (typeof renderWorkerShiftCalendar === 'function') renderWorkerShiftCalendar();
+  renderWorkerShiftCal();
 }
 
 async function submitWorkerWork() {
@@ -1067,7 +1067,9 @@ async function submitWorkerWork() {
   const batchId = 'ORD-' + Date.now();
 
   for (const it of items) {
-    await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: it.name, unit: it.unit, qty: it.qty, rate: it.rate, total: it.qty * it.rate, comment: '', status: 'pending', batch_id: batchId });
+    const isRep = mode === 'report_only';
+const rRate = isRep ? 0 : it.rate;
+await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: it.name, unit: it.unit, qty: it.qty, rate: rRate, total: it.qty * rRate, comment: isRep ? 'В рамках оклада (только в отчёт)' : '', status: 'pending', batch_id: batchId });
     await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: it.name, unit: it.unit, qty: it.qty, cost_price: it.rate, client_price: it.cRate });
   }
 

@@ -529,17 +529,20 @@ function beepInv() {
 }
 
 function setScanMode(m) {
-  scanMode = m;
-  stopCam();
-  stopInvCam();
-  document.getElementById('scan-single-box').classList.toggle('hidden', m !== 'single');
-  document.getElementById('scan-inv-box').classList.toggle('hidden', m !== 'inv');
-  document.getElementById('sc-mode-single').style.opacity = m === 'single' ? '1' : '0.6';
-  document.getElementById('sc-mode-inv').style.opacity = m === 'inv' ? '1' : '0.6';
-  if (m === 'inv') {
-    loadInvState();
-    renderInvList();
+  const isSingle = m === 'single';
+  document.getElementById('scan-single-box')?.classList.toggle('hidden', !isSingle);
+  document.getElementById('scan-inv-box')?.classList.toggle('hidden', isSingle);
+  const b1 = document.getElementById('sc-mode-single');
+  const b2 = document.getElementById('sc-mode-inv');
+  if (b1 && b2) {
+    b1.style.cssText = isSingle
+      ? 'margin:0;padding:8px 6px;border-radius:10px;white-space:nowrap;background:#ffffff;color:#0f172a;font-weight:700;box-shadow:0 2px 6px rgba(15,23,42,0.12);'
+      : 'margin:0;padding:8px 6px;border-radius:10px;white-space:nowrap;background:transparent;color:#64748b;font-weight:500;box-shadow:none;';
+    b2.style.cssText = !isSingle
+      ? 'margin:0;padding:8px 6px;border-radius:10px;white-space:nowrap;background:#ffffff;color:#0f172a;font-weight:700;box-shadow:0 2px 6px rgba(15,23,42,0.12);'
+      : 'margin:0;padding:8px 6px;border-radius:10px;white-space:nowrap;background:transparent;color:#64748b;font-weight:500;box-shadow:none;';
   }
+  if (!isSingle && typeof renderInvList === 'function') renderInvList();
 }
 
 function changeInvScope() {

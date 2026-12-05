@@ -979,6 +979,7 @@ function renderWorkerSheet() {
   const btn = document.getElementById('sw-submit-btn');
   if (!box) return;
 
+  const isShift = (document.getElementById('sw-mode')?.value || 'shift') === 'shift';
   const cat = document.getElementById('sw-cat-filter')?.value || 'all';
   const q = (document.getElementById('sw-search')?.value || '').trim().toLowerCase();
 
@@ -992,10 +993,11 @@ function renderWorkerSheet() {
   box.innerHTML = list.map(w => {
     const val = workerQtyMap[w.id] || '';
     const activeBg = Number(val) > 0 ? 'background:#f0fdf4;' : '';
+    const subInfo = isShift ? `${w.unit || 'шт'}` : `${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ / ${w.unit || 'шт'}`;
     return `<div class="list-row" style="padding:6px 4px;gap:8px;${activeBg}">
       <div style="flex:1;min-width:0;font-size:12px;">
         <strong>${w.name}</strong><br>
-        <small style="color:#64748b;">${Number(w.rate || 0).toLocaleString('ru-RU')} ₽ / ${w.unit || 'шт'}</small>
+        <small style="color:#64748b;">${subInfo}</small>
       </div>
       <input type="number" step="any" min="0" value="${val}" placeholder="0" oninput="onWorkerSheetQty(${w.id}, this.value)" style="width:74px;margin:0;padding:6px 8px;text-align:center;font-weight:bold;">
     </div>`;
@@ -1004,7 +1006,7 @@ function renderWorkerSheet() {
   const customBox = document.getElementById('sw-custom-list');
   if (customBox) {
     customBox.innerHTML = workerCustomItems.map((it, idx) => `<div class="list-row" style="padding:5px 0;font-size:12px;">
-      <div><strong>✍️ ${it.name}</strong> (${it.qty} ${it.unit} × ${it.rate} ₽)</div>
+      <div><strong>✍️ ${it.name}</strong> (${it.qty} ${it.unit}${!isShift ? ` × ${it.rate} ₽` : ''})</div>
       <button type="button" onclick="removeWorkerCustom(${idx})" class="btn-sm btn-red" style="padding:2px 7px;">✕</button>
     </div>`).join('');
   }
@@ -1019,26 +1021,22 @@ function renderWorkerSheet() {
   });
   workerCustomItems.forEach(it => { if (it.qty > 0) { cnt++; total += it.qty * it.rate; } });
 
-  if (sumEl) sumEl.innerHTML = `Выбрано позиций: <strong>${cnt}</strong> · На сумму: <strong style="color:#059669;">${total.toLocaleString('ru-RU')} ₽</strong>`;
-  if (btn) btn.textContent = cnt > 0 ? `✅ Отправить наряд (${cnt} поз.)` : 'Отправить на проверку';
+  if (sumEl) {
+    sumEl.innerHTML = isShift
+      ? (cnt > 0 ? `Добавлено позиций в отчёт этапа: <strong>${cnt}</strong>` : '')
+      : `Выбрано позиций: <strong>${cnt}</strong> · На сумму: <strong style="color:#059669;">${total.toLocaleString('ru-RU')} ₽</strong>`;
+  }
+  if (btn) {
+    btn.textContent = isShift
+      ? 'Отправить смену на проверку'
+      : (cnt > 0 ? `✅ Отправить наряд (${cnt} поз.)` : 'Отправить на проверку');
+  }
 }
 
 function onWorkerSheetQty(id, val) {
   const n = Number(val);
   if (n > 0) workerQtyMap[id] = val; else delete workerQtyMap[id];
-  const sumEl = document.getElementById('sw-sheet-summary');
-  const btn = document.getElementById('sw-submit-btn');
-  let cnt = 0, total = 0;
-  Object.entries(workerQtyMap).forEach(([wid, q]) => {
-    const num = Number(q) || 0;
-    if (num > 0) {
-      const w = wTypes.find(x => Number(x.id) === Number(wid));
-      if (w) { cnt++; total += num * Number(w.rate || 0); }
-    }
-  });
-  workerCustomItems.forEach(it => { if (it.qty > 0) { cnt++; total += it.qty * it.rate; } });
-  if (sumEl) sumEl.innerHTML = `Выбрано позиций: <strong>${cnt}</strong> · На сумму: <strong style="color:#059669;">${total.toLocaleString('ru-RU')} ₽</strong>`;
-  if (btn) btn.textContent = cnt > 0 ? `✅ Отправить наряд (${cnt} поз.)` : 'Отправить на проверку';
+  renderWorkerSheet();
 }
 
 function addWorkerCustomItem() {
@@ -1113,20 +1111,8 @@ function openWorkerWorkModal() {
 async function submitWorkerWork() {
   const oid = Number(document.getElementById('sw-obj')?.value || 0);
   const sid = Number(document.getElementById('sw-stage')?.value || 0);
-  const mode = document.getElementById('sw-mode')?.value || 'piece';
+  const mode = document.getElementById('sw-mode')?.value || 'shift';
   if (!oid || !sid) return alert('Выберите объект и активный этап');
-
-  if (mode === 'shift') {
-    const daysList = Array.from(shiftSelectedDates).sort();
-    if (!daysList.length) return alert('Выберите хотя бы один день в календаре');
-    const rate = user.salary_type === 'day' ? Number(user.base_salary || 0) : 0;
-    const note = document.getElementById('sw-shift-note')?.value.trim() || '';
-    const comment = ['Даты: ' + daysList.join(', '), note].filter(Boolean).join(' · ');
-    await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: 'Смена (оклад за день)', unit: 'смена', qty: daysList.length, rate, total: daysList.length * rate, comment, status: 'pending', batch_id: 'SHF-' + Date.now() });
-    shiftSelectedDates = new Set([new Date().toISOString().slice(0, 10)]);
-    closeModal();
-    return await refresh();
-  }
 
   const items = [];
   Object.entries(workerQtyMap).forEach(([id, q]) => {
@@ -1137,16 +1123,39 @@ async function submitWorkerWork() {
     }
   });
   workerCustomItems.forEach(it => { if (it.qty > 0) items.push(it); });
-  if (!items.length) return alert('Проставьте количество хотя бы в одной позиции');
 
   const btn = document.getElementById('sw-submit-btn');
   if (btn) { btn.disabled = true; btn.textContent = 'Отправка...'; }
-  const batchId = 'ORD-' + Date.now();
 
+  if (mode === 'shift') {
+    const daysList = Array.from(shiftSelectedDates).sort();
+    if (!daysList.length) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Отправить смену на проверку'; }
+      return alert('Выберите хотя бы один день в календаре');
+    }
+    const rate = user.salary_type === 'day' ? Number(user.base_salary || 0) : 0;
+    const note = document.getElementById('sw-shift-note')?.value.trim() || '';
+    const comment = ['Даты: ' + daysList.join(', '), note].filter(Boolean).join(' · ');
+    const batchId = 'SHF-' + Date.now();
+    await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: 'Смена (оклад за день)', unit: 'смена', qty: daysList.length, rate, total: daysList.length * rate, comment, status: 'pending', batch_id: batchId });
+    for (const it of items) {
+      await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: it.name, unit: it.unit, qty: it.qty, cost_price: 0, client_price: it.cRate });
+    }
+    shiftSelectedDates = new Set([new Date().toISOString().slice(0, 10)]);
+    workerQtyMap = {};
+    workerCustomItems = [];
+    closeModal();
+    return await refresh();
+  }
+
+  if (!items.length) {
+    if (btn) { btn.disabled = false; btn.textContent = 'Отправить на проверку'; }
+    return alert('Проставьте количество хотя бы в одной позиции');
+  }
+
+  const batchId = 'ORD-' + Date.now();
   for (const it of items) {
-    const isRep = mode === 'report_only';
-const rRate = isRep ? 0 : it.rate;
-await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: it.name, unit: it.unit, qty: it.qty, rate: rRate, total: it.qty * rRate, comment: isRep ? 'В рамках оклада (только в отчёт)' : '', status: 'pending', batch_id: batchId });
+    await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: it.name, unit: it.unit, qty: it.qty, rate: it.rate, total: it.qty * it.rate, comment: '', status: 'pending', batch_id: batchId });
     await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: it.name, unit: it.unit, qty: it.qty, cost_price: it.rate, client_price: it.cRate });
   }
 

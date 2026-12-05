@@ -170,21 +170,23 @@ function openToolCard(id) {
   if (!t) return;
   const h = emps.find(e => e.id === t.holder_id), o = objs.find(x => x.id === t.object_id);
   const code = t.inv_number || ('TOOL-' + t.id);
-  const noObjOpt = '<option value="1">🚐 Без объекта (в служебном авто / на руках)</option>';
+  const noObjOpt = '<option value="1">🧤 На руках</option>';
   const objOpt = noObjOpt + objs.filter(x => x.id !== 1).map(x => `<option value="${x.id}">${x.name}</option>`).join('');
-  const empOpt = emps.filter(x => x.id !== user.id).map(x => `<option value="${x.id}">${x.name}</option>`).join('');
   const dtText = t.purchase_date ? new Date(t.purchase_date).toLocaleDateString('ru-RU') : '—';
   const prText = t.price ? Number(t.price).toLocaleString('ru-RU') + ' ₽' : '—';
   const status = t.status || 'stock';
-  const place = status === 'work' ? (o && o.id !== 1 ? o.name : 'Без объекта (в авто / на руках)') : (status === 'repair' ? 'В ремонте' : 'Склад');
+  const place = status === 'work' ? (o && o.id !== 1 ? o.name : 'На руках') : (status === 'repair' ? 'В ремонте' : 'Склад');
+  const holderText = status === 'stock' ? '—' : (h ? h.name : '—');
 
-    const isStaff = user.role === 'admin' || user.role === 'foreman';
+  const isSupply = user && (user.job_title === 'Снабженец' || (typeof getEmpPerms === 'function' && getEmpPerms(user).tools && !getEmpPerms(user).shifts && !getEmpPerms(user).price));
+  const isStaff = user.role === 'admin' || user.role === 'foreman';
+  const canEdit = isStaff || isSupply;
   const isMine = Number(t.holder_id) === Number(user.id);
 
   let actions = '';
   if (status === 'stock') {
     actions = `<select id="tk-obj">${objOpt}</select><button onclick="toolTake(${id})" class="btn-green">Взять инструмент себе</button>`;
-    } else if (status === 'work') {
+  } else if (status === 'work') {
     if (isStaff || isMine) {
       actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть на склад</button>
         <input id="rp-comm" placeholder="Опишите поломку..."><button onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
@@ -192,7 +194,7 @@ function openToolCard(id) {
       actions = `<div style="background:#fef3c7;color:#92400e;padding:8px 10px;border-radius:10px;font-size:12px;margin-bottom:8px;">⚠️ Инструмент закреплён за сотрудником <strong>${h ? h.name : ''}</strong>. Чтобы взять его себе, текущий владелец должен сначала нажать «Вернуть на склад».</div>
         <input id="rp-comm" placeholder="Опишите поломку..."><button onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
     }
-  } else if (isStaff) {
+  } else if (canEdit) {
     actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть из ремонта</button>`;
   }
 
@@ -201,15 +203,15 @@ function openToolCard(id) {
     <h3 style="margin-bottom:6px;">${t.name}</h3>
     ${t.photo_url ? `<img src="${t.photo_url}" class="thumb">` : ''}
     <p style="font-size:13px;color:#475569;margin-bottom:10px;">
-      Место: <strong>${place}</strong> · У кого: <strong>${h ? h.name : 'Никого'}</strong><br>
-      Поступил: <strong>${dtText}</strong>${isStaff ? ` · Стоимость: <strong>${prText}</strong>` : ''}${t.serial_number ? '<br>S/N: ' + t.serial_number : ''}
+      Место: <strong>${place}</strong> · У кого: <strong>${holderText}</strong><br>
+      Поступил: <strong>${dtText}</strong>${canEdit ? ` · Стоимость: <strong>${prText}</strong>` : ''}${t.serial_number ? '<br>S/N: ' + t.serial_number : ''}
     </p>
     ${actions}
-    ${user.role === 'admin' ? `<div class="row" style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;">
+    ${canEdit ? `<div class="row" style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;">
       <button onclick="editToolModal(${id})" class="btn-dark btn-sm" style="flex:1;">✏️ Редактировать</button>
-      <button onclick="delTool(${id})" class="btn-red btn-sm" style="flex:1;">🗑️ Удалить</button>
+      ${user.role === 'admin' ? `<button onclick="delTool(${id})" class="btn-red btn-sm" style="flex:1;">🗑️ Удалить</button>` : ''}
     </div>` : ''}
-    ${isStaff ? `<div style="text-align:center;margin-top:12px;">
+    ${canEdit ? `<div style="text-align:center;margin-top:12px;">
       <img src="${makeQR(code)}" style="width:110px;height:110px;border:1px solid #cbd5e1;padding:4px;border-radius:8px;">
       <div style="margin-top:6px;"><button onclick="printOneQR(${id})" class="btn-dark btn-sm">🖨️ Печать QR</button></div>
     </div>` : ''}
@@ -222,8 +224,11 @@ function editToolModal(id) {
   openModal(`
     <h3>✏️ Редактировать инструмент</h3>
     <input id="ed-t-name" value="${t.name}" placeholder="Наименование">
-    <input id="ed-t-sn" value="${t.serial_number || ''}" placeholder="Серийный номер">
-    <div class="row"><input id="ed-t-date" type="date" value="${t.purchase_date || ''}"><input id="ed-t-price" type="number" value="${t.price || ''}" placeholder="Стоимость, ₽"></div>
+    <div class="row">
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Инв. номер:</small><input id="ed-t-inv" value="${t.inv_number || ('TOOL-' + t.id)}" placeholder="Инв. номер" style="margin:2px 0 0;"></div>
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Серийный номер:</small><input id="ed-t-sn" value="${t.serial_number || ''}" placeholder="S/N" style="margin:2px 0 0;"></div>
+    </div>
+    <div class="row" style="margin-top:6px;"><input id="ed-t-date" type="date" value="${t.purchase_date || ''}"><input id="ed-t-price" type="number" value="${t.price || ''}" placeholder="Стоимость, ₽"></div>
     <label style="font-size:12px;color:#64748b;">Новое фото (если нужно заменить):</label>
     <input id="ed-t-photo" type="file" accept="image/*">
     <div class="row"><button id="btn-save-tool" onclick="saveTool(${id})" class="btn-green">Сохранить</button><button onclick="openToolCard(${id})" class="btn-red">Отмена</button></div>
@@ -235,6 +240,7 @@ async function saveTool(id) {
   if (btn) btn.textContent = 'Сохранение...';
   const upd = {
     name: document.getElementById('ed-t-name').value.trim(),
+    inv_number: document.getElementById('ed-t-inv')?.value.trim() || undefined,
     serial_number: document.getElementById('ed-t-sn').value.trim(),
     purchase_date: document.getElementById('ed-t-date').value || null,
     price: document.getElementById('ed-t-price').value ? Number(document.getElementById('ed-t-price').value) : null
@@ -245,6 +251,7 @@ async function saveTool(id) {
   await refresh();
   openToolCard(id);
 }
+
 async function toolTake(id) {
   const oid = Number(document.getElementById('tk-obj').value) || 1;
   await api('tools?id=eq.' + id, 'PATCH', { status: 'work', holder_id: user.id, object_id: oid });

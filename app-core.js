@@ -109,6 +109,64 @@ function setHubPeriod(p) {
   hubPeriod = p;
   openHub();
 }
+const DEFAULT_FEATURES = { tools: false, salary: false, price: false, overhead: false, reports: false, kpi: false };
+
+function getFeatures() {
+  const sysObj = objs.find(o => Number(o.id) === 1);
+  if (sysObj && sysObj.address && sysObj.address.startsWith('{')) {
+    try { return { ...DEFAULT_FEATURES, ...JSON.parse(sysObj.address) }; } catch (e) {}
+  }
+  if (objs.length > 2 || tools.length > 0 || emps.length > 1) {
+    return { tools: true, salary: true, price: true, overhead: true, reports: true, kpi: true };
+  }
+  return { ...DEFAULT_FEATURES };
+}
+
+async function saveFeatures(cfg) {
+  const sysObj = objs.find(o => Number(o.id) === 1);
+  const raw = JSON.stringify(cfg);
+  if (sysObj) {
+    sysObj.address = raw;
+    await api('objects?id=eq.1', 'PATCH', { address: raw });
+  }
+  openHub();
+}
+
+async function setFeaturePreset(isFull) {
+  const cfg = { tools: isFull, salary: isFull, price: isFull, overhead: isFull, reports: isFull, kpi: isFull };
+  await saveFeatures(cfg);
+  openFeaturesModal();
+}
+
+async function toggleFeature(key, val) {
+  const cfg = getFeatures();
+  cfg[key] = !!val;
+  await saveFeatures(cfg);
+}
+
+function openFeaturesModal() {
+  const f = getFeatures();
+  const row = (key, icon, title, desc) => `<label class="list-row" style="cursor:pointer;gap:10px;padding:9px 2px;">
+    <div style="flex:1;min-width:0;"><strong>${icon} ${title}</strong><br><small style="color:#64748b;">${desc}</small></div>
+    <input type="checkbox" ${f[key] ? 'checked' : ''} onchange="toggleFeature('${key}', this.checked)" style="width:20px;height:20px;margin:0;accent-color:#059669;">
+  </label>`;
+
+  openModal(`<h3>⚙️ Настройка разделов</h3>
+    <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Оставьте только то, чем пользуетесь — лишнее скроется везде:</p>
+    <div class="row" style="margin-bottom:8px;">
+      <button type="button" onclick="setFeaturePreset(false)" class="btn-sm btn-green" style="flex:1;">🟢 Работаю один (минимум)</button>
+      <button type="button" onclick="setFeaturePreset(true)" class="btn-sm btn-dark" style="flex:1;">🚀 Полный режим</button>
+    </div>
+    <div style="border-top:1px solid #e2e8f0;margin-bottom:8px;">
+      ${row('tools', '🧰', 'Склад и инструмент', 'Учёт остатков, инструмента, QR-сканер и закупки')}
+      ${row('salary', '💰', 'Бригада и расчёт ЗП', 'Сотрудники, табель смен, приёмка работ и выплаты')}
+      ${row('price', '📑', 'Прайс-лист работ', 'Справочник расценок (без него работы пишутся вручную)')}
+      ${row('kpi', '📊', 'Финансовый пульс и цель', 'Подробная сводка прибыли и плана на главном экране')}
+      ${row('overhead', '🧾', 'Накладные расходы', 'Учёт бензина, аренды и общих затрат')}
+      ${row('reports', '📈', 'Отчёты и аналитика', 'Графики и сводные ведомости по месяцам')}
+    </div>
+    <button type="button" onclick="closeModal()" class="btn-dark">Готово</button>`);
+}
 
 function editHubPlanModal() {
   const curPlan = Number(localStorage.getItem('portal_month_plan') || 500000);

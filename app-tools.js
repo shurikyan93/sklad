@@ -5,11 +5,15 @@ function setToolFilter(f) {
   renderToolsMod();
 }
 
-async function uploadToolPhoto(inpId) {
-  const inp = document.getElementById(inpId);
-  if (!inp || !inp.files || !inp.files.length) return null;
+async function uploadToolPhoto(inpIds) {
+  const ids = Array.isArray(inpIds) ? inpIds : [inpIds];
+  let rawFile = null;
+  for (const id of ids) {
+    const inp = document.getElementById(id);
+    if (inp && inp.files && inp.files.length) { rawFile = inp.files.item(0); break; }
+  }
+  if (!rawFile) return null;
   try {
-    const rawFile = inp.files.item(0);
     return await new Promise(resolve => {
       const img = new Image();
       img.onload = () => {
@@ -37,7 +41,8 @@ function showToolTab(t) {
     const btn = document.getElementById('nt-' + x);
     if (sec) sec.classList.toggle('hidden', x !== t);
     if (btn) btn.classList.toggle('active', x === t);
-    });
+  });
+  if (t === 'scan' && typeof setScanMode === 'function') setScanMode('single');
   renderToolsMod();
 }
 

@@ -63,7 +63,8 @@ const hdrEl = document.getElementById('t-hdr');
 if (hdrEl) {
   const openReqs = (tLogs || []).filter(l => l.action === 'Заявка на закупку' && !String(l.comment || '').startsWith('[КУПЛЕНО]')).length;
   const badgeReq = openReqs > 0 ? ` <span style="background:#f59e0b;color:#fff;padding:1px 6px;border-radius:999px;font-size:11px;">${openReqs}</span>` : '';
-  hdrEl.innerHTML = makeHdr('🧰 Склад и закупки') + `<div style="margin-top:8px;"><button type="button" onclick="openSupplyModal()" class="btn-sm btn-amber" style="width:100%;margin:0;padding:8px;font-weight:bold;">🛒 Заявки на закупку${badgeReq}</button></div>`;
+  const showSupBtn = typeof canManageSupply === 'function' ? canManageSupply() : isStaff;
+hdrEl.innerHTML = makeHdr(showSupBtn ? '🧰 Склад и закупки' : '🧰 Склад') + (showSupBtn ? `<div style="margin-top:8px;"><button type="button" onclick="openSupplyModal()" class="btn-sm btn-amber" style="width:100%;margin:0;padding:8px;font-weight:bold;">🛒 Заявки на закупку${badgeReq}</button></div>` : '');
 }
 
   if (curToolTab === 'tools') {
@@ -138,7 +139,8 @@ if (hdrEl) {
       const ob = objs.find(x => x.id === l.object_id);
       const rawDate = l.created_at || l.date || l.log_date;
       const dt = rawDate ? new Date(rawDate).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-      const place = ob && ob.id !== 1 ? ob.name : 'Склад / на руках';
+      const isStockAct = /склад/i.test(l.action || '');
+const place = ob && ob.id !== 1 ? ob.name : (isStockAct ? 'Склад' : 'На руках');
       const title = tl ? `${tl.inv_number ? '#' + tl.inv_number + ' ' : ''}${tl.name}` : l.action;
       const actText = tl ? l.action : '';
       return `<div class="card" style="font-size:13px;padding:10px 12px;margin-bottom:8px;">

@@ -227,7 +227,7 @@ function openObj(oid) {
   const stNames = { work: 'В работе', wait_pay: 'Ждёт оплаты', done: 'Завершён' };
 
   const openDocItem = d => d.url.startsWith('data:image/')
-    ? `<span onclick="openModal('<img src=\\'${d.url}\\' style=\\'width:100%;border-radius:10px;\\'><button onclick=\\'closeModal()\\' class=\\'btn-dark\\' style=\\'margin-top:8px;\\'>Закрыть</button>')" style="color:#2563eb;font-weight:bold;font-size:13px;cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🖼️ ${d.title}</span>`
+    ? `<span onclick="viewDocPhoto(${d.id})" style="color:#2563eb;font-weight:bold;font-size:13px;cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🖼️ ${d.title}</span>`
     : `<a href="${d.url}" download="${d.title}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:bold;font-size:13px;text-decoration:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📄 ${d.title} ↗</a>`;
 
   const docsHtml = `<div class="card">
@@ -246,76 +246,31 @@ function openObj(oid) {
     const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
     const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
     const paidSum = stagePays.filter(p => Number(p.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.amount || 0), 0);
-    const stMatCost = items.filter(i => i.item_kind === 'mat').reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
-    const stWCost = wLogs.filter(w => w.status === 'approved' && Number(w.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.total || 0), 0);
-    const stMinus = (stMatCost + stWCost) - paidSum;
-    const minusTag = (st !== 'done' && stMinus > 0) ? ` <span class="badge repair" style="font-size:10px;">💸 Минус −${stMinus.toLocaleString('ru-RU')} ₽</span>` : '';
-    const sub = `<br><small style="color:#64748b;">Смета: ${totalClient.toLocaleString('ru-RU')} ₽ · Оплачено: ${paidSum.toLocaleString('ru-RU')} ₽</small>${minusTag}`;
-    return `<div class="card" onclick="openStage(${s.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;"><div><strong>${s.name}</strong>${sub}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
+    const sub = `<br><small style="color:#64748b;">Смета: ${totalClient.toLocaleString('ru-RU')} ₽ · Оплачено: ${paidSum.toLocaleString('ru-RU')} ₽</small>`;
+    return `<div class="card" onclick="openStage(${s.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;"><div style="flex:1;min-width:0;"><strong>${s.name}</strong>${sub}</div><span class="badge ${st}" style="flex-shrink:0;">${stNames[st]}</span></div></div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапов пока нет</div>');
 
   box.innerHTML = `<div class="card">
-    <div class="row" style="justify-content:space-between;align-items:flex-start;">
-      <div style="flex:1;padding-right:8px;"><h3>${o.name}</h3><small style="color:#64748b;">${o.address || 'Адрес не указан'}</small></div>
-      <div class="row">
-        ${!isWorker ? `<button onclick="copyClientLink(${o.id})" class="btn-sm btn-purple" title="Ссылка для заказчика">🔗 Клиенту</button>` : ''}
-        ${!isWorker ? `<button onclick="editObjModal(${o.id})" class="btn-sm" title="Редактировать">✏️</button>` : ''}
-        ${isAdmin ? `<button onclick="delObj(${o.id})" class="btn-sm btn-red" title="Удалить объект">🗑️</button>` : ''}
-        <button onclick="backToObjList()" class="btn-sm btn-dark">← Объекты</button>
-      </div>
+    <div style="margin-bottom:8px;">
+      <h3 style="margin:0 0 2px;font-size:17px;line-height:1.25;">${o.name}</h3>
+      <small style="color:#64748b;display:block;">${o.address || 'Адрес не указан'}</small>
+    </div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;">
+      ${!isWorker ? `<button onclick="copyClientLink(${o.id})" class="btn-sm btn-purple" style="padding:7px 11px;" title="Ссылка для заказчика">🔗</button>` : ''}
+      ${!isWorker ? `<button onclick="editObjModal(${o.id})" class="btn-sm" style="padding:7px 11px;" title="Редактировать">✏️</button>` : ''}
+      ${isAdmin ? `<button onclick="delObj(${o.id})" class="btn-sm btn-red" style="padding:7px 11px;" title="Удалить объект">🗑️</button>` : ''}
+      <button onclick="backToObjList()" class="btn-sm btn-dark" style="margin-left:auto;padding:7px 12px;">← Объекты</button>
     </div>
     ${!isWorker ? `<div class="row" style="margin-top:10px;"><input id="new-stage-name" placeholder="Название нового этапа" style="margin:0;"><button onclick="addStage()" class="btn-sm btn-green">+ Этап</button></div>` : ''}
   </div>${docsHtml}${stagesHtml}`;
 }
 
-function openObj(oid) {
-  curObjId = oid; stopReceiptCam();
-  document.getElementById('p-view-list').classList.add('hidden');
-  document.getElementById('p-view-stage-detail').classList.add('hidden');
-  const box = document.getElementById('p-view-stages');
-  box.classList.remove('hidden');
-  const o = objs.find(x => Number(x.id) === Number(oid));
-  if (!o) return backToObjList();
-  const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
-  const docs = (typeof objDocs !== 'undefined' ? objDocs : []).filter(d => Number(d.object_id) === Number(oid));
-  const isWorker = user.role === 'worker', isAdmin = user.role === 'admin';
-  const stNames = { work: 'В работе', wait_pay: 'Ждёт оплаты', done: 'Завершён' };
-
-  const docsHtml = `<div class="card">
-    <div class="row" style="justify-content:space-between;margin-bottom:${docs.length ? '6px' : '0'};">
-      <h4 style="margin:0;">📁 Документы и схемы (${docs.length})</h4>
-      ${!isWorker ? `<button type="button" onclick="openAddDocModal(${o.id})" class="btn-sm btn-green" style="width:auto;margin:0;">+ Добавить</button>` : ''}
-    </div>
-    ${docs.map(d => `<div class="list-row" style="padding:5px 0;">
-      <a href="${d.url}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:bold;font-size:13px;text-decoration:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📄 ${d.title} ↗</a>
-      ${!isWorker ? `<button type="button" onclick="delObjDoc(${d.id})" class="btn-sm btn-red" style="padding:2px 7px;margin-left:6px;">✕</button>` : ''}
-    </div>`).join('') || '<div style="font-size:12px;color:#94a3b8;margin-top:4px;">Проекты, схемы щитов и чертежи ещё не прикреплены</div>'}
-  </div>`;
-
-  box.innerHTML = `<div class="card">
-    <div class="row" style="justify-content:space-between;align-items:flex-start;">
-      <div style="flex:1;padding-right:8px;"><h3>${o.name}</h3><small style="color:#64748b;">${o.address || 'Адрес не указан'}</small></div>
-      <div class="row">
-        ${!isWorker ? `<button onclick="copyClientLink(${o.id})" class="btn-sm btn-purple" title="Ссылка для заказчика">🔗 Клиенту</button>` : ''}
-        ${!isWorker ? `<button onclick="editObjModal(${o.id})" class="btn-sm" title="Редактировать">✏️</button>` : ''}
-        ${isAdmin ? `<button onclick="delObj(${o.id})" class="btn-sm btn-red" title="Удалить объект">🗑️</button>` : ''}
-        <button onclick="backToObjList()" class="btn-sm btn-dark">← Объекты</button>
-      </div>
-    </div>
-    ${!isWorker ? `<div class="row" style="margin-top:10px;"><input id="new-stage-name" placeholder="Название нового этапа" style="margin:0;"><button onclick="addStage()" class="btn-sm btn-green">+ Этап</button></div>` : ''}
-  </div>${docsHtml}` +
-    (oStages.map(s => {
-      const st = getStageStatus(s);
-      const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
-      const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
-      const paidSum = stagePays.filter(p => Number(p.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.amount || 0), 0);
-      const stMatCost = items.filter(i => i.item_kind === 'mat').reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
-const stWCost = wLogs.filter(w => w.status === 'approved' && Number(w.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.total || 0), 0);
-const stMinus = (stMatCost + stWCost) - paidSum;
-const minusTag = (!isWorker && st !== 'done' && stMinus > 0) ? ` <span class="badge repair" style="font-size:10px;">💸 Минус −${stMinus.toLocaleString('ru-RU')} ₽</span>` : '';
-const sub = isWorker ? '' : `<br><small style="color:#64748b;">Смета: ${totalClient.toLocaleString('ru-RU')} ₽ · Оплачено: ${paidSum.toLocaleString('ru-RU')} ₽</small>${minusTag}`;
-      return `<div class="card" onclick="openStage(${s.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;"><div><strong>${s.name}</strong>${sub}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
-    }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапов пока нет</div>');
+function viewDocPhoto(docId) {
+  const d = (objDocs || []).find(x => Number(x.id) === Number(docId));
+  if (!d) return;
+  openModal(`<h4 style="margin:0 0 8px;">${d.title.replace(/^\[STAGE:\d+\]\s*/, '')}</h4>
+    <img src="${d.url}" style="width:100%;max-height:70vh;object-fit:contain;border-radius:10px;background:#f8fafc;">
+    <button type="button" onclick="closeModal()" class="btn-dark" style="margin-top:8px;">Закрыть</button>`);
 }
 
 async function openClientPortal(oid) {

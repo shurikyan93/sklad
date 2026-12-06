@@ -900,11 +900,14 @@ function renderStageDetail() {
   const marginVal = totalClient - totalCost;
   const marginPct = totalClient > 0 ? Math.round((marginVal / totalClient) * 100) : 0;
 
-  const salaryRowsHtml = (!isWorker && !isPrelim)
-    ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;font-size:12px;color:#334155;">
-        <div>👷 ЗП по сменам: <strong>${shiftSalarySum.toLocaleString('ru-RU')} ₽</strong></div>
-        <div>🛠️ ЗП по прайсам: <strong>${pieceSalarySum.toLocaleString('ru-RU')} ₽</strong></div>
-      </div>`
+  const mFactCost = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
+const stageProfit = totalClient - mFactCost - shiftSalarySum - pieceSalarySum;
+const salaryRowsHtml = (!isWorker && !isPrelim)
+  ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;font-size:12px;color:#334155;">
+      <div>👷 ЗП по сменам: <strong>${shiftSalarySum.toLocaleString('ru-RU')} ₽</strong></div>
+      <div>🛠️ ЗП по прайсам: <strong>${pieceSalarySum.toLocaleString('ru-RU')} ₽</strong></div>
+      <div style="margin-top:3px;">💰 Прибыль этапа: <strong style="color:${stageProfit >= 0 ? '#059669' : '#e11d48'};">${stageProfit >= 0 ? '+' : ''}${stageProfit.toLocaleString('ru-RU')} ₽</strong></div>
+    </div>`
     : (!isWorker && isPrelim)
       ? `<div style="font-size:12px;margin-top:6px;padding:6px 8px;border-radius:8px;background:#eff6ff;color:#1e40af;">💰 Себестоимость КП: <strong>${totalCost.toLocaleString('ru-RU')} ₽</strong> · Маржа: <strong style="color:${marginVal >= 0 ? '#059669' : '#e11d48'};">${marginVal >= 0 ? '+' : ''}${marginVal.toLocaleString('ru-RU')} ₽ (${marginPct}%)</strong></div>`
       : '';
@@ -924,7 +927,7 @@ function renderStageDetail() {
       <button onclick="setEstTab('fact')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;background:${!isPrelim ? '#059669' : 'transparent'};color:${!isPrelim ? '#fff' : '#475569'};">📑 Отчёт (факт)</button>
       <button onclick="setEstTab('prelim')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;background:${isPrelim ? '#2563eb' : 'transparent'};color:${isPrelim ? '#fff' : '#475569'};">📋 КП (предвар.)</button>
     </div>
-    <div class="row" style="margin-bottom:8px;"><button onclick="exportStagePDF('fact')" class="btn-sm btn-purple" style="flex:1;">📄 Отчёт в PDF</button><button onclick="exportStagePDF('prelim')" class="btn-sm btn-amber" style="flex:1;">📄 КП в PDF</button></div>
+    <div style="margin-bottom:8px;">${!isPrelim ? `<button onclick="exportStagePDF('fact')" class="btn-sm btn-purple" style="width:100%;">📄 Отчёт в PDF</button>` : `<button onclick="exportStagePDF('prelim')" class="btn-sm btn-amber" style="width:100%;">📄 КП в PDF</button>`}</div>
     <div style="font-size:13px;background:#f8fafc;padding:8px;border-radius:10px;">
       ${!isPrelim ? `Итого клиенту: <strong>${totalClient.toLocaleString('ru-RU')} ₽</strong> · Оплачено: <strong style="color:#059669;">${paidSum.toLocaleString('ru-RU')} ₽</strong> · ${balHtml}` : `Итого по КП клиенту: <strong>${totalClient.toLocaleString('ru-RU')} ₽</strong>`}
       ${salaryRowsHtml}
@@ -962,11 +965,11 @@ function renderStageDetail() {
 function renameStageModal(sid) {
   const s = stages.find(x => Number(x.id) === Number(sid));
   if (!s) return;
-  const isAdmin = user && user.role === 'admin';
+  const canDel = user && (user.role === 'admin' || user.role === 'foreman');
   openModal(`<h3>✏️ Редактировать этап</h3>
     <input id="ed-st-name" value="${s.name}" placeholder="Название этапа">
     <div class="row"><button onclick="saveStageName(${sid})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-dark">Отмена</button></div>
-    ${isAdmin ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delStage(${sid})" class="btn-red" style="width:100%;">🗑️ Удалить этап целиком</button></div>` : ''}`);
+    ${canDel ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delStage(${sid})" class="btn-red" style="width:100%;">🗑️ Удалить этап целиком</button></div>` : ''}`);
 }
 
 let payVisibleLimit = 20;

@@ -211,11 +211,13 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
     const monthsNom = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
     const periodTitle = hubPeriod === 'month' ? `${monthsNom[now.getMonth()]} ${now.getFullYear()}` : `С начала ${now.getFullYear()} года`;
 
-    const activeObjsList = objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) !== 'done' : x.status !== 'done'));
-    const activeStageIds = new Set(stages.filter(s => activeObjsList.some(o => Number(o.id) === Number(s.object_id))).map(s => Number(s.id)));
-    const clientFactTotal = stageItems.filter(i => i.estimate_type === 'fact' && activeStageIds.has(Number(i.stage_id))).reduce((s, i) => s + Number(i.qty || 0) * Number(i.client_price || 0), 0);
-    const clientPaidActive = stagePays.filter(p => activeStageIds.has(Number(p.stage_id))).reduce((s, p) => s + Number(p.amount || 0), 0);
-    const clientDebt = Math.max(0, clientFactTotal - clientPaidActive);
+     const activeObjsList = objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) !== 'done' : x.status !== 'done'));
+ const clientDebt = activeObjsList.reduce((sum, o) => {
+   const oStIds = new Set(stages.filter(s => Number(s.object_id) === Number(o.id)).map(s => Number(s.id)));
+   const oTotal = stageItems.filter(i => i.estimate_type === 'fact' && oStIds.has(Number(i.stage_id))).reduce((s, i) => s + Number(i.qty || 0) * Number(i.client_price || 0), 0);
+   const oPaid = stagePays.filter(p => Number(p.object_id) === Number(o.id) || oStIds.has(Number(p.stage_id))).reduce((s, p) => s + Number(p.amount || 0), 0);
+   return sum + Math.max(0, oTotal - oPaid);
+ }, 0);
 
     const totalEarned = wLogs.filter(w => w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
     const totalPaidStaff = salPays.reduce((s, p) => s + Number(p.amount || 0), 0);
@@ -232,8 +234,8 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
     const monthsPassed = now.getMonth() + 1;
     const targetPlan = hubPeriod === 'month' ? monthPlan : monthPlan * monthsPassed;
     const planLabel = hubPeriod === 'month' ? '🎯 План месяца' : `🎯 План за ${monthsPassed} мес.`;
-    const pct = targetPlan > 0 ? Math.min(100, Math.round((pInc / targetPlan) * 100)) : 0;
-    const barColor = pInc >= targetPlan ? '#10b981' : '#f59e0b';
+     const pct = targetPlan > 0 ? Math.min(100, Math.max(0, Math.round((pProfit / targetPlan) * 100))) : 0;
+ const barColor = pProfit >= targetPlan ? '#10b981' : '#f59e0b';
 
     const pendCount = wLogs.filter(w => w.status === 'pending').length;
     const doneObjIds = new Set(objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) === 'done' : x.status === 'done')).map(x => Number(x.id)));
@@ -273,7 +275,7 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
           <div style="background:rgba(0,0,0,.18);padding:4px;border-radius:7px;"><small style="font-size:9px;color:#94a3b8;display:block;">Прибыль</small><strong style="font-size:12px;color:${pProfit >= 0 ? '#34d399' : '#fb7185'};">${pProfit.toLocaleString('ru-RU')} ₽</strong></div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;margin-bottom:3px;">
-          <span style="color:#e2e8f0;">${planLabel}: <strong>${pInc.toLocaleString('ru-RU')}</strong> / ${targetPlan.toLocaleString('ru-RU')} ₽ (${pct}%)</span>
+          <span style="color:#e2e8f0;">${planLabel} (прибыль): <strong>${pProfit.toLocaleString('ru-RU')}</strong> / ${targetPlan.toLocaleString('ru-RU')} ₽ (${pct}%)</span>
           <button type="button" onclick="editHubPlanModal()" style="margin:0;padding:1px 6px;font-size:10px;width:auto;background:rgba(255,255,255,.15);color:#fff;">✏️ Цель</button>
         </div>
         <div style="height:5px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden;">

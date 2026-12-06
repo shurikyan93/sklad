@@ -265,6 +265,7 @@ function openObj(oid) {
     <div class="row" style="gap:6px;flex-wrap:wrap;">
       ${!isWorker ? `<button onclick="copyClientLink(${o.id})" class="btn-sm btn-purple" style="padding:7px 11px;" title="Ссылка для заказчика">🔗</button>` : ''}
       ${!isWorker ? `<button onclick="editObjModal(${o.id})" class="btn-sm" style="padding:7px 11px;" title="Редактировать">✏️</button>` : ''}
+      ${!isWorker ? `<button onclick="exportObjectActPDF(${o.id})" class="btn-sm btn-green" style="padding:7px 10px;" title="Сводный акт по объекту в PDF">📄 Акт</button>` : ''}
       <button onclick="backToObjList()" class="btn-sm btn-dark" style="margin-left:auto;padding:7px 12px;">← Объекты</button>
     </div>
     ${!isWorker ? `<div class="row" style="margin-top:10px;"><input id="new-stage-name" placeholder="Название нового этапа" style="margin:0;"><button onclick="addStage()" class="btn-sm btn-green">+ Этап</button></div>` : ''}
@@ -455,6 +456,52 @@ function exportStagePDF(type) {
   const mSum = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;"><h2 style="margin:0 0 6px;font-size:17px;">${title}</h2><p style="font-size:12px;color:#334155;margin:0 0 12px;">Объект: <strong>${o.name}</strong> · Этап: <strong>${s.name}</strong> · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>${works.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">1. Работы</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(works)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по работам: <strong>${wSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}${mats.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">2. Материалы и комплектующие</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(mats)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по материалам: <strong>${mSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}<div style="margin-top:12px;padding:10px;background:#f8fafc;border:1px solid #94a3b8;text-align:right;font-size:15px;">Итого по смете: <strong>${(wSum + mSum).toLocaleString('ru-RU')} ₽</strong></div></div>`;
   const cleanName = `${prefix}_${o.name}_${s.name}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
+  html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).save();
+}
+function exportObjectActPDF(oid) {
+  if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');
+  const o = objs.find(x => Number(x.id) === Number(oid));
+  if (!o) return;
+  const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
+  if (!oStages.length) return alert('У объекта пока нет этапов');
+
+  const tableHead = '<tr style="background:#e2e8f0;"><th style="border:1px solid #94a3b8;padding:4px;width:28px;">№</th><th style="border:1px solid #94a3b8;padding:4px;text-align:left;">Наименование</th><th style="border:1px solid #94a3b8;padding:4px;width:50px;">Кол-во</th><th style="border:1px solid #94a3b8;padding:4px;width:42px;">Ед.</th><th style="border:1px solid #94a3b8;padding:4px;width:70px;">Цена, ₽</th><th style="border:1px solid #94a3b8;padding:4px;width:80px;">Сумма, ₽</th></tr>';
+  const makeRows = list => list.map((it, idx) => {
+    const sum = Number(it.qty || 0) * Number(it.client_price || 0);
+    return `<tr><td style="border:1px solid #94a3b8;padding:4px;text-align:center;">${idx + 1}</td><td style="border:1px solid #94a3b8;padding:4px;">${it.name}</td><td style="border:1px solid #94a3b8;padding:4px;text-align:right;">${Number(it.qty)}</td><td style="border:1px solid #94a3b8;padding:4px;text-align:center;">${it.unit || 'шт'}</td><td style="border:1px solid #94a3b8;padding:4px;text-align:right;">${Number(it.client_price || 0).toLocaleString('ru-RU')}</td><td style="border:1px solid #94a3b8;padding:4px;text-align:right;"><strong>${sum.toLocaleString('ru-RU')}</strong></td></tr>`;
+  }).join('');
+
+  let grandTotal = 0;
+  const blocksHtml = oStages.map((s, sIdx) => {
+    const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
+    if (!items.length) return '';
+    const works = items.filter(i => i.item_kind === 'work'), mats = items.filter(i => i.item_kind === 'mat');
+    const stSum = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+    grandTotal += stSum;
+    return `<div style="margin-bottom:12px;">
+      <h3 style="margin:8px 0 4px;font-size:14px;background:#f1f5f9;padding:5px 8px;border-left:3px solid #0f172a;">Этап ${sIdx + 1}: ${s.name}</h3>
+      ${works.length ? `<div style="font-size:11px;font-weight:bold;margin:4px 0 2px;">Работы:</div><table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:4px;">${tableHead}${makeRows(works)}</table>` : ''}
+      ${mats.length ? `<div style="font-size:11px;font-weight:bold;margin:4px 0 2px;">Материалы:</div><table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:4px;">${tableHead}${makeRows(mats)}</table>` : ''}
+      <div style="text-align:right;font-size:12px;">Итого по этапу: <strong>${stSum.toLocaleString('ru-RU')} ₽</strong></div>
+    </div>`;
+  }).join('');
+
+  const stIds = new Set(oStages.map(s => Number(s.id)));
+  const paidTotal = stagePays.filter(p => Number(p.object_id) === Number(oid) || stIds.has(Number(p.stage_id))).reduce((a, b) => a + Number(b.amount || 0), 0);
+  const rest = grandTotal - paidTotal;
+
+  const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">
+    <h2 style="margin:0 0 4px;font-size:17px;">СВОДНЫЙ АКТ ВЫПОЛНЕННЫХ РАБОТ И МАТЕРИАЛОВ</h2>
+    <p style="font-size:12px;color:#334155;margin:0 0 10px;">Объект: <strong>${o.name}</strong>${o.address ? ' (' + o.address + ')' : ''} · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>
+    ${blocksHtml || '<p style="font-size:12px;color:#64748b;">Выполненных позиций пока нет</p>'}
+    <div style="margin-top:12px;padding:10px;background:#f8fafc;border:1px solid #94a3b8;font-size:13px;line-height:1.5;">
+      <div>Всего по объекту: <strong>${grandTotal.toLocaleString('ru-RU')} ₽</strong></div>
+      <div>Оплачено заказчиком: <strong style="color:#059669;">${paidTotal.toLocaleString('ru-RU')} ₽</strong></div>
+      <div style="font-size:15px;margin-top:4px;">${rest > 0 ? `Остаток к оплате: <strong style="color:#e11d48;">${rest.toLocaleString('ru-RU')} ₽</strong>` : `Оплачено полностью (переплата: <strong>${Math.abs(rest).toLocaleString('ru-RU')} ₽</strong>)`}</div>
+    </div>
+  </div>`;
+
+  const cleanName = `Сводный_акт_${o.name}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
   html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).save();
 }
 

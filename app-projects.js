@@ -1231,7 +1231,7 @@ function openWorkerWorkModal() {
   openModal(`<h3>➕ Сдать смену или работы</h3>
     <select id="sw-obj" onchange="onWorkerObjChange()">${allObjs.length ? allObjs.map(o => `<option value="${o.id}">${o.name}${getObjStatus(o.id) === 'done' ? ' (завершён)' : ''}</option>`).join('') : '<option value="">Нет объектов</option>'}</select>
     <select id="sw-stage"></select>
-    <select id="sw-mode" onchange="toggleWorkerWorkMode()">
+    <select id="sw-mode" onchange="toggleWorkerWorkMode()" style="${hidePrice ? 'display:none;' : ''}">
       <option value="shift">📅 Смена (оклад за день)</option>
       <option value="piece">🛠️ Сдельно (прайс-лист — в ЗП)</option>
     </select>

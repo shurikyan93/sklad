@@ -305,7 +305,11 @@ function openAddToolModal() {
       <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Стоимость, ₽:</small><input id="t-cost" type="number" placeholder="0" style="margin:2px 0 0;"></div>
     </div>
     <label style="font-size:12px;color:#64748b;margin-top:6px;display:block;">Фото инструмента:</label>
-    <input type="file" id="t-photo" accept="image/*">
+    <div class="row" style="gap:6px;margin-bottom:6px;">
+      <label class="btn-sm btn-dark" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">📷 Сфоткать<input type="file" id="t-cam" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('t-ph-st').textContent='✅ Снимок с камеры выбран'"></label>
+      <label class="btn-sm btn-purple" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">🖼️ Из галереи<input type="file" id="t-photo" accept="image/*" class="hidden" onchange="document.getElementById('t-ph-st').textContent='✅ Фото из галереи выбрано'"></label>
+    </div>
+    <div id="t-ph-st" style="font-size:11px;color:#059669;margin-bottom:6px;"></div>
     <div class="row"><button id="btn-add-tool" onclick="addTool()" class="btn-green">Сохранить и создать QR</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
@@ -315,7 +319,7 @@ async function addTool() {
   if (!name) return alert('Введите название');
   const btn = document.getElementById('btn-add-tool');
   if (btn) btn.textContent = 'Сохранение...';
-  const photo_url = await uploadToolPhoto('t-photo');
+  const photo_url = await uploadToolPhoto(['t-cam', 't-photo']);
   const created = await api('tools', 'POST', {
     name,
     serial_number: document.getElementById('t-sn').value.trim(),

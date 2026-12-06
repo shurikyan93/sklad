@@ -64,7 +64,12 @@ function renderProjList() {
       return getObjLastTs(b.id) - getObjLastTs(a.id);
     });
 
-  document.getElementById('p-list').innerHTML = list.map(o => {
+  const trashCnt = typeof getDeletedItemsTrash === 'function' ? getDeletedItemsTrash().length : 0;
+const trashTopBar = (isStaff && trashCnt > 0)
+  ? `<div style="margin-bottom:8px;text-align:right;"><button type="button" onclick="openItemsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:6px 12px;">🗑️ Корзина удалённых позиций (${trashCnt})</button></div>`
+  : '';
+
+document.getElementById('p-list').innerHTML = trashTopBar + (list.map(o => {
     const st = getObjStatus(o.id);
     const oStages = stages.filter(s => Number(s.object_id) === Number(o.id));
     const stIds = new Set(oStages.map(s => Number(s.id)));
@@ -82,7 +87,7 @@ if (st === 'done') badges.push(`<span class="badge ${profitObj >= 0 ? 'stock' : 
     }
     const tagsHtml = badges.length ? `<div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap;">${badges.join('')}</div>` : '';
     return `<div class="card" onclick="openObj(${o.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:flex-start;"><div><strong>${o.name}</strong><br><small style="color:#64748b;">Этапов: ${oStages.length}${o.address ? ' · ' + o.address : ''}</small>${tagsHtml}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
-  }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Объектов не найдено</div>';
+  }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Объектов не найдено</div>');
 }
 
 function openAddObjModal() {
@@ -102,12 +107,14 @@ async function createNewObj() {
 }
 
 function editObjModal(id) {
-  const o = objs.find(x => Number(x.id) === Number(id));
+  const o = objs.find(x => Number(x.id) === Number(oid));
   if (!o) return;
+  const isAdmin = user && user.role === 'admin';
   openModal(`<h3>✏️ Редактировать объект</h3>
-    <input id="ed-obj-name" value="${o.name}" placeholder="Название объекта">
-    <input id="ed-obj-addr" value="${o.address || ''}" placeholder="Адрес объекта">
-    <div class="row"><button onclick="saveObjEdit(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <input id="ed-o-name" value="${o.name}" placeholder="Название объекта">
+    <input id="ed-o-addr" value="${o.address || ''}" placeholder="Адрес">
+    <div class="row"><button onclick="saveObjEdit(${oid})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-dark">Отмена</button></div>
+    ${isAdmin ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delObj(${oid})" class="btn-red" style="width:100%;">🗑️ Удалить объект целиком</button></div>` : ''}`);
 }
 
 async function saveObjEdit(id) {
@@ -258,7 +265,6 @@ function openObj(oid) {
     <div class="row" style="gap:6px;flex-wrap:wrap;">
       ${!isWorker ? `<button onclick="copyClientLink(${o.id})" class="btn-sm btn-purple" style="padding:7px 11px;" title="Ссылка для заказчика">🔗</button>` : ''}
       ${!isWorker ? `<button onclick="editObjModal(${o.id})" class="btn-sm" style="padding:7px 11px;" title="Редактировать">✏️</button>` : ''}
-      ${isAdmin ? `<button onclick="delObj(${o.id})" class="btn-sm btn-red" style="padding:7px 11px;" title="Удалить объект">🗑️</button>` : ''}
       <button onclick="backToObjList()" class="btn-sm btn-dark" style="margin-left:auto;padding:7px 12px;">← Объекты</button>
     </div>
     ${!isWorker ? `<div class="row" style="margin-top:10px;"><input id="new-stage-name" placeholder="Название нового этапа" style="margin:0;"><button onclick="addStage()" class="btn-sm btn-green">+ Этап</button></div>` : ''}
@@ -946,8 +952,6 @@ function renderStageDetail() {
       <div class="row" style="gap:6px;margin-top:2px;">
         <h3 style="margin:0;flex:1;min-width:0;">${s.name}</h3>
         ${!isWorker ? `<button onclick="renameStageModal(${s.id})" class="btn-sm" style="padding:5px 8px;" title="Переименовать этап">✏️</button>` : ''}
-        ${isAdmin ? `<button onclick="delStage(${s.id})" class="btn-sm btn-red" style="padding:5px 8px;" title="Удалить этап">🗑️</button>` : ''}
-        ${trashBtnHtml}
         <button onclick="openObj(${curObjId})" class="btn-sm btn-dark">← Этапы</button>
       </div>
     </div>
@@ -955,13 +959,14 @@ function renderStageDetail() {
   </div>${worksListHtml}${matsListHtml}${paysHtml}${completeHtml}`;
 }
 
-async function renameStageModal(sid) {
+function renameStageModal(sid) {
   const s = stages.find(x => Number(x.id) === Number(sid));
   if (!s) return;
-  const nextName = prompt('Новое название этапа:', s.name)?.trim();
-  if (!nextName || nextName === s.name) return;
-  await api('object_stages?id=eq.' + sid, 'PATCH', { name: nextName });
-  await refresh();
+  const isAdmin = user && user.role === 'admin';
+  openModal(`<h3>✏️ Редактировать этап</h3>
+    <input id="ed-st-name" value="${s.name}" placeholder="Название этапа">
+    <div class="row"><button onclick="saveStageName(${sid})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-dark">Отмена</button></div>
+    ${isAdmin ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delStage(${sid})" class="btn-red" style="width:100%;">🗑️ Удалить этап целиком</button></div>` : ''}`);
 }
 
 let payVisibleLimit = 20;

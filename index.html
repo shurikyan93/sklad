@@ -106,11 +106,13 @@
         </div>
         <button onclick="logout()" class="btn-sm" style="background:#334155;">Выйти</button>
       </div>
-      <div id="admin-hub-stats" class="stat-grid hidden"></div>
-    </div>
+        <div id="admin-hub-stats" class="stat-grid hidden"></div>
+ </div>
 
-        <div class="hub-grid">
-      <button onclick="openModule('tools')" class="hub-btn btn-green">
+ <div id="hub-worker-alert"></div>
+
+ <div class="hub-grid">
+   <button id="hub-tools-btn" onclick="openModule('tools')" class="hub-btn btn-green">
         <span>🧰</span>
         <strong>Инструмент и расходники</strong>
       </button>

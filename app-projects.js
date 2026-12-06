@@ -1157,7 +1157,7 @@ function openWorkerWorkModal() {
   openModal(`<h3>➕ Сдать смену или работы</h3>
     <select id="sw-obj" onchange="onWorkerObjChange()">${allObjs.length ? allObjs.map(o => `<option value="${o.id}">${o.name}${getObjStatus(o.id) === 'done' ? ' (завершён)' : ''}</option>`).join('') : '<option value="">Нет объектов</option>'}</select>
     <select id="sw-stage"></select>
-    <select id="sw-mode" onchange="toggleWorkerWorkMode()" style="${hidePrice ? 'display:none;' : ''}">
+    <select id="sw-mode" onchange="toggleWorkerWorkMode()">
       <option value="shift">📅 Смена (оклад за день)</option>
       <option value="piece">🛠️ Сдельно (прайс-лист — в ЗП)</option>
     </select>
@@ -1205,14 +1205,18 @@ function openWorkerWorkModal() {
 function toggleShiftVolsOverlay(show) {
   const wrap = document.getElementById('sw-vols-modal-wrap');
   const hdr = document.getElementById('sw-vols-hdr');
+  const pBox = document.getElementById('sw-piece-box');
+  const isShift = (document.getElementById('sw-mode')?.value || 'shift') === 'shift';
   if (!wrap) return;
   if (show) {
-    wrap.style.cssText = 'position:fixed;inset:0;background:#ffffff;z-index:40;padding:14px;overflow-y:auto;display:flex;flex-direction:column;';
+    if (pBox) pBox.classList.remove('hidden');
+    wrap.style.cssText = 'position:fixed;inset:0;background:#ffffff;z-index:1200;padding:14px;overflow-y:auto;display:flex;flex-direction:column;';
     if (hdr) hdr.classList.remove('hidden');
     renderWorkerSheet();
   } else {
     wrap.style.cssText = '';
     if (hdr) hdr.classList.add('hidden');
+    if (pBox && isShift) pBox.classList.add('hidden');
     updateWorkerSheetSummary();
   }
 }

@@ -955,9 +955,7 @@ function toggleWorkerWorkMode() {
   const isShift = m === 'shift';
   document.getElementById('sw-shift-box')?.classList.toggle('hidden', !isShift);
   document.getElementById('sw-piece-box')?.classList.toggle('hidden', isShift);
-  const host = document.getElementById('sw-piece-host');
-  const target = document.getElementById(isShift ? 'sw-vols-host' : 'sw-piece-box');
-  if (host && target && host.parentNode !== target) target.appendChild(host);
+  toggleShiftVolsOverlay(false);
   const crateInp = document.getElementById('sw-crate');
   if (crateInp) crateInp.classList.toggle('hidden', isShift);
   if (isShift) renderWorkerShiftCal();
@@ -1064,10 +1062,37 @@ function renderWorkerSheet() {
   }
 }
 
+function updateWorkerSheetSummary() {
+  const sumEl = document.getElementById('sw-sheet-summary');
+  const btn = document.getElementById('sw-submit-btn');
+  const isShift = (document.getElementById('sw-mode')?.value || 'shift') === 'shift';
+  let cnt = 0, total = 0;
+  Object.entries(workerQtyMap).forEach(([id, qty]) => {
+    const n = Number(qty) || 0;
+    if (n > 0) {
+      const w = wTypes.find(x => Number(x.id) === Number(id));
+      if (w) { cnt++; total += n * Number(w.rate || 0); }
+    }
+  });
+  workerCustomItems.forEach(it => { if (it.qty > 0) { cnt++; total += it.qty * it.rate; } });
+
+  const badge = document.getElementById('sw-vols-cnt');
+  if (badge) badge.textContent = cnt > 0 ? ` (${cnt} поз.)` : '';
+
+  if (sumEl) {
+    sumEl.innerHTML = isShift
+      ? (cnt > 0 ? `Добавлено позиций в отчёт этапа: <strong>${cnt}</strong>` : '')
+      : `Выбрано позиций: <strong>${cnt}</strong> · На сумму: <strong style="color:#059669;">${total.toLocaleString('ru-RU')} ₽</strong>`;
+  }
+  if (btn && !isShift) {
+    btn.textContent = cnt > 0 ? `✅ Отправить наряд (${cnt} поз.)` : 'Отправить на проверку';
+  }
+}
+
 function onWorkerSheetQty(id, val) {
   const n = Number(val);
   if (n > 0) workerQtyMap[id] = val; else delete workerQtyMap[id];
-  renderWorkerSheet();
+  updateWorkerSheetSummary();
 }
 
 function addWorkerCustomItem() {
@@ -1094,6 +1119,7 @@ function openWorkerWorkModal() {
   const allObjs = objs.filter(o => o.id !== 1);
   const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы'))).sort((a, b) => a.localeCompare(b, 'ru'));
   const hidePrice = typeof getEmpPerms === 'function' && getEmpPerms(user).price === false;
+  const unitOpts = typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option><option value="уп">уп</option><option value="компл">компл</option><option value="час">час</option>';
 
   openModal(`<h3>➕ Сдать смену или работы</h3>
     <select id="sw-obj" onchange="onWorkerObjChange()">${allObjs.length ? allObjs.map(o => `<option value="${o.id}">${o.name}${getObjStatus(o.id) === 'done' ? ' (завершён)' : ''}</option>`).join('') : '<option value="">Нет объектов</option>'}</select>
@@ -1106,37 +1132,56 @@ function openWorkerWorkModal() {
       <div id="sw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
       <div id="sw-shift-info" style="font-weight:bold;color:#059669;font-size:13px;margin-bottom:6px;"></div>
       <input id="sw-shift-note" placeholder="Комментарий к сменам (необязательно)">
-      <details id="sw-shift-vols-det" style="margin-top:6px;border:1px dashed #cbd5e1;border-radius:10px;padding:8px;background:#f8fafc;">
-        <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;">➕ Добавить выполненные объёмы (в отчёт этапа)</summary>
-        <div id="sw-vols-host" style="margin-top:8px;"></div>
-      </details>
+      <button type="button" onclick="toggleShiftVolsOverlay(true)" class="btn-sm btn-amber" style="width:100%;padding:9px;margin-bottom:6px;">📋 Указать выполненные объёмы (в отчёт этапа)<strong id="sw-vols-cnt"></strong></button>
     </div>
     <div id="sw-piece-box" class="hidden">
-      <div id="sw-piece-host">
-        <div class="row" style="margin-bottom:6px;">
-          <select id="sw-cat-filter" onchange="renderWorkerSheet()" style="margin:0;padding:7px;font-size:12px;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
-          <input id="sw-search" placeholder="🔍 Поиск..." oninput="renderWorkerSheet()" style="margin:0;padding:7px;font-size:12px;">
+      <div id="sw-vols-modal-wrap">
+        <div id="sw-vols-hdr" class="hidden" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h3 style="margin:0;">📋 Выполненные объёмы</h3>
+          <button type="button" onclick="toggleShiftVolsOverlay(false)" class="btn-sm btn-green" style="margin:0;">✅ Готово</button>
         </div>
-        <div id="sw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:200px;overflow-y:auto;background:#fff;"></div>
-        <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;">
-          <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;">✍️ + Своя работа (не из прайса)</summary>
-          <div style="margin-top:6px;">
-            <input id="sw-cname" placeholder="Наименование работы">
-            <div class="row">
-              <select id="sw-cunit">${typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option>'}</select>
-              <input id="sw-crate-qty" type="number" step="any" placeholder="Кол-во">
-              <input id="sw-crate" type="number" step="any" placeholder="Ставка, ₽">
-            </div>
-            <button type="button" onclick="addWorkerCustomItem()" class="btn-sm btn-amber" style="width:100%;">Добавить в список</button>
+        <div id="sw-piece-host">
+          <div class="row" style="margin-bottom:6px;">
+            <select id="sw-cat-filter" onchange="renderWorkerSheet()" style="margin:0;padding:7px;font-size:12px;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+            <input id="sw-search" placeholder="🔍 Поиск..." oninput="renderWorkerSheet()" style="margin:0;padding:7px;font-size:12px;">
           </div>
-        </details>
-        <div id="sw-custom-list" style="margin-top:4px;"></div>
-        <div id="sw-sheet-summary" style="font-size:13px;margin:8px 0;text-align:right;"></div>
+          <div id="sw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:42vh;overflow-y:auto;background:#fff;"></div>
+          <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;background:#f8fafc;">
+            <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;">✍️ + Своя работа (не из прайса)</summary>
+            <div style="margin-top:6px;">
+              <input id="sw-cname" placeholder="Наименование работы">
+              <div class="row" style="gap:6px;">
+                <select id="sw-cunit" style="margin:0;flex:1;">${unitOpts}</select>
+                <button type="button" onclick="addNewUnitPrompt('sw-cunit')" class="btn-sm btn-dark" style="margin:0;padding:10px 11px;">+</button>
+                <input id="sw-crate-qty" type="number" step="any" placeholder="Кол-во" style="margin:0;flex:1;">
+                <input id="sw-crate" type="number" step="any" placeholder="Ставка, ₽" style="margin:0;flex:1;">
+              </div>
+              <button type="button" onclick="addWorkerCustomItem()" class="btn-sm btn-amber" style="width:100%;margin-top:6px;">Добавить в список</button>
+            </div>
+          </details>
+          <div id="sw-custom-list" style="margin-top:4px;"></div>
+          <div id="sw-sheet-summary" style="font-size:13px;margin:8px 0;text-align:right;"></div>
+        </div>
       </div>
     </div>
     <div class="row" style="margin-top:8px;"><button id="sw-submit-btn" onclick="submitWorkerWork()" class="btn-green">Отправить на проверку</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   onWorkerObjChange();
   toggleWorkerWorkMode();
+}
+
+function toggleShiftVolsOverlay(show) {
+  const wrap = document.getElementById('sw-vols-modal-wrap');
+  const hdr = document.getElementById('sw-vols-hdr');
+  if (!wrap) return;
+  if (show) {
+    wrap.style.cssText = 'position:fixed;inset:0;background:#ffffff;z-index:40;padding:14px;overflow-y:auto;display:flex;flex-direction:column;';
+    if (hdr) hdr.classList.remove('hidden');
+    renderWorkerSheet();
+  } else {
+    wrap.style.cssText = '';
+    if (hdr) hdr.classList.add('hidden');
+    updateWorkerSheetSummary();
+  }
 }
 
 async function submitWorkerWork() {

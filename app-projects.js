@@ -826,29 +826,6 @@ async function saveStageWorksFromModal() { await addStageWorkItem(); closeModal(
 function openStageMatsModal() {
   stageMatCart = [];
   const isWorker = user.role === 'worker', markupPct = getMatMarkupPct();
-  const availCons = cons.filter(c => Number(c.qty || 0) > 0);
-  const firstP = availCons.length ? (Number(availCons[0].price) || 0) : 0;
-  const firstCP = firstP ? Math.round(firstP * (1 + markupPct / 100)) : 0;
-  openModal(`<div class="row" style="justify-content:space-between;margin-bottom:6px;"><h3 style="margin:0;">📦 Материалы</h3>${!isWorker ? `<div class="row" style="gap:4px;"><small style="color:#64748b;">Наценка %:</small><input type="number" step="any" min="0" value="${markupPct}" onchange="setMatMarkupPct(this.value)" style="width:56px;margin:0;padding:4px 6px;font-size:12px;text-align:center;"></div>` : ''}</div>
-    <select id="st-m-mode" onchange="onStageMatModeChange()"><option value="stock">Со склада (в наличии: ${availCons.length} поз.)</option><option value="manual">Вручную (с чека / накладной)</option></select>
-    <div id="st-m-stock-box"><select id="st-m-sel" onchange="onStageStockMatChange()">${availCons.length ? availCons.map(c => `<option value="${c.id}">${c.name} (ост: ${c.qty} ${c.unit || 'шт'})</option>`).join('') : '<option value="">На складе нет материалов в наличии</option>'}</select></div>
-    <div id="st-m-manual-box" class="hidden"><input id="st-m-name" placeholder="Название материала"><select id="st-m-unit"><option value="шт">шт</option><option value="м">м</option><option value="уп">уп</option><option value="компл">компл</option><option value="кг">кг</option><option value="л">л</option><option value="меш">меш</option></select></div>
-    <div class="row" style="align-items:flex-end;">
-      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Количество:</small><input id="st-m-qty" type="number" step="any" placeholder="0" style="margin:2px 0 0;"></div>
-      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Закупка за ед., ₽:</small><input id="st-m-price" type="number" step="any" value="${firstP || ''}" placeholder="0" oninput="if(document.getElementById('st-m-cprice')) document.getElementById('st-m-cprice').value = this.value ? Math.round(Number(this.value)*(1+getMatMarkupPct()/100)) : ''" style="margin:2px 0 0;"></div>
-    </div>
-    ${!isWorker ? `<div style="margin-top:6px;"><small style="color:#64748b;font-size:11px;">Цена для заказчика за ед., ₽:</small><input id="st-m-cprice" type="number" step="any" value="${firstCP || ''}" placeholder="0" style="margin:2px 0 6px;"></div>` : ''}
-    <button type="button" onclick="addStageMatToCart()" class="btn-sm btn-amber" style="width:100%;margin-bottom:8px;">➕ В список материалов</button>
-    <div id="st-m-cart" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;max-height:140px;overflow-y:auto;"></div>
-    <div class="row"><button id="st-m-submit" onclick="saveStageMatsFromModal()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
-  renderStageMatCart();
-}
-
-async function saveStageMatsFromModal() { await addStageMatItem(); closeModal(); }
-
-function openStageMatsModal() {
-  stageMatCart = [];
-  const isWorker = user.role === 'worker', markupPct = getMatMarkupPct();
   const hasTools = typeof getFeatures === 'function' ? !!getFeatures().tools : true;
   const availCons = hasTools ? cons.filter(c => Number(c.qty || 0) > 0) : [];
   const firstP = availCons.length ? (Number(availCons[0].price) || 0) : 0;
@@ -857,7 +834,7 @@ function openStageMatsModal() {
 
   openModal(`<div class="row" style="justify-content:space-between;margin-bottom:6px;"><h3 style="margin:0;">📦 Материалы</h3>${!isWorker ? `<div class="row" style="gap:4px;"><small style="color:#64748b;">Наценка %:</small><input type="number" step="any" min="0" value="${markupPct}" onchange="setMatMarkupPct(this.value)" style="width:56px;margin:0;padding:4px 6px;font-size:12px;text-align:center;"></div>` : ''}</div>
     <select id="st-m-mode" onchange="onStageMatModeChange()" style="${!hasTools ? 'display:none;' : ''}">
-      ${hasTools ? `<option value="stock">Со склада (в наличии: ${availCons.length} поз.)</option>` : ''}
+      ${hasTools ? `<option value="stock">Со склада</option>` : ''}
       <option value="manual" ${!hasTools ? 'selected' : ''}>Вручную (с чека / накладной)</option>
     </select>
     <div id="st-m-stock-box" class="${!hasTools ? 'hidden' : ''}"><select id="st-m-sel" onchange="onStageStockMatChange()">${availCons.length ? availCons.map(c => `<option value="${c.id}">${c.name} (ост: ${c.qty} ${c.unit || 'шт'})</option>`).join('') : '<option value="">На складе нет материалов в наличии</option>'}</select></div>

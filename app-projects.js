@@ -109,12 +109,12 @@ async function createNewObj() {
 function editObjModal(id) {
   const o = objs.find(x => Number(x.id) === Number(id));
   if (!o) return;
-  const isAdmin = user && user.role === 'admin';
+  const canDel = user && (user.role === 'admin' || user.role === 'foreman');
   openModal(`<h3>✏️ Редактировать объект</h3>
     <input id="ed-o-name" value="${o.name}" placeholder="Название объекта">
     <input id="ed-o-addr" value="${o.address || ''}" placeholder="Адрес">
     <div class="row"><button onclick="saveObjEdit(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-dark">Отмена</button></div>
-    ${isAdmin ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delObj(${id})" class="btn-red" style="width:100%;">🗑️ Удалить объект целиком</button></div>` : ''}`);
+    ${canDel ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delObj(${id})" class="btn-red" style="width:100%;">🗑️ Удалить объект целиком</button></div>` : ''}`);
 }
 
 async function saveObjEdit(id) {

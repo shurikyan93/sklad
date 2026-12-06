@@ -2572,18 +2572,19 @@ async function delStageItem(id) {
 function openItemsTrashModal() {
   const trash = getDeletedItemsTrash();
   const rows = trash.map((t, idx) => {
-    const it = t.item;
     const leftHrs = Math.max(1, Math.round((86400000 - (Date.now() - t.deletedAt)) / 3600000));
+    const title = t.title || (t.item ? `${t.item.name} (${t.item.qty} ${t.item.unit || 'шт'})` : 'Запись');
+    const sub = t.sub || [t.objName, t.stageName].filter(Boolean).join(' / ');
     return `<div class="list-row" style="padding:7px 2px;gap:8px;">
       <div style="flex:1;min-width:0;font-size:12px;">
-        <strong>${it.name}</strong> (${it.qty} ${it.unit || 'шт'})<br>
-        <small style="color:#64748b;">${[t.objName, t.stageName].filter(Boolean).join(' / ')} · ещё ${leftHrs} ч.</small>
+        <strong>${title}</strong><br>
+        <small style="color:#64748b;">${sub ? sub + ' · ' : ''}ещё ${leftHrs} ч.</small>
       </div>
       <button type="button" onclick="restoreTrashItem(${idx})" class="btn-sm btn-green" style="margin:0;">♻️ Вернуть</button>
     </div>`;
-  }).join('') || '<div style="text-align:center;color:#94a3b8;padding:16px;font-size:12px;">Корзина пуста (удалённые позиции хранятся 24 часа)</div>';
+  }).join('') || '<div style="text-align:center;color:#94a3b8;padding:16px;font-size:12px;">Корзина пуста (удалённые данные хранятся 24 часа)</div>';
 
-  openModal(`<h3>🗑️ Корзина позиций (${trash.length})</h3>
+  openModal(`<h3>🗑️ Корзина (${trash.length})</h3>
     <div style="max-height:50vh;overflow-y:auto;margin-bottom:8px;">${rows}</div>
     <button type="button" onclick="closeModal()" class="btn-dark">Закрыть</button>`);
 }
@@ -2592,10 +2593,35 @@ async function restoreTrashItem(idx) {
   const trash = getDeletedItemsTrash();
   const entry = trash[idx];
   if (!entry) return;
-  const it = { ...entry.item };
-  delete it.id;
-  delete it.created_at;
-  await api('stage_items', 'POST', it);
+  if (entry.type === 'stage' && entry.stage) {
+    const stData = { ...entry.stage }; delete stData.id; delete stData.created_at;
+    const res = await api('object_stages', 'POST', stData);
+    const newSt = Array.isArray(res) ? res[0] : res;
+    if (newSt) {
+      for (const it of (entry.items || [])) { const d = { ...it, stage_id: newSt.id }; delete d.id; delete d.created_at; await api('stage_items', 'POST', d); }
+      for (const p of (entry.pays || [])) { const d = { ...p, stage_id: newSt.id }; delete d.id; delete d.created_at; await api('stage_payments', 'POST', d); }
+      for (const w of (entry.logs || [])) { const d = { ...w, stage_id: newSt.id }; delete d.id; delete d.created_at; await api('work_logs', 'POST', d); }
+    }
+  } else if (entry.type === 'obj' && entry.obj) {
+    const obData = { ...entry.obj }; delete obData.id; delete obData.created_at;
+    const resO = await api('objects', 'POST', obData);
+    const newOb = Array.isArray(resO) ? resO[0] : resO;
+    if (newOb) {
+      const stMap = {};
+      for (const s of (entry.stages || [])) {
+        const oldId = s.id; const sd = { ...s, object_id: newOb.id }; delete sd.id; delete sd.created_at;
+        const rS = await api('object_stages', 'POST', sd);
+        const nS = Array.isArray(rS) ? rS[0] : rS;
+        if (nS) stMap[oldId] = nS.id;
+      }
+      for (const it of (entry.items || [])) { const d = { ...it, stage_id: stMap[it.stage_id] || null }; delete d.id; delete d.created_at; await api('stage_items', 'POST', d); }
+      for (const p of (entry.pays || [])) { const d = { ...p, object_id: newOb.id, stage_id: stMap[p.stage_id] || null }; delete d.id; delete d.created_at; await api('stage_payments', 'POST', d); }
+      for (const w of (entry.logs || [])) { const d = { ...w, object_id: newOb.id, stage_id: stMap[w.stage_id] || null }; delete d.id; delete d.created_at; await api('work_logs', 'POST', d); }
+    }
+  } else if (entry.item) {
+    const it = { ...entry.item }; delete it.id; delete it.created_at;
+    await api('stage_items', 'POST', it);
+  }
   trash.splice(idx, 1);
   try { localStorage.setItem('portal_items_trash', JSON.stringify(trash)); } catch (e) {}
   await refresh();

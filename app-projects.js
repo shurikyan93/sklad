@@ -991,7 +991,7 @@ function renderStageDetail() {
 
   const trashCnt = typeof getDeletedItemsTrash === 'function' ? getDeletedItemsTrash().length : 0;
 const trashBtnHtml = (!isWorker && trashCnt > 0) ? `<button type="button" onclick="openItemsTrashModal()" class="btn-sm btn-amber" style="padding:6px 8px;">🗑️ Корзина (${trashCnt})</button>` : '';
-const completeHtml = (!isWorker && !['done', 'completed', 'завершен', 'Завершен'].includes(String(s.status || ''))) ? `<div class="card"><button onclick="completeStage(${s.id})" class="btn-green">✅ Завершить этап и вернуть остатки на склад</button></div>` : '';
+const trashBtnHtml = !isWorker ? `<button type="button" onclick="openItemsTrashModal()" class="btn-sm ${trashCnt > 0 ? 'btn-amber' : ''}" style="padding:6px 8px;${trashCnt === 0 ? 'background:#e2e8f0;color:#475569;' : ''}">🗑️${trashCnt > 0 ? ' ' + trashCnt : ''}</button>` : '';
 document.getElementById('p-view-stage-detail').innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px;"><div><small style="color:#64748b;">${o.name}</small><div class="row" style="gap:6px;"><h3 style="margin:0;">${s.name}</h3>${!isWorker ? `<button onclick="renameStageModal(${s.id})" class="btn-sm" style="padding:2px 7px;" title="Переименовать этап">✏️</button>` : ''}</div></div><div class="row" style="gap:6px;">${trashBtnHtml}<button onclick="openObj(${curObjId})" class="btn-sm btn-dark">← Этапы</button></div></div>${modeSwitcher}</div>${worksListHtml}${matsListHtml}${paysHtml}${completeHtml}`;
 }
 

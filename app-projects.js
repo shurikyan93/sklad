@@ -804,9 +804,19 @@ async function confirmCompleteStage(stageId) {
     }
     await api('logs', 'POST', { employee_id: user.id, object_id: st?.object_id || curObjId, action: `Возврат остатка (${actualRet} ${item.unit || 'шт'}) — ${item.name}`, comment: `Этап: ${st?.name || stageId}` });
   }
-  await api(`object_stages?id=eq.${stageId}`, 'PATCH', { status: 'done' });
+    await api(`object_stages?id=eq.${stageId}`, 'PATCH', { status: 'done' });
   document.getElementById('stage-close-modal')?.remove();
   await refresh();
+  const oid = Number(st?.object_id || curObjId);
+  const hasActiveStages = stages.some(s => Number(s.object_id) === oid && getStageStatus(s) === 'work');
+  const stuckTools = tools.filter(t => Number(t.object_id) === oid);
+  if (!hasActiveStages && stuckTools.length > 0) {
+    const tList = stuckTools.map(t => {
+      const h = emps.find(e => Number(e.id) === Number(t.holder_id));
+      return `• ${t.inv_number || ('TOOL-' + t.id)} ${t.name}${h ? ' (' + h.name + ')' : ''}`;
+    }).join('\n');
+    alert(`✅ Этап завершён!\n\n⚠️ Внимание: все этапы по объекту выполнены, но на объекте ещё числится инструмент (${stuckTools.length} шт.):\n${tList}\n\nНе забудьте вернуть его на склад!`);
+  }
 }
 
 async function completeStage(id) {

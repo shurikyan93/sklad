@@ -270,6 +270,77 @@ function openObj(oid) {
     ${!isWorker ? `<div class="row" style="margin-top:10px;"><input id="new-stage-name" placeholder="Название нового этапа" style="margin:0;"><button onclick="addStage()" class="btn-sm btn-green">+ Этап</button></div>` : ''}
   </div>${docsHtml}${stagesHtml}`;
 }
+async function returnStageMatsToStock(sid) {
+  const mats = stageItems.filter(i => Number(i.stage_id) === Number(sid) && i.estimate_type === 'fact' && i.item_kind === 'mat');
+  for (const m of mats) {
+    const qty = Number(m.qty || 0);
+    if (qty <= 0) continue;
+    const unit = m.unit || 'шт';
+    const ex = cons.find(c => c.name.trim().toLowerCase() === String(m.name || '').trim().toLowerCase() && (c.unit || 'шт') === unit);
+    if (ex) {
+      ex.qty = Number(ex.qty || 0) + qty;
+      await api('consumables?id=eq.' + ex.id, 'PATCH', { qty: ex.qty }).catch(() => {});
+    } else {
+      await api('consumables', 'POST', { name: m.name, qty, unit, price: Number(m.cost_price || 0) }).catch(() => {});
+    }
+  }
+}
+
+async function delStage(sid) {
+  if (!confirm('Удалить этап? Материалы вернутся на склад, а сам этап сохранится в Корзине на 24 часа.')) return;
+  const st = stages.find(x => Number(x.id) === Number(sid));
+  const ob = st ? objs.find(o => Number(o.id) === Number(st.object_id)) : null;
+  if (st) {
+    const snap = {
+      type: 'stage', deletedAt: Date.now(), title: `Этап: ${st.name}`, sub: ob ? ob.name : '',
+      stage: st,
+      items: stageItems.filter(i => Number(i.stage_id) === Number(sid)),
+      pays: stagePays.filter(p => Number(p.stage_id) === Number(sid)),
+      logs: wLogs.filter(w => Number(w.stage_id) === Number(sid))
+    };
+    const tr = getDeletedItemsTrash(); tr.unshift(snap);
+    localStorage.setItem('portal_items_trash', JSON.stringify(tr.slice(0, 100)));
+  }
+  await returnStageMatsToStock(sid);
+  await api('stage_items?stage_id=eq.' + sid, 'DELETE').catch(() => {});
+  await api('stage_payments?stage_id=eq.' + sid, 'DELETE').catch(() => {});
+  await api('work_logs?stage_id=eq.' + sid, 'DELETE').catch(() => {});
+  await api('object_stages?id=eq.' + sid, 'DELETE');
+  await refresh();
+  openObj(curObjId);
+}
+
+async function delObj(oid) {
+  if (!confirm('Удалить объект? Материалы вернутся на склад, а объект сохранится в Корзине на 24 часа.')) return;
+  const ob = objs.find(x => Number(x.id) === Number(oid));
+  const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
+  const stIds = new Set(oStages.map(s => Number(s.id)));
+  if (ob) {
+    const snap = {
+      type: 'obj', deletedAt: Date.now(), title: `Объект: ${ob.name}`, sub: ob.address || '',
+      obj: ob, stages: oStages,
+      items: stageItems.filter(i => stIds.has(Number(i.stage_id))),
+      pays: stagePays.filter(p => Number(p.object_id) === Number(oid) || stIds.has(Number(p.stage_id))),
+      logs: wLogs.filter(w => Number(w.object_id) === Number(oid) || stIds.has(Number(w.stage_id)))
+    };
+    const tr = getDeletedItemsTrash(); tr.unshift(snap);
+    localStorage.setItem('portal_items_trash', JSON.stringify(tr.slice(0, 100)));
+  }
+  for (const s of oStages) {
+    await returnStageMatsToStock(s.id);
+    await api('stage_items?stage_id=eq.' + s.id, 'DELETE').catch(() => {});
+    await api('stage_payments?stage_id=eq.' + s.id, 'DELETE').catch(() => {});
+    await api('work_logs?stage_id=eq.' + s.id, 'DELETE').catch(() => {});
+  }
+  await api('stage_payments?object_id=eq.' + oid, 'DELETE').catch(() => {});
+  await api('work_logs?object_id=eq.' + oid, 'DELETE').catch(() => {});
+  await api('object_docs?object_id=eq.' + oid, 'DELETE').catch(() => {});
+  await api('object_stages?object_id=eq.' + oid, 'DELETE').catch(() => {});
+  await api('tools?object_id=eq.' + oid, 'PATCH', { object_id: 1, status: 'stock', holder_id: null }).catch(() => {});
+  await api('objects?id=eq.' + oid, 'DELETE');
+  await refresh();
+  backToObjList();
+}
 
 function viewDocPhoto(docId) {
   const d = (objDocs || []).find(x => Number(x.id) === Number(docId));

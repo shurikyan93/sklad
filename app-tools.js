@@ -132,19 +132,25 @@ if (hdrEl) {
       return hay.includes(q);
     });
 
-    document.getElementById('t-logs-list').innerHTML = list.map(l => {
+        document.getElementById('t-logs-list').innerHTML = list.map(l => {
       const tl = tools.find(x => x.id === l.tool_id);
       const em = emps.find(x => x.id === l.employee_id);
       const ob = objs.find(x => x.id === l.object_id);
       const rawDate = l.created_at || l.date || l.log_date;
-      const dt = rawDate ? new Date(rawDate).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      const dt = rawDate ? new Date(rawDate).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
       const place = ob && ob.id !== 1 ? ob.name : 'Склад / на руках';
-      return `<div class="card" style="font-size:13px;padding:10px 12px;">
-        <div class="row" style="justify-content:space-between;margin-bottom:3px;">
-          <strong>${tl ? (tl.inv_number || '') + ' ' + tl.name : l.action}</strong>
-          <span style="font-size:11px;color:#475569;font-weight:bold;">${dt}</span>
+      const title = tl ? `${tl.inv_number ? '#' + tl.inv_number + ' ' : ''}${tl.name}` : l.action;
+      const actText = tl ? l.action : '';
+      return `<div class="card" style="font-size:13px;padding:10px 12px;margin-bottom:8px;">
+        <div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;">
+          <strong style="flex:1;min-width:0;line-height:1.25;">${title}</strong>
+          <span style="font-size:11px;color:#64748b;white-space:nowrap;flex-shrink:0;">${dt}</span>
         </div>
-        <div style="color:#475569;">${em ? em.name : ''}: ${tl ? l.action : ''} (${place}) ${l.comment ? '— ' + l.comment : ''}</div>
+        <div style="font-size:12px;color:#475569;line-height:1.35;">
+          ${em ? `<strong>${em.name}</strong>` : ''}${actText ? ` · ${actText}` : ''}
+          <span class="badge stock" style="font-size:10px;padding:1px 7px;margin-left:4px;">${place}</span>
+          ${l.comment ? `<div style="color:#0f172a;margin-top:3px;font-size:12px;">💬 ${String(l.comment).replace(/^\[КУПЛЕНО\]\s*/, '✅ ')}</div>` : ''}
+        </div>
       </div>`;
     }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Записей не найдено</div>';
   }

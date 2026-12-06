@@ -1020,12 +1020,13 @@ const salaryRowsHtml = (!isWorker && !isPrelim)
   const trashBtnHtml = !isWorker ? `<button type="button" onclick="openItemsTrashModal()" class="btn-sm ${trashCnt > 0 ? 'btn-amber' : ''}" style="padding:6px 8px;${trashCnt === 0 ? 'background:#e2e8f0;color:#475569;' : ''}" title="Корзина удалённых позиций">🗑️${trashCnt > 0 ? ' ' + trashCnt : ''}</button>` : '';
   const completeHtml = (!isWorker && !isPrelim && !['done', 'completed', 'завершен', 'Завершен'].includes(String(s.status || ''))) ? `<div class="card"><button onclick="completeStage(${s.id})" class="btn-green">✅ Завершить этап и вернуть остатки на склад</button></div>` : '';
 
-  document.getElementById('p-view-stage-detail').innerHTML = `<div class="card">
+    document.getElementById('p-view-stage-detail').innerHTML = `<div class="card">
     <div style="margin-bottom:8px;">
       <small style="color:#64748b;">${o.name}</small>
       <div class="row" style="gap:6px;margin-top:2px;">
         <h3 style="margin:0;flex:1;min-width:0;">${s.name}</h3>
-        ${!isWorker ? `<button onclick="renameStageModal(${s.id})" class="btn-sm" style="padding:5px 8px;" title="Переименовать этап">✏️</button>` : ''}
+        ${!isWorker ? `<button onclick="openCopyStageModal(${s.id})" class="btn-sm btn-amber" style="padding:5px 8px;" title="Копировать / перенести позиции">📋</button>` : ''}
+        ${!isWorker ? `<button onclick="renameStageModal(${s.id})" class="btn-sm" style="padding:5px 8px;" title="Редактировать этап">✏️</button>` : ''}
         <button onclick="openObj(${curObjId})" class="btn-sm btn-dark">← Этапы</button>
       </div>
     </div>
@@ -1041,6 +1042,80 @@ function renameStageModal(sid) {
     <input id="ed-st-name" value="${s.name}" placeholder="Название этапа">
     <div class="row"><button onclick="saveStageName(${sid})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-dark">Отмена</button></div>
     ${canDel ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delStage(${sid})" class="btn-red" style="width:100%;">🗑️ Удалить этап целиком</button></div>` : ''}`);
+}
+
+function onCopyTargetObjChange() {
+  const oid = Number(document.getElementById('cp-target-obj')?.value || 0);
+  const stSel = document.getElementById('cp-target-stage');
+  if (!stSel) return;
+  const list = stages.filter(s => Number(s.object_id) === oid);
+  stSel.innerHTML = list.length
+    ? list.map(s => `<option value="${s.id}">${s.name}</option>`).join('')
+    : '<option value="">У объекта нет этапов</option>';
+}
+
+function openCopyStageModal(sid) {
+  const prelimCnt = stageItems.filter(i => Number(i.stage_id) === Number(sid) && i.estimate_type === 'prelim').length;
+  const factCnt = stageItems.filter(i => Number(i.stage_id) === Number(sid) && i.estimate_type === 'fact').length;
+  const allObjs = objs.filter(o => o.id !== 1);
+
+  openModal(`<h3>📋 Копирование и перенос</h3>
+    ${prelimCnt > 0 ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px;margin-bottom:12px;">
+      <strong style="font-size:13px;color:#1e3a8a;display:block;margin-bottom:4px;">➡️ Внутри этого этапа (${prelimCnt} поз. в КП)</strong>
+      <button type="button" onclick="copyPrelimToFact(${sid})" class="btn-green" style="margin:0;">Перенести всё из КП в Отчёт (факт)</button>
+    </div>` : ''}
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;">
+      <strong style="font-size:13px;color:#1e293b;display:block;margin-bottom:6px;">📑 Скопировать в другой этап:</strong>
+      <select id="cp-src-type">
+        <option value="prelim" ${prelimCnt >= factCnt ? 'selected' : ''}>Источник: КП (${prelimCnt} поз.)</option>
+        <option value="fact" ${factCnt > prelimCnt ? 'selected' : ''}>Источник: Отчёт (${factCnt} поз.)</option>
+      </select>
+      <select id="cp-what">
+        <option value="all">Работы + материалы (без списания со склада)</option>
+        <option value="work">Только работы</option>
+      </select>
+      <select id="cp-target-obj" onchange="onCopyTargetObjChange()">${allObjs.map(o => `<option value="${o.id}" ${Number(o.id) === Number(curObjId) ? 'selected' : ''}>${o.name}</option>`).join('')}</select>
+      <select id="cp-target-stage"></select>
+      <select id="cp-dst-type">
+        <option value="prelim">Куда: в КП (предвар.)</option>
+        <option value="fact">Куда: в Отчёт (факт)</option>
+      </select>
+      <button type="button" id="btn-cp-stage" onclick="runCopyStageItems(${sid})" class="btn-amber" style="margin:4px 0 0;">Скопировать позиции</button>
+    </div>
+    <button type="button" onclick="closeModal()" class="btn-dark" style="margin-top:10px;">Закрыть</button>`);
+  onCopyTargetObjChange();
+}
+
+async function copyPrelimToFact(sid) {
+  const src = stageItems.filter(i => Number(i.stage_id) === Number(sid) && i.estimate_type === 'prelim');
+  if (!src.length) return alert('В КП нет позиций');
+  if (!confirm(`Перенести ${src.length} поз. из КП в Отчёт (факт)?`)) return;
+  for (const it of src) {
+    await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: it.item_kind, name: it.name, unit: it.unit || 'шт', qty: it.qty, cost_price: it.cost_price, client_price: it.client_price });
+  }
+  curEstType = 'fact';
+  closeModal();
+  await refresh();
+}
+
+async function runCopyStageItems(srcSid) {
+  const srcType = document.getElementById('cp-src-type')?.value || 'prelim';
+  const what = document.getElementById('cp-what')?.value || 'all';
+  const dstSid = Number(document.getElementById('cp-target-stage')?.value || 0);
+  const dstType = document.getElementById('cp-dst-type')?.value || 'prelim';
+  if (!dstSid) return alert('Выберите целевой этап');
+
+  const src = stageItems.filter(i => Number(i.stage_id) === Number(srcSid) && i.estimate_type === srcType && (what === 'all' || i.item_kind === 'work'));
+  if (!src.length) return alert('В выбранном источнике нет позиций для копирования');
+
+  const btn = document.getElementById('btn-cp-stage');
+  if (btn) { btn.disabled = true; btn.textContent = 'Копирование...'; }
+  for (const it of src) {
+    await api('stage_items', 'POST', { stage_id: dstSid, estimate_type: dstType, item_kind: it.item_kind, name: it.name, unit: it.unit || 'шт', qty: it.qty, cost_price: it.cost_price, client_price: it.client_price });
+  }
+  closeModal();
+  await refresh();
+  alert(`✅ Скопировано позиций: ${src.length}`);
 }
 
 let payVisibleLimit = 20;

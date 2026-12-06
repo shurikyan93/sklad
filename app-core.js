@@ -195,6 +195,17 @@ if (roleEl) {
 }
 
 document.getElementById('hub-tools-btn')?.classList.toggle('hidden', uPerms.tools === false || !feat.tools);
+  const alertEl = document.getElementById('hub-worker-alert');
+if (alertEl) {
+  const rejCnt = isWorker ? wLogs.filter(w => Number(w.employee_id) === Number(user.id) && w.status === 'rejected').length : 0;
+  alertEl.innerHTML = rejCnt > 0
+    ? `<div onclick="openModule('salary');showSalTab('journal')" class="card" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:10px 12px;cursor:pointer;margin-bottom:8px;">
+        <strong>⚠️ Отчёт возвращён на корректировку (${rejCnt} поз.)</strong><br>
+        <small style="color:#991b1b;">Нажмите сюда, чтобы открыть журнал и исправить ➔</small>
+      </div>`
+    : '';
+}
+
 document.getElementById('hub-proj-btn')?.classList.toggle('hidden', isWorker && !uPerms.docs);
 document.getElementById('hub-salary-btn')?.classList.toggle('hidden', !feat.salary);
 document.getElementById('hub-overhead-btn')?.classList.toggle('hidden', !isAdmin || !feat.overhead);

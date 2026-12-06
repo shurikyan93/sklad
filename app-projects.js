@@ -1407,7 +1407,12 @@ function renderStaffWorkJournal() {
         ? `<div class="row"><button onclick="${editFn}" class="btn-sm" style="padding:4px 7px;">✏️</button><button onclick="${delFn}" class="btn-sm btn-red" style="padding:4px 7px;">✕</button></div>`
         : '';
 
-      const linesBox = !en.isShift ? `<div style="background:#f8fafc;border-radius:8px;padding:5px 8px;margin-top:5px;font-size:12px;color:#334155;">${en.items.map((x, idx) => `<div>${en.items.length > 1 ? (idx + 1) + '. ' : ''}${x.work_name} — <strong>${x.qty} ${x.unit || 'шт'}</strong> × ${Number(x.rate || 0).toLocaleString('ru-RU')} ₽ = <strong>${Number(x.total || 0).toLocaleString('ru-RU')} ₽</strong></div>`).join('')}</div>` : '';
+      const innerLines = en.items.map((x, idx) => `<div style="padding:2px 0;">${en.items.length > 1 ? (idx + 1) + '. ' : ''}${x.work_name} — <strong>${x.qty} ${x.unit || 'шт'}</strong> × ${Number(x.rate || 0).toLocaleString('ru-RU')} ₽ = <strong>${Number(x.total || 0).toLocaleString('ru-RU')} ₽</strong></div>`).join('');
+const linesBox = !en.isShift
+  ? (en.items.length > 1
+    ? `<details style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:5px 8px;margin-top:5px;font-size:12px;color:#334155;"><summary style="cursor:pointer;font-weight:bold;color:#2563eb;">📋 Показать позиции (${en.items.length} шт.)</summary><div style="margin-top:4px;border-top:1px dashed #cbd5e1;padding-top:4px;">${innerLines}</div></details>`
+    : `<div style="background:#f8fafc;border-radius:8px;padding:5px 8px;margin-top:5px;font-size:12px;color:#334155;">${innerLines}</div>`)
+  : '';
 
       return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:4px;">
         <div class="row" style="gap:8px;">
@@ -2252,7 +2257,7 @@ function openPayModal(empId) {
   const earned = wLogs.filter(w => Number(w.employee_id) === Number(e.id) && w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
   const paid = salPays.filter(p => Number(p.employee_id) === Number(e.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
   const debt = Math.max(0, earned - paid);
-  openModal(`<h3>💸 Выплата: ${e.name}</h3><p style="font-size:13px;color:#64748b;margin-bottom:8px;">Текущий долг: <strong style="color:#e11d48;">${debt.toLocaleString('ru-RU')} ₽</strong></p><select id="pm-type"><option value="Аванс">Аванс</option><option value="ЗП">ЗП</option><option value="Премия">Премия</option></select><input id="pm-amt" type="number" value="${debt || ''}" placeholder="Сумма выплаты, ₽"><input id="pm-date" type="date" value="${new Date().toISOString().slice(0, 10)}"><input id="pm-note" placeholder="Комментарий"><div class="row"><button onclick="savePay(${e.id})" class="btn-green">Провести выплату</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  openModal(`<h3>💸 Выплата: ${e.name}</h3><p style="font-size:13px;color:#64748b;margin-bottom:8px;">Текущий долг: <strong style="color:#e11d48;">${debt.toLocaleString('ru-RU')} ₽</strong></p><select id="pm-type"><option value="ЗП">ЗП</option><option value="Аванс">Аванс</option><option value="Премия">Премия</option></select><input id="pm-amt" type="number" value="${debt || ''}" placeholder="Сумма выплаты, ₽"><input id="pm-date" type="date" value="${new Date().toISOString().slice(0, 10)}"><input id="pm-note" placeholder="Комментарий"><div class="row"><button onclick="savePay(${e.id})" class="btn-green">Провести выплату</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 async function savePay(empId) { const amt = Number(document.getElementById('pm-amt').value) || 0, pay_date = document.getElementById('pm-date').value, tp = document.getElementById('pm-type')?.value || '', note = document.getElementById('pm-note').value.trim(); if (amt <= 0) return alert('Введите сумму'); const comment = [tp, note].filter(Boolean).join(' · '); await api('salary_payments', 'POST', { employee_id: empId, amount: amt, pay_date, comment }); closeModal(); await refresh(); }
 function editPayModal(id) { const p = salPays.find(x => Number(x.id) === Number(id)); if (!p) return; openModal(`<h3>✏️ Редактировать выплату</h3><input id="epm-amt" type="number" value="${p.amount}"><input id="epm-date" type="date" value="${p.pay_date || ''}"><input id="epm-note" value="${p.comment || ''}"><div class="row"><button onclick="updatePay(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`); }

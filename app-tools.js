@@ -87,7 +87,7 @@ hdrEl.innerHTML = makeHdr(showSupBtn ? '🧰 Склад и закупки' : '�
       const h = emps.find(e => e.id === t.holder_id), o = objs.find(x => x.id === t.object_id);
       const code = t.inv_number || ('TOOL-' + t.id);
       const status = t.status || 'stock';
-      const place = status === 'work' ? (o && o.id !== 1 ? o.name : 'На руках / в авто') : (status === 'repair' ? 'В ремонте' : 'Склад');
+      const place = status === 'work' ? (o && o.id !== 1 ? o.name : 'На руках') : (status === 'repair' ? 'В ремонте' : 'Склад');
       return `<div class="list-row" onclick="openToolCard(${t.id})" style="cursor:pointer;">
         <div style="padding-right:8px;">
           <strong>${code}</strong> · ${t.name}<br>
@@ -98,7 +98,9 @@ hdrEl.innerHTML = makeHdr(showSupBtn ? '🧰 Склад и закупки' : '�
     }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Ничего не найдено</div>';
       } else if (curToolTab === 'cons') {
     const q = (document.getElementById('c-search')?.value || '').trim().toLowerCase();
-    const list = cons.filter(c => !q || c.name.toLowerCase().includes(q));
+    const list = cons
+  .filter(c => Number(c.qty || 0) > 0 && (!q || c.name.toLowerCase().includes(q)))
+  .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
     const totalBox = document.getElementById('c-total-box');
     if (totalBox) totalBox.classList.toggle('hidden', !isStaff);
 

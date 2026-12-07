@@ -1,17 +1,21 @@
 {
+  "id": "/sklad/",
   "name": "Портал бригады",
   "short_name": "Бригада",
+  "description": "Управление объектами, сметами, складом и зарплатой бригады",
   "start_url": "/sklad/",
   "scope": "/sklad/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%230f172a'/%3E%3Cpath d='M108 32L52 104h38l-8 56 56-72h-38l8-56z' fill='%2310b981'/%3E%3C/svg%3E",
-      "sizes": "192x192",
+      "src": "icon.svg",
+      "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ]
 }
+

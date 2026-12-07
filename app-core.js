@@ -329,8 +329,16 @@ function renderActiveView() {
   if (activeMod === 'references') renderRefs();
 }
 
-function openModal(html) { document.getElementById('modal-body').innerHTML = html; document.getElementById('modal').classList.remove('hidden'); }
-function closeModal() { document.getElementById('modal').classList.add('hidden'); document.getElementById('modal-body').innerHTML = ''; }
+function openModal(html) {
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal').classList.remove('hidden');
+  document.querySelectorAll('[id^="fab-"]').forEach(b => b.style.visibility = 'hidden');
+}
+function closeModal() {
+  document.getElementById('modal').classList.add('hidden');
+  document.getElementById('modal-body').innerHTML = '';
+  document.querySelectorAll('[id^="fab-"]').forEach(b => b.style.visibility = '');
+}
 function showRefTab(t) {
   ['emps', 'price'].forEach(x => {
     document.getElementById('ref-sec-' + x)?.classList.toggle('hidden', x !== t);

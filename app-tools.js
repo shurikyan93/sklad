@@ -244,8 +244,12 @@ function editToolModal(id) {
       <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Серийный номер:</small><input id="ed-t-sn" value="${t.serial_number || ''}" placeholder="S/N" style="margin:2px 0 0;"></div>
     </div>
     <div class="row" style="margin-top:6px;"><input id="ed-t-date" type="date" value="${t.purchase_date || ''}"><input id="ed-t-price" type="number" value="${t.price || ''}" placeholder="Стоимость, ₽"></div>
-    <label style="font-size:12px;color:#64748b;">Новое фото (если нужно заменить):</label>
-    <input id="ed-t-photo" type="file" accept="image/*">
+    <label style="font-size:12px;color:#64748b;margin-top:6px;display:block;">Новое фото (если нужно заменить):</label>
+    <div class="row" style="gap:6px;margin-bottom:4px;">
+      <label class="btn-sm btn-dark" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">📷 Сфоткать<input type="file" id="ed-t-cam" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('ed-t-ph-st').textContent='✅ Снимок с камеры выбран'"></label>
+      <label class="btn-sm btn-purple" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">🖼️ Из галереи<input type="file" id="ed-t-photo" accept="image/*" class="hidden" onchange="document.getElementById('ed-t-ph-st').textContent='✅ Фото из галереи выбрано'"></label>
+    </div>
+    <div id="ed-t-ph-st" style="font-size:11px;color:#059669;margin-bottom:6px;"></div>
     <div class="row"><button id="btn-save-tool" onclick="saveTool(${id})" class="btn-green">Сохранить</button><button onclick="openToolCard(${id})" class="btn-red">Отмена</button></div>
   `);
 }
@@ -260,7 +264,7 @@ async function saveTool(id) {
     purchase_date: document.getElementById('ed-t-date').value || null,
     price: document.getElementById('ed-t-price').value ? Number(document.getElementById('ed-t-price').value) : null
   };
-  const newPhoto = await uploadToolPhoto('ed-t-photo');
+  const newPhoto = await uploadToolPhoto(['ed-t-cam', 'ed-t-photo']);
   if (newPhoto) upd.photo_url = newPhoto;
   await api('tools?id=eq.' + id, 'PATCH', upd);
   await refresh();

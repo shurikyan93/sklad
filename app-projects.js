@@ -233,7 +233,7 @@ function openObj(oid) {
   const isWorker = user.role === 'worker', isAdmin = user.role === 'admin';
   const stNames = { work: 'В работе', wait_pay: 'Ждёт оплаты', done: 'Завершён' };
 
-  const openDocItem = d => d.url.startsWith('data:image/')
+  const openDocItem = d => (!d.url || d.url.startsWith('data:image/'))
     ? `<span onclick="viewDocPhoto(${d.id})" style="color:#2563eb;font-weight:bold;font-size:13px;cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🖼️ ${d.title}</span>`
     : `<a href="${d.url}" download="${d.title}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:bold;font-size:13px;text-decoration:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📄 ${d.title} ↗</a>`;
 
@@ -343,9 +343,15 @@ async function delObj(oid) {
   backToObjList();
 }
 
-function viewDocPhoto(docId) {
-  const d = (objDocs || []).find(x => Number(x.id) === Number(docId));
+async function viewDocPhoto(docId) {
+  let d = (objDocs || []).find(x => Number(x.id) === Number(docId));
   if (!d) return;
+  if (!d.url) {
+    openModal('<div style="text-align:center;padding:24px;">⏳ Загрузка фото...</div>');
+    const res = await api(`object_docs?id=eq.${docId}&select=url`).catch(() => []);
+    if (res && res[0] && res[0].url) { d.url = res[0].url; }
+    else { closeModal(); return alert('Не удалось загрузить фото'); }
+  }
   openModal(`<h4 style="margin:0 0 8px;">${d.title.replace(/^\[STAGE:\d+\]\s*/, '')}</h4>
     <img src="${d.url}" style="width:100%;max-height:70vh;object-fit:contain;border-radius:10px;background:#f8fafc;">
     <button type="button" onclick="closeModal()" class="btn-dark" style="margin-top:8px;">Закрыть</button>`);
@@ -1042,8 +1048,11 @@ const salaryRowsHtml = (!isWorker && !isPrelim)
 
   const stagePhotos = (objDocs || []).filter(d => Number(d.object_id) === Number(o.id) && String(d.title || '').startsWith(`[STAGE:${s.id}]`));
   const photosStrip = stagePhotos.length
-    ? `<div style="display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:4px;">${stagePhotos.map(p => `<img src="${p.url}" onclick="viewDocPhoto(${p.id})" style="width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;flex-shrink:0;cursor:pointer;">`).join('')}</div>`
-    : '';
+  ? `<div style="display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:4px;">${stagePhotos.map((p, idx) => p.url
+      ? `<img src="${p.url}" onclick="viewDocPhoto(${p.id})" style="width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;flex-shrink:0;cursor:pointer;">`
+      : `<button type="button" onclick="viewDocPhoto(${p.id})" class="btn-sm" style="margin:0;padding:8px 10px;background:#e2e8f0;color:#1e293b;flex-shrink:0;">🖼️ Фото ${idx + 1}</button>`
+    ).join('')}</div>`
+  : '';
 
   const photoBtnHtml = !isPrelim ? `<div style="margin-top:8px;">
     <button type="button" onclick="openStagePhotoModal(${o.id}, ${s.id})" class="btn-sm btn-dark" style="width:100%;padding:8px;">📸 Фотоотчёт по этапу (${stagePhotos.length})</button>
@@ -2479,21 +2488,14 @@ async function delStagePhoto(docId, oid, sid) {
   openStagePhotoModal(oid, sid);
 }
 
-function openStagePhotoModal(oid, sid) {
-  const photos = (objDocs || []).filter(d => Number(d.object_id) === Number(oid) && String(d.title || '').startsWith(`[STAGE:${sid}]`));
-  const grid = photos.map(p => `<div style="position:relative;">
-    <img src="${p.url}" style="width:100%;height:110px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;">
-    <button type="button" onclick="delStagePhoto(${p.id}, ${oid}, ${sid})" class="btn-sm btn-red" style="position:absolute;top:4px;right:4px;padding:2px 6px;">✕</button>
-  </div>`).join('');
-
-  openModal(`<h3>📸 Фотоотчёт по этапу (${photos.length})</h3>
-    <div class="row" style="margin-bottom:10px;">
-      <label class="btn-green" style="flex:1;text-align:center;padding:10px;border-radius:12px;font-weight:bold;cursor:pointer;margin:0;color:#fff;">📷 Сфоткать<input id="st-cam-inp" type="file" accept="image/*" capture="environment" class="hidden" onchange="compressAndSaveStagePhoto(${oid}, ${sid}, 'st-cam-inp')"></label>
-      <label class="btn-purple" style="flex:1;text-align:center;padding:10px;border-radius:12px;font-weight:bold;cursor:pointer;margin:0;color:#fff;">🖼️ Из галереи<input id="st-gal-inp" type="file" accept="image/*" multiple class="hidden" onchange="compressAndSaveStagePhoto(${oid}, ${sid}, 'st-gal-inp')"></label>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:48vh;overflow-y:auto;">${grid || '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:16px;font-size:12px;">Фотографий пока нет</div>'}</div>
-    <button type="button" onclick="closeModal()" class="btn-dark" style="margin-top:10px;">Готово</button>`);
-}
+async function openStagePhotoModal(oid, sid) {
+  let photos = (objDocs || []).filter(d => Number(d.object_id) === Number(oid) && String(d.title || '').startsWith(`[STAGE:${sid}]`));
+  if (photos.some(p => !p.url)) {
+    openModal(`<h3>📸 Фотоотчёт по этапу (${photos.length})</h3><div style="text-align:center;padding:24px;">⏳ Загрузка фотографий...</div>`);
+    const full = await api(`object_docs?object_id=eq.${oid}&order=id.desc`).catch(() => []);
+    (full || []).forEach(f => { const local = objDocs.find(x => Number(x.id) === Number(f.id)); if (local) local.url = f.url; });
+    photos = (objDocs || []).filter(d => Number(d.object_id) === Number(oid) && String(d.title || '').startsWith(`[STAGE:${sid}]`));
+  }
 
 function openPayModal(empId) {
   const e = emps.find(x => Number(x.id) === Number(empId)); if (!e) return;

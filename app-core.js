@@ -230,9 +230,11 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
    return sum + Math.max(0, oTotal - oPaid);
  }, 0);
 
-    const totalEarned = wLogs.filter(w => w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
-    const totalPaidStaff = salPays.reduce((s, p) => s + Number(p.amount || 0), 0);
-    const staffDebt = Math.max(0, totalEarned - totalPaidStaff);
+        const staffDebt = emps.reduce((sum, e) => {
+      const earned = wLogs.filter(w => Number(w.employee_id) === Number(e.id) && w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
+      const paid = salPays.filter(p => Number(p.employee_id) === Number(e.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
+      return sum + Math.max(0, earned - paid);
+    }, 0);
 
     const inPeriod = d => String(d || '').startsWith(periodPrefix);
     const pInc = stagePays.filter(p => inPeriod(p.pay_date || p.created_at)).reduce((s, p) => s + Number(p.amount || 0), 0);

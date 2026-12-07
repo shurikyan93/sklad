@@ -113,13 +113,13 @@ function editObjModal(id) {
   openModal(`<h3>✏️ Редактировать объект</h3>
     <input id="ed-o-name" value="${o.name}" placeholder="Название объекта">
     <input id="ed-o-addr" value="${o.address || ''}" placeholder="Адрес">
-    <div class="row"><button onclick="saveObjEdit(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-dark">Отмена</button></div>
+    <div class="row"><button onclick="(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-dark">Отмена</button></div>
     ${canDel ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delObj(${id})" class="btn-red" style="width:100%;">🗑️ Удалить объект целиком</button></div>` : ''}`);
 }
 
 async function saveObjEdit(id) {
-  const name = document.getElementById('ed-obj-name').value.trim();
-  const address = document.getElementById('ed-obj-addr').value.trim();
+  const name = document.getElementById('ed-o-name').value.trim();
+  const address = document.getElementById('ed-o-addr').value.trim();
   if (!name) return alert('Укажите название объекта');
   await api(`objects?id=eq.${id}`, 'PATCH', { name, address });
   closeModal();
@@ -1458,7 +1458,7 @@ async function submitWorkerWork() {
     const batchId = 'SHF-' + Date.now();
     await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: 'Смена (оклад за день)', unit: 'смена', qty: daysList.length, rate, total: daysList.length * rate, comment, status: 'pending', batch_id: batchId });
     for (const it of items) {
-      await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: it.name, unit: it.unit, qty: it.qty, cost_price: 0, client_price: it.cRate });
+      await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: it.name, unit: it.unit, qty: it.qty, cost_price: it.rate, client_price: it.cRate });
     }
     shiftSelectedDates = new Set([new Date().toISOString().slice(0, 10)]);
     workerQtyMap = {};
@@ -2106,7 +2106,7 @@ function shareEmpStatementMessenger(empId) {
       <pre style="font-size:12px;background:#f8fafc;padding:10px;border-radius:10px;white-space:pre-wrap;border:1px solid #e2e8f0;margin-bottom:8px;">${text}</pre>
       <div class="row" style="margin-bottom:6px;">
         <a href="https://wa.me{encodeURIComponent(text)}" target="_blank" rel="noopener" class="btn-green" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;">WhatsApp</a>
-        <a href="https://t.me{encodeURIComponent(' ')}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener" class="btn-purple" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;">Telegram</a>
+<a href="https://t.me{encodeURIComponent(' ')}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener" class="btn-purple" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;">Telegram</a>
       </div>
       <div class="row">
         <button type="button" onclick="navigator.clipboard?.writeText(\`${text.replace(/`/g, '')}\`);alert('Скопировано!')" class="btn-dark">📋 Скопировать</button>
@@ -2413,7 +2413,7 @@ async function saveOrderBatch(key, isResubmit) {
 }
 
 async function approveOrderBatch(key) {
-  const items = wLogs.filter(w => (w.batch_id || ('row-' + w.id)) === key);
+  const items = getBatchLogs(key);
   const tag = `[${key}]`;
   for (const w of items) {
     await api(`work_logs?id=eq.${w.id}`, 'PATCH', { status: 'approved' });

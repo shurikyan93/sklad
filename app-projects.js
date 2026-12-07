@@ -2565,26 +2565,52 @@ function renderOhCal() {
   box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="changeOhCalMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[ohCalMonth]} ${ohCalYear}</strong><button type="button" onclick="changeOhCalMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div><div class="row" style="justify-content:space-between;margin-top:8px;"><button type="button" onclick="clearOhDates()" class="btn-sm btn-dark">Сбросить даты</button><button type="button" onclick="toggleOhCal()" class="btn-sm btn-green">Готово</button></div>`;
 }
 
+function getOverheadCats() {
+  const base = ['Бензин/ГСМ', 'Аренда гаража', 'Расходы на авто', 'Спецодежда', 'Ремонт инструмента', 'Прочее'];
+  let custom = [];
+  try { custom = JSON.parse(localStorage.getItem('portal_custom_oh_cats') || '[]'); } catch (e) {}
+  const fromData = (overheads || []).map(o => o.category).filter(Boolean);
+  return Array.from(new Set([...base, ...custom, ...fromData]));
+}
+
+function addNewOhCatPrompt(selId) {
+  const name = prompt('Введите название новой категории расходов (напр. Аренда офиса):');
+  if (!name || !name.trim()) return;
+  const clean = name.trim();
+  let custom = [];
+  try { custom = JSON.parse(localStorage.getItem('portal_custom_oh_cats') || '[]'); } catch (e) {}
+  if (!custom.includes(clean)) {
+    custom.push(clean);
+    localStorage.setItem('portal_custom_oh_cats', JSON.stringify(custom));
+  }
+  const sel = document.getElementById(selId);
+  if (sel) {
+    sel.innerHTML = getOverheadCats().map(c => `<option value="${c}" ${c === clean ? 'selected' : ''}>${c}</option>`).join('');
+  }
+}
+
 function renderOverheads() {
   updateOhDateLabel();
   const from = ohDateFrom, to = ohDateTo || ohDateFrom;
   const inRange = d => { if (!d) return true; const day = String(d).slice(0, 10); return (!from || day >= from) && (!to || day <= to); };
   const periodOh = overheads.filter(o => inRange(o.expense_date || o.created_at));
-  const cats = ['Бензин/ГСМ', 'Аренда гаража', 'Расходы на авто', 'Спецодежда', 'Ремонт инструмента', 'Прочее'];
-  const colors = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#e11d48', '#475569'];
+  const cats = getOverheadCats();
+  const palette = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#e11d48', '#0891b2', '#4f46e5', '#16a34a', '#ea580c', '#475569'];
   const totals = cats.map(c => periodOh.filter(o => o.category === c).reduce((s, o) => s + Number(o.amount || 0), 0));
   const maxVal = Math.max(...totals, 1);
-  document.getElementById('oh-chart').innerHTML = cats.map((c, i) => `<div style="margin-bottom:8px;"><div class="row" style="justify-content:space-between;font-size:12px;"><span>${c}</span><strong>${totals[i].toLocaleString('ru-RU')} ₽</strong></div><div class="bar-bg"><div class="bar-fill" style="width:${Math.round((totals[i] / maxVal) * 100)}%;background:${colors[i]};"></div></div></div>`).join('');
+  document.getElementById('oh-chart').innerHTML = cats.map((c, i) => `<div style="margin-bottom:8px;"><div class="row" style="justify-content:space-between;font-size:12px;"><span>${c}</span><strong>${totals[i].toLocaleString('ru-RU')} ₽</strong></div><div class="bar-bg"><div class="bar-fill" style="width:${Math.round((totals[i] / maxVal) * 100)}%;background:${palette[i % palette.length]};"></div></div></div>`).join('');
   const q = (document.getElementById('oh-search')?.value || '').trim().toLowerCase();
   const filtered = periodOh.filter(o => !q || (o.category || '').toLowerCase().includes(q) || (o.comment || '').toLowerCase().includes(q));
   document.getElementById('oh-list').innerHTML = filtered.map(o => `<div class="list-row"><div><strong>${o.category}</strong> · <strong>${Number(o.amount).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${o.expense_date || ''} ${o.comment ? '· ' + o.comment : ''}</small></div><div class="row"><button onclick="editOverheadModal(${o.id})" class="btn-sm">✏️</button><button onclick="delOverhead(${o.id})" class="btn-sm btn-red">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">Расходов не найдено</div>';
 }
 
-
 function openAddOverheadModal() {
-  const cats = ['Бензин/ГСМ', 'Аренда гаража', 'Расходы на авто', 'Спецодежда', 'Ремонт инструмента', 'Прочее'];
+  const cats = getOverheadCats();
   openModal(`<h3>🧾 Новый расход</h3>
-    <select id="oh-cat">${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+    <div class="row" style="gap:6px;margin-bottom:6px;">
+      <select id="oh-cat" style="margin:0;flex:1;">${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+      <button type="button" onclick="addNewOhCatPrompt('oh-cat')" class="btn-sm btn-dark" style="margin:0;padding:10px 12px;" title="Добавить свою категорию">+</button>
+    </div>
     <div class="row"><input id="oh-amount" type="number" step="any" placeholder="Сумма, ₽"><input id="oh-date" type="date" value="${new Date().toISOString().slice(0, 10)}"></div>
     <input id="oh-note" placeholder="Комментарий (необязательно)">
     <div class="row"><button onclick="addOverhead()" class="btn-green">Добавить расход</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
@@ -2601,7 +2627,7 @@ async function addOverhead() {
   await refresh();
 }
 
-function editOverheadModal(id) { const o = overheads.find(x => x.id === id); if (!o) return; const cats = ['Бензин/ГСМ', 'Аренда гаража', 'Расходы на авто', 'Спецодежда', 'Ремонт инструмента', 'Прочее']; openModal(`<h3>✏️ Редактировать расход</h3><select id="ed-oh-cat">${cats.map(c => `<option value="${c}" ${o.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select><input id="ed-oh-amt" type="number" value="${Number(o.amount)}"><input id="ed-oh-date" type="date" value="${o.expense_date || ''}"><input id="ed-oh-note" value="${o.comment || ''}" placeholder="Комментарий"><div class="row"><button onclick="saveOverhead(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`); }
+function editOverheadModal(id) { const o = overheads.find(x => x.id === id); if (!o) return; const cats = getOverheadCats(); openModal(`<h3>✏️ Редактировать расход</h3><select id="ed-oh-cat">${cats.map(c => `<option value="${c}" ${o.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select><input id="ed-oh-amt" type="number" value="${Number(o.amount)}"><input id="ed-oh-date" type="date" value="${o.expense_date || ''}"><input id="ed-oh-note" value="${o.comment || ''}" placeholder="Комментарий"><div class="row"><button onclick="saveOverhead(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`); }
 async function saveOverhead(id) { await api('overhead_expenses?id=eq.' + id, 'PATCH', { category: document.getElementById('ed-oh-cat').value, amount: Number(document.getElementById('ed-oh-amt').value) || 0, expense_date: document.getElementById('ed-oh-date').value, comment: document.getElementById('ed-oh-note').value.trim() }); closeModal(); await refresh(); }
 async function delOverhead(id) { if (confirm('Удалить запись о расходе?')) { await api('overhead_expenses?id=eq.' + id, 'DELETE'); await refresh(); } }
 let repCalYear = new Date().getFullYear(), repCalMonth = new Date().getMonth(), repDateFrom = '', repDateTo = '';

@@ -90,7 +90,7 @@ async function refresh() {
     api('tools?order=id.desc'),
     api('consumables?order=id.asc'),
     api('logs?order=created_at.desc&limit=80'),
-    api('object_docs?order=id.desc').catch(() => [])
+    api('object_docs?select=id,object_id,title,created_at&order=id.desc').catch(() => [])
   ]);
   emps = e || []; objs = o || []; wTypes = wt || [];
   stages = st || []; stageItems = si || []; stagePays = sp || [];

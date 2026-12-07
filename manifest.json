@@ -1,9 +1,8 @@
 {
-  "id": "/sklad/",
   "name": "Портал бригады",
   "short_name": "Бригада",
-  "start_url": "/sklad/",
-  "scope": "/sklad/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0f172a",

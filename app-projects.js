@@ -2497,6 +2497,20 @@ async function openStagePhotoModal(oid, sid) {
     photos = (objDocs || []).filter(d => Number(d.object_id) === Number(oid) && String(d.title || '').startsWith(`[STAGE:${sid}]`));
   }
 
+  const grid = photos.map(p => `<div style="position:relative;">
+    <img src="${p.url}" style="width:100%;height:110px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;">
+    <button type="button" onclick="delStagePhoto(${p.id}, ${oid}, ${sid})" class="btn-sm btn-red" style="position:absolute;top:4px;right:4px;padding:2px 6px;">✕</button>
+  </div>`).join('');
+
+  openModal(`<h3>📸 Фотоотчёт по этапу (${photos.length})</h3>
+    <div class="row" style="margin-bottom:10px;">
+      <label class="btn-green" style="flex:1;text-align:center;padding:10px;border-radius:12px;font-weight:bold;cursor:pointer;margin:0;color:#fff;">📷 Сфоткать<input id="st-cam-inp" type="file" accept="image/*" capture="environment" class="hidden" onchange="compressAndSaveStagePhoto(${oid}, ${sid}, 'st-cam-inp')"></label>
+      <label class="btn-purple" style="flex:1;text-align:center;padding:10px;border-radius:12px;font-weight:bold;cursor:pointer;margin:0;color:#fff;">🖼️ Из галереи<input id="st-gal-inp" type="file" accept="image/*" multiple class="hidden" onchange="compressAndSaveStagePhoto(${oid}, ${sid}, 'st-gal-inp')"></label>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:48vh;overflow-y:auto;">${grid || '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:16px;font-size:12px;">Фотографий пока нет</div>'}</div>
+    <button type="button" onclick="closeModal()" class="btn-dark" style="margin-top:10px;">Готово</button>`);
+}
+
 function openPayModal(empId) {
   const e = emps.find(x => Number(x.id) === Number(empId)); if (!e) return;
   const earned = wLogs.filter(w => Number(w.employee_id) === Number(e.id) && w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);

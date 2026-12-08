@@ -507,8 +507,8 @@
         <div class="big-preview-bar" style="${barBg}"></div>
         <div class="big-preview-body">
           ${icoSvg}
-          <input class="big-inp t1" value="${it.t1.replace(/"/g, '&quot;')}" placeholder="Верхняя строка" oninput="rails[${rIdx}].items[${iIdx}].t1=this.value;renderWorkspace()">
-          <input class="big-inp t2" value="${it.t2.replace(/"/g, '&quot;')}" placeholder="Нижняя строка" oninput="rails[${rIdx}].items[${iIdx}].t2=this.value;renderWorkspace()">
+          <input class="big-inp t1" value="${it.t1.replace(/"/g, '&quot;')}" placeholder="Верхняя строка" onclick="this.select()" oninput="rails[${rIdx}].items[${iIdx}].t1=this.value;renderWorkspace()">
+<input class="big-inp t2" value="${it.t2.replace(/"/g, '&quot;')}" placeholder="Нижняя строка" onclick="this.select()" oninput="rails[${rIdx}].items[${iIdx}].t2=this.value;renderWorkspace()">
         </div>
       </div>
 

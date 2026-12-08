@@ -8,21 +8,34 @@
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
     body { margin: 0; background: #e2e8f0; color: #0f172a; padding-bottom: 40px; }
 
-        /* ВЕРХНЯЯ ПАНЕЛЬ */
+          /* ВЕРХНЯЯ ПАНЕЛЬ */
     .topbar {
       position: sticky; top: 0; z-index: 100;
       background: #0f172a; color: #fff; padding: 8px 10px;
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      box-shadow: 0 2px 10px rgba(0,0,0,.2);
+      box-shadow: 0 2px 10px rgba(0,0,0,.22);
     }
-    .topbar h1 { margin: 0; font-size: 14px; font-weight: 700; white-space: nowrap; }
-    .tb-btns { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+    .topbar-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .topbar h1 { margin: 0; font-size: 15px; font-weight: 700; }
+    .topbar-stat { font-size: 11px; color: #94a3b8; background: rgba(255,255,255,.08); padding: 2px 8px; border-radius: 999px; }
+    .tb-btns {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+    }
+    .tb-btns button {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; padding: 6px 2px; font-size: 10.5px; border-radius: 8px; line-height: 1.1;
+    }
+    .tb-btns button span.ic { font-size: 15px; line-height: 1; }
     button { border: none; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; padding: 7px 9px; min-width: 0; }
     button:active { transform: scale(.97); }
-    .btn-dark { background: #334155; color: #fff; }
+    .btn-dark { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
     .btn-green { background: #059669; color: #fff; }
     .btn-red { background: #e11d48; color: #fff; }
     .btn-light { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+    .chip-row { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 3px; margin-top: 4px; -webkit-overflow-scrolling: touch; }
+    .chip-btn { background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; padding: 4px 8px; border-radius: 999px; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
 
     /* ХОЛСТ РЕЕК */
     .workspace { max-width: 960px; margin: 12px auto; padding: 0 10px; }
@@ -192,12 +205,15 @@
 <body>
 
 <div class="topbar">
-  <h1>⚡ Маркировка щита</h1>
+  <div class="topbar-head">
+    <h1>⚡ Маркировка щита</h1>
+    <span class="topbar-stat" id="total-mods-lbl">0 мод.</span>
+  </div>
   <div class="tb-btns">
-    <button class="btn-dark" id="btn-overview" onclick="toggleOverview()">🔍 Обзор</button>
-    <button class="btn-dark" onclick="openSettingsModal()">⚙️ Настройки</button>
-    <button class="btn-dark" onclick="openPresetsModal()">📋 Шаблон</button>
-    <button class="btn-green" onclick="printSheet()">🖨️ Печать</button>
+    <button class="btn-dark" id="btn-overview" onclick="toggleOverview()"><span class="ic">🔍</span><span>Обзор</span></button>
+    <button class="btn-dark" onclick="openSettingsModal()"><span class="ic">⚙️</span><span>Настройки</span></button>
+    <button class="btn-dark" onclick="openPresetsModal()"><span class="ic">📋</span><span>Щиты</span></button>
+    <button class="btn-green" onclick="printSheet()"><span class="ic">🖨️</span><span>Печать</span></button>
   </div>
 </div>
 
@@ -282,6 +298,9 @@
   function renderWorkspace() {
     saveState();
     let globalNum = 0;
+        const allMods = rails.reduce((sum, r) => sum + r.items.reduce((s, x) => s + Number(x.mods || 1), 0), 0);
+    const statEl = document.getElementById('total-mods-lbl');
+    if (statEl) statEl.textContent = `Всего: ${allMods} мод.`;
     const box = document.getElementById('rails-container');
     box.innerHTML = rails.map((r, rIdx) => {
       const totalMods = r.items.reduce((s, x) => s + Number(x.mods || 1), 0);
@@ -509,6 +528,12 @@
           ${icoSvg}
           <input class="big-inp t1" value="${it.t1.replace(/"/g, '&quot;')}" placeholder="Верхняя строка" onclick="this.select()" oninput="rails[${rIdx}].items[${iIdx}].t1=this.value;renderWorkspace()">
 <input class="big-inp t2" value="${it.t2.replace(/"/g, '&quot;')}" placeholder="Нижняя строка" onclick="this.select()" oninput="rails[${rIdx}].items[${iIdx}].t2=this.value;renderWorkspace()">
+          <div class="chip-row" style="width:100%;">
+            ${['ВВОД','УЗО','Розетки','Свет','Тёплый пол','Кондиц.','Котёл','Стиралка','Холод.'].map(w => `<button type="button" class="chip-btn" onclick="rails[${rIdx}].items[${iIdx}].t1='${w}';renderWorkspace();openEditItemModal(${rIdx},${iIdx})">${w}</button>`).join('')}
+          </div>
+          <div class="chip-row" style="width:100%;">
+            ${['Кухня','Спальня','Зал','Детская','Санузел','Прихожая','Балкон','Улица'].map(w => `<button type="button" class="chip-btn" onclick="rails[${rIdx}].items[${iIdx}].t2='${w}';renderWorkspace();openEditItemModal(${rIdx},${iIdx})">${w}</button>`).join('')}
+          </div>
         </div>
       </div>
 

@@ -51,6 +51,9 @@
       box-shadow: 0 1px 3px rgba(0,0,0,.08);
     }
     .din-item.dragging { opacity: .45; }
+    .din-item.drag-over-left { box-shadow: -4px 0 0 0 #2563eb !important; }
+.din-item.drag-over-right { box-shadow: 4px 0 0 0 #2563eb !important; }
+.rail-track.drag-target { background: #eff6ff; border-color: #2563eb; }
     .din-item-bar {
       height: 13px; width: 100%; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
@@ -179,19 +182,25 @@
 
 <script>
   const ICONS = {
-    bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor"/>',
-    shield: '<path d="M12 2L4 5v6c0 5.5 3.4 10.7 8 12 4.6-1.3 8-6.5 8-12V5l-8-3zm0 11h-2v4l4-6h-2V7l-4 6h4z" fill="currentColor"/>',
-    socket: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/>',
-    bulb: '<path d="M9 21h6m-5-3h4m-2-15a6 6 0 00-4 10.5V16h8v-2.5A6 6 0 0012 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
-    drop: '<path d="M12 2.5C12 2.5 6 9.5 6 14a6 6 0 0012 0c0-4.5-6-11.5-6-11.5z" fill="currentColor"/>',
-    stove: '<rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="16" cy="8" r="1.2" fill="currentColor"/><rect x="6" y="12" width="12" height="5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
-    wash: '<rect x="4" y="2" width="16" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="13" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="5.5" r="1" fill="currentColor"/>',
-    snow: '<path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
-    flame: '<path d="M12 2c1 4-2 6-2 9a4 4 0 008 0c0-2.5-1.5-4.5-2-6 .5 2-1 3-1 3s1-4-3-6z" fill="currentColor"/><path d="M5 20h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
-    wifi: '<path d="M2 9a15 15 0 0120 0M5 13a10 10 0 0114 0M9 17a5 5 0 016 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="20" r="1.5" fill="currentColor"/>',
-    pump: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8l6 4-6 4V8z" fill="currentColor"/>',
-    none: ''
-  };
+  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor"/>',
+  shield: '<path d="M12 2L4 5v6c0 5.5 3.4 10.7 8 12 4.6-1.3 8-6.5 8-12V5l-8-3zm0 11h-2v4l4-6h-2V7l-4 6h4z" fill="currentColor"/>',
+  socket: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/>',
+  bulb: '<path d="M9 21h6m-5-3h4m-2-15a6 6 0 00-4 10.5V16h8v-2.5A6 6 0 0012 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  fridge: '<rect x="5" y="2" width="14" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 10h14M8 6v2M8 13v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  stove: '<rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="16" cy="8" r="1.2" fill="currentColor"/><rect x="6" y="12" width="12" height="5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+  dish: '<rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 8h16" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="14" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+  wash: '<rect x="4" y="2" width="16" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="13" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="5.5" r="1" fill="currentColor"/>',
+  drop: '<path d="M12 2.5C12 2.5 6 9.5 6 14a6 6 0 0012 0c0-4.5-6-11.5-6-11.5z" fill="currentColor"/>',
+  snow: '<path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  fan: '<circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 10c0-4 3-6 5-4s0 5-5 4zm2 2c4 0 6 3 4 5s-5 0-4-5zm-2 2c0 4-3 6-5 4s0-5 5-4zm-2-2c-4 0-6-3-4-5s5 0 4 5z" fill="currentColor"/>',
+  floor: '<path d="M4 7h13a3 3 0 010 6H7a3 3 0 000 6h13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  flame: '<path d="M12 2c1 4-2 6-2 9a4 4 0 008 0c0-2.5-1.5-4.5-2-6 .5 2-1 3-1 3s1-4-3-6z" fill="currentColor"/><path d="M5 20h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  wifi: '<path d="M2 9a15 15 0 0120 0M5 13a10 10 0 0114 0M9 17a5 5 0 016 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="20" r="1.5" fill="currentColor"/>',
+  cam: '<rect x="2" y="7" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 10l6-3v10l-6-3z" fill="currentColor"/>',
+  gate: '<path d="M3 19V7l9-4 9 4v12M8 19v-7h8v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  pump: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8l6 4-6 4V8z" fill="currentColor"/>',
+  none: ''
+};
 
   const COLORS = ['#dc2626', '#2563eb', '#eab308', '#0891b2', '#ea580c', '#16a34a', '#7c3aed', '#334155'];
 
@@ -229,7 +238,7 @@
     localStorage.setItem('din_rails_v3', JSON.stringify(rails));
   }
 
-    function renderWorkspace() {
+      function renderWorkspace() {
     saveState();
     let globalNum = 0;
     const box = document.getElementById('rails-container');
@@ -242,10 +251,15 @@
         const ico = ICONS[it.icon] ? `<svg class="din-item-ico" viewBox="0 0 24 24">${ICONS[it.icon]}</svg>` : '';
         const bg = cfg.style === 'solid' ? `background:${it.color};` : '';
         const barStyle = `background:${it.color};${cfg.num === 'none' && cfg.style === 'bw' ? 'display:none;' : ''}`;
-        return `<div class="din-item ${cfg.style}" draggable="true"
+        return `<div class="din-item ${cfg.style}" draggable="true" data-r="${rIdx}" data-i="${iIdx}"
           ondragstart="onDragStart(event, ${rIdx}, ${iIdx})"
-          ondragover="event.preventDefault()"
-          ondrop="onDropItem(event, ${rIdx}, ${iIdx})"
+          ondragend="clearDragMarks()"
+          ondragover="onDragOverItem(event, this)"
+          ondragleave="this.classList.remove('drag-over-left','drag-over-right')"
+          ondrop="onDropItem(event, ${rIdx}, ${iIdx}, this)"
+          ontouchstart="onTouchDragStart(event, ${rIdx}, ${iIdx}, this)"
+          ontouchmove="onTouchDragMove(event)"
+          ontouchend="onTouchDragEnd(event)"
           onclick="openEditItemModal(${rIdx}, ${iIdx})"
           style="width:${wPx}px;${bg}">
           <div class="din-item-bar" style="${barStyle}">${numTxt}</div>
@@ -257,7 +271,7 @@
         </div>`;
       }).join('');
 
-      return `<div class="rail-card" ondragover="event.preventDefault()" ondrop="onDropRail(event, ${rIdx})">
+      return `<div class="rail-card" data-rail="${rIdx}" ondragover="event.preventDefault();this.querySelector('.rail-track')?.classList.add('drag-target')" ondragleave="this.querySelector('.rail-track')?.classList.remove('drag-target')" ondrop="onDropRail(event, ${rIdx})">
         <div class="rail-top">
           <div class="rail-name" onclick="renameRail(${rIdx})" title="Нажмите, чтобы переименовать">
             <span>☰ ${r.title}</span> <small style="color:#94a3b8;font-weight:normal;">✏️</small>
@@ -275,23 +289,113 @@
     }).join('');
   }
 
-  function onDragStart(e, rIdx, iIdx) { dragSrc = { rIdx, iIdx }; }
+  function clearDragMarks() {
+    document.querySelectorAll('.din-item').forEach(el => el.classList.remove('dragging', 'drag-over-left', 'drag-over-right'));
+    document.querySelectorAll('.rail-track').forEach(el => el.classList.remove('drag-target'));
+  }
 
-  function onDropItem(e, toR, toI) {
+  function onDragStart(e, rIdx, iIdx) {
+    dragSrc = { rIdx, iIdx };
+    setTimeout(() => e.target?.classList.add('dragging'), 0);
+  }
+
+  function onDragOverItem(e, el) {
+    e.preventDefault();
+    const rect = el.getBoundingClientRect();
+    const isRight = (e.clientX - rect.left) > rect.width / 2;
+    el.classList.toggle('drag-over-right', isRight);
+    el.classList.toggle('drag-over-left', !isRight);
+  }
+
+  function onDropItem(e, toR, toI, el) {
     e.stopPropagation();
+    const isRight = el.classList.contains('drag-over-right');
+    clearDragMarks();
     if (!dragSrc) return;
+    let targetIdx = isRight ? toI + 1 : toI;
     const [moved] = rails[dragSrc.rIdx].items.splice(dragSrc.iIdx, 1);
-    rails[toR].items.splice(toI, 0, moved);
+    if (dragSrc.rIdx === toR && dragSrc.iIdx < targetIdx) targetIdx--;
+    rails[toR].items.splice(targetIdx, 0, moved);
     dragSrc = null;
     renderWorkspace();
   }
 
   function onDropRail(e, toR) {
+    clearDragMarks();
     if (!dragSrc) return;
     const [moved] = rails[dragSrc.rIdx].items.splice(dragSrc.iIdx, 1);
     rails[toR].items.push(moved);
     dragSrc = null;
     renderWorkspace();
+  }
+
+  // Плавное перетаскивание пальцем на телефоне
+  let touchState = null;
+  function onTouchDragStart(e, rIdx, iIdx, el) {
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    touchState = { rIdx, iIdx, el, startX: t.clientX, startY: t.clientY, active: false, ghost: null };
+  }
+
+  function onTouchDragMove(e) {
+    if (!touchState) return;
+    const t = e.touches[0];
+    if (!touchState.active) {
+      if (Math.hypot(t.clientX - touchState.startX, t.clientY - touchState.startY) < 12) return;
+      touchState.active = true;
+      touchState.el.classList.add('dragging');
+      const g = touchState.el.cloneNode(true);
+      g.style.cssText = `position:fixed;z-index:999;pointer-events:none;opacity:.92;transform:scale(1.08);box-shadow:0 10px 24px rgba(0,0,0,.28);width:${touchState.el.offsetWidth}px;left:${t.clientX - 30}px;top:${t.clientY - 30}px;`;
+      document.body.appendChild(g);
+      touchState.ghost = g;
+    }
+    e.preventDefault();
+    if (touchState.ghost) {
+      touchState.ghost.style.left = (t.clientX - 30) + 'px';
+      touchState.ghost.style.top = (t.clientY - 30) + 'px';
+    }
+    clearDragMarks();
+    touchState.el.classList.add('dragging');
+    const under = document.elementFromPoint(t.clientX, t.clientY);
+    const targetCard = under?.closest('.din-item');
+    const targetRail = under?.closest('.rail-card');
+    if (targetCard && targetCard !== touchState.el) {
+      const rect = targetCard.getBoundingClientRect();
+      const isRight = (t.clientX - rect.left) > rect.width / 2;
+      targetCard.classList.add(isRight ? 'drag-over-right' : 'drag-over-left');
+    } else if (targetRail) {
+      targetRail.querySelector('.rail-track')?.classList.add('drag-target');
+    }
+  }
+
+  function onTouchDragEnd(e) {
+    if (!touchState) return;
+    if (touchState.ghost) touchState.ghost.remove();
+    if (touchState.active) {
+      const t = e.changedTouches[0];
+      const under = document.elementFromPoint(t.clientX, t.clientY);
+      const targetCard = under?.closest('.din-item');
+      const targetRail = under?.closest('.rail-card');
+      const fromR = touchState.rIdx, fromI = touchState.iIdx;
+      if (targetCard && targetCard !== touchState.el) {
+        const toR = Number(targetCard.dataset.r), toI = Number(targetCard.dataset.i);
+        const isRight = targetCard.classList.contains('drag-over-right');
+        let idx = isRight ? toI + 1 : toI;
+        const [moved] = rails[fromR].items.splice(fromI, 1);
+        if (fromR === toR && fromI < idx) idx--;
+        rails[toR].items.splice(idx, 0, moved);
+      } else if (targetRail) {
+        const toR = Number(targetRail.dataset.rail);
+        const [moved] = rails[fromR].items.splice(fromI, 1);
+        rails[toR].items.push(moved);
+      }
+      clearDragMarks();
+      touchState = null;
+      renderWorkspace();
+      return;
+    }
+    clearDragMarks();
+    touchState = null;
   }
 
   function addItemToRail(rIdx) {
@@ -398,11 +502,56 @@
     `);
   }
 
+    function getSavedShields() {
+    try { return JSON.parse(localStorage.getItem('din_saved_shields') || '[]'); } catch (e) { return []; }
+  }
+
+  function saveCurrentShield() {
+    const name = prompt('Название щита для сохранения (напр. ЖК Морской, 2-комн):');
+    if (!name || !name.trim()) return;
+    const list = getSavedShields();
+    list.unshift({ name: name.trim(), date: new Date().toLocaleDateString('ru-RU'), rails: JSON.parse(JSON.stringify(rails)) });
+    localStorage.setItem('din_saved_shields', JSON.stringify(list));
+    openPresetsModal();
+  }
+
+  function loadSavedShield(idx) {
+    const list = getSavedShields();
+    if (!list[idx]) return;
+    if (!confirm(`Загрузить щит «${list[idx].name}»? Текущий лист заменится.`)) return;
+    rails = JSON.parse(JSON.stringify(list[idx].rails));
+    renderWorkspace();
+    closeModal();
+  }
+
+  function delSavedShield(idx) {
+    const list = getSavedShields();
+    list.splice(idx, 1);
+    localStorage.setItem('din_saved_shields', JSON.stringify(list));
+    openPresetsModal();
+  }
+
   function openPresetsModal() {
+    const saved = getSavedShields();
+    const savedHtml = saved.length
+      ? saved.map((s, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:5px;gap:6px;">
+          <div onclick="loadSavedShield(${i})" style="flex:1;cursor:pointer;">
+            <strong style="font-size:13px;">⚡ ${s.name}</strong><br>
+            <small style="color:#64748b;font-size:11px;">${s.date} · Реек: ${s.rails.length}</small>
+          </div>
+          <button type="button" class="btn-green" style="padding:5px 9px;font-size:11px;" onclick="loadSavedShield(${i})">Открыть</button>
+          <button type="button" class="btn-red" style="padding:5px 8px;font-size:11px;" onclick="delSavedShield(${i})">✕</button>
+        </div>`).join('')
+      : '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:8px;">Сохранённых щитов пока нет</div>';
+
     openModal(`
-      <h3><span>📋 Шаблоны и очистка</span><button class="btn-light" style="padding:4px 8px;" onclick="closeModal()">✕</button></h3>
-      <button type="button" class="btn-light" style="width:100%;margin-bottom:8px;text-align:left;" onclick="localStorage.removeItem('din_rails_v3');location.reload()">🏠 Загрузить типовой щит квартиры</button>
-      <button type="button" class="btn-red" style="width:100%;text-align:left;" onclick="rails=[{title:'Рейка №1',items:[]}];renderWorkspace();closeModal()">🗑️ Очистить весь лист (оставить 1 пустую рейку)</button>
+      <h3><span>📋 Шаблоны и мои щиты</span><button class="btn-light" style="padding:4px 8px;" onclick="closeModal()">✕</button></h3>
+      <button type="button" class="btn-green" style="width:100%;margin-bottom:10px;" onclick="saveCurrentShield()">💾 Сохранить текущий щит в список</button>
+      <span class="opt-lbl">Мои сохранённые щиты (${saved.length}):</span>
+      <div style="max-height:36vh;overflow-y:auto;margin-bottom:10px;">${savedHtml}</div>
+      <span class="opt-lbl">Стандартные действия:</span>
+      <button type="button" class="btn-light" style="width:100%;margin-bottom:6px;text-align:left;" onclick="localStorage.removeItem('din_rails_v3');location.reload()">🏠 Загрузить типовой щит квартиры</button>
+      <button type="button" class="btn-red" style="width:100%;text-align:left;" onclick="rails=[{title:'Рейка №1',items:[]}];renderWorkspace();closeModal()">🗑️ Очистить весь лист</button>
     `);
   }
 

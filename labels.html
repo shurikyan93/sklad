@@ -190,6 +190,7 @@
 <div class="topbar">
   <h1>⚡ Маркировка щита</h1>
   <div class="tb-btns">
+    <button class="btn-dark" id="btn-overview" onclick="toggleOverview()">🔍 Обзор</button>
     <button class="btn-dark" onclick="openSettingsModal()">⚙️ Настройки</button>
     <button class="btn-dark" onclick="openPresetsModal()">📋 Шаблон</button>
     <button class="btn-green" onclick="printSheet()">🖨️ Печать</button>
@@ -261,12 +262,20 @@
 
   let dragSrc = null;
 
-  function saveState() {
+    function saveState() {
     localStorage.setItem('din_cfg_v3', JSON.stringify(cfg));
     localStorage.setItem('din_rails_v3', JSON.stringify(rails));
   }
 
-      function renderWorkspace() {
+  function toggleOverview() {
+    const ws = document.querySelector('.workspace');
+    const btn = document.getElementById('btn-overview');
+    if (!ws) return;
+    const isOv = ws.classList.toggle('overview');
+    if (btn) btn.style.background = isOv ? '#2563eb' : '#334155';
+  }
+
+  function renderWorkspace() {
     saveState();
     let globalNum = 0;
     const box = document.getElementById('rails-container');
@@ -384,6 +393,11 @@
     if (touchState.ghost) {
       touchState.ghost.style.left = (t.clientX - 30) + 'px';
       touchState.ghost.style.top = (t.clientY - 30) + 'px';
+      const track = document.elementFromPoint(t.clientX, t.clientY)?.closest('.rail-track');
+if (track) {
+  if (t.clientX > window.innerWidth - 45) track.scrollLeft += 14;
+  else if (t.clientX < 45) track.scrollLeft -= 14;
+}
     }
     clearDragMarks();
     touchState.el.classList.add('dragging');

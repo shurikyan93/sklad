@@ -369,35 +369,45 @@
     renderWorkspace();
   }
 
-  // Плавное перетаскивание пальцем на телефоне
+  // Плавное перетаскивание пальцем по удержанию (свайп листает рейку)
   let touchState = null;
   function onTouchDragStart(e, rIdx, iIdx, el) {
     if (e.touches.length !== 1) return;
     const t = e.touches[0];
-    touchState = { rIdx, iIdx, el, startX: t.clientX, startY: t.clientY, active: false, ghost: null };
+    const timer = setTimeout(() => {
+      if (!touchState) return;
+      touchState.active = true;
+      if (navigator.vibrate) navigator.vibrate(40);
+      el.classList.add('dragging');
+      const g = el.cloneNode(true);
+      g.style.cssText = `position:fixed;z-index:999;pointer-events:none;opacity:.92;transform:scale(1.08);box-shadow:0 10px 24px rgba(0,0,0,.28);width:${el.offsetWidth}px;left:${touchState.curX - 30}px;top:${touchState.curY - 30}px;`;
+      document.body.appendChild(g);
+      touchState.ghost = g;
+    }, 350);
+    touchState = { rIdx, iIdx, el, startX: t.clientX, startY: t.clientY, curX: t.clientX, curY: t.clientY, active: false, ghost: null, timer };
   }
 
   function onTouchDragMove(e) {
     if (!touchState) return;
     const t = e.touches[0];
+    touchState.curX = t.clientX;
+    touchState.curY = t.clientY;
     if (!touchState.active) {
-      if (Math.hypot(t.clientX - touchState.startX, t.clientY - touchState.startY) < 12) return;
-      touchState.active = true;
-      touchState.el.classList.add('dragging');
-      const g = touchState.el.cloneNode(true);
-      g.style.cssText = `position:fixed;z-index:999;pointer-events:none;opacity:.92;transform:scale(1.08);box-shadow:0 10px 24px rgba(0,0,0,.28);width:${touchState.el.offsetWidth}px;left:${t.clientX - 30}px;top:${t.clientY - 30}px;`;
-      document.body.appendChild(g);
-      touchState.ghost = g;
+      if (Math.hypot(t.clientX - touchState.startX, t.clientY - touchState.startY) > 10) {
+        clearTimeout(touchState.timer);
+        touchState = null;
+      }
+      return;
     }
     e.preventDefault();
     if (touchState.ghost) {
       touchState.ghost.style.left = (t.clientX - 30) + 'px';
       touchState.ghost.style.top = (t.clientY - 30) + 'px';
-      const track = document.elementFromPoint(t.clientX, t.clientY)?.closest('.rail-track');
-if (track) {
-  if (t.clientX > window.innerWidth - 45) track.scrollLeft += 14;
-  else if (t.clientX < 45) track.scrollLeft -= 14;
-}
+    }
+    const track = document.elementFromPoint(t.clientX, t.clientY)?.closest('.rail-track');
+    if (track) {
+      if (t.clientX > window.innerWidth - 45) track.scrollLeft += 14;
+      else if (t.clientX < 45) track.scrollLeft -= 14;
     }
     clearDragMarks();
     touchState.el.classList.add('dragging');
@@ -415,6 +425,7 @@ if (track) {
 
   function onTouchDragEnd(e) {
     if (!touchState) return;
+    clearTimeout(touchState.timer);
     if (touchState.ghost) touchState.ghost.remove();
     if (touchState.active) {
       const t = e.changedTouches[0];

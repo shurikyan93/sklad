@@ -3,241 +3,440 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Генератор маркировки электрощита</title>
+  <title>Маркировка электрощита</title>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
-    body { margin: 0; background: #f1f5f9; color: #0f172a; padding: 12px; }
-    .panel { max-width: 860px; margin: 0 auto 14px; background: #fff; padding: 14px; border-radius: 14px; box-shadow: 0 4px 16px rgba(15,23,42,.07); }
-    h2 { margin: 0 0 10px; font-size: 18px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
-    input, select { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #fff; }
-    button { padding: 8px 12px; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    body { margin: 0; background: #e2e8f0; color: #0f172a; padding-bottom: 40px; }
+
+    /* ВЕРХНЯЯ ПАНЕЛЬ */
+    .topbar {
+      position: sticky; top: 0; z-index: 100;
+      background: #0f172a; color: #fff; padding: 10px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.2);
+    }
+    .topbar h1 { margin: 0; font-size: 16px; font-weight: 700; white-space: nowrap; }
+    .tb-btns { display: flex; gap: 6px; }
+    button { border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; padding: 8px 12px; transition: transform .1s, opacity .15s; }
+    button:active { transform: scale(.97); }
+    .btn-dark { background: #334155; color: #fff; }
     .btn-green { background: #059669; color: #fff; }
-    .btn-dark { background: #1e293b; color: #fff; }
     .btn-red { background: #e11d48; color: #fff; }
-    .btn-light { background: #e2e8f0; color: #1e293b; padding: 6px 9px; font-size: 12px; }
-    .presets { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
-    .preset-btn { background: #f8fafc; border: 1px solid #cbd5e1; color: #0f172a; padding: 5px 8px; border-radius: 7px; font-size: 12px; }
-    .list-box { max-height: 210px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 10px; padding: 4px 8px; margin-top: 8px; }
-    .item-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; gap: 6px; }
-    .a4-wrap { overflow-x: auto; padding-bottom: 16px; }
-    .a4-sheet { width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; padding: 10mm; box-shadow: 0 4px 18px rgba(0,0,0,.1); }
-    .rail-hdr { width: 100%; font-size: 8.5pt; font-weight: bold; color: #475569; margin: 4mm 0 1.5mm; border-bottom: 0.2mm solid #cbd5e1; padding-bottom: 0.5mm; }
-    .rail-row { display: flex; flex-wrap: wrap; gap: 1.5mm 0; }
-    .lbl { border: 0.3mm dashed #64748b; display: flex; flex-direction: column; justify-content: space-between; text-align: center; overflow: hidden; page-break-inside: avoid; position: relative; background: #fff; color: #000; }
-    .lbl-top { height: 3.2mm; width: 100%; flex-shrink: 0; }
-    .lbl-num { position: absolute; top: 3.6mm; left: 1mm; font-size: 5.5pt; font-weight: bold; color: #475569; line-height: 1; }
-    .lbl.bw .lbl-num, .lbl.solid .lbl-num { top: 0.8mm; }
-    .lbl.solid .lbl-num { color: rgba(255,255,255,.9); }
-    .lbl-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.5mm 1mm; line-height: 1.05; }
-    .lbl-ico { width: 4.5mm; height: 4.5mm; margin-bottom: 0.5mm; flex-shrink: 0; }
-    .lbl-t1 { font-size: 7.5pt; font-weight: 700; word-break: break-word; }
-    .lbl-t2 { font-size: 6.2pt; opacity: .88; margin-top: 0.3mm; word-break: break-word; }
-    .lbl.bw .lbl-top, .lbl.solid .lbl-top { display: none; }
-    .lbl.bw { border: 0.4mm solid #000; }
-    .lbl.solid { color: #fff; border: 0.3mm solid #fff; }
-    .master-footer { margin-top: 8mm; padding-top: 2mm; border-top: 0.3mm dashed #94a3b8; font-size: 8pt; color: #334155; display: flex; justify-content: space-between; }
+    .btn-light { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+
+    /* ХОЛСТ РЕЕК */
+    .workspace { max-width: 960px; margin: 14px auto; padding: 0 12px; }
+    .hint { font-size: 12px; color: #475569; margin-bottom: 10px; text-align: center; }
+
+    .rail-card {
+      background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(15,23,42,.06); border: 1px solid #cbd5e1;
+    }
+    .rail-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .rail-name { font-size: 13px; font-weight: 700; color: #334155; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .rail-meta { font-size: 11px; color: #64748b; }
+
+    .rail-track {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px;
+      min-height: 54px; padding: 6px; background: #f8fafc;
+      border-radius: 8px; border: 1px dashed #cbd5e1;
+    }
+
+    /* НАКЛЕЙКА НА ЭКРАНЕ (УВЕЛИЧЕНА ДЛЯ УДОБНОГО КЛИКА) */
+    .din-item {
+      height: 54px; border-radius: 5px; border: 1.5px solid #94a3b8;
+      background: #fff; color: #000; display: flex; flex-direction: column;
+      justify-content: space-between; text-align: center; overflow: hidden;
+      cursor: grab; user-select: none; position: relative;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    }
+    .din-item:hover { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,.2); }
+    .din-item.dragging { opacity: .45; }
+    .din-item-bar { height: 9px; width: 100%; flex-shrink: 0; }
+    .din-item-num { position: absolute; top: 10px; left: 3px; font-size: 9px; font-weight: 700; color: #64748b; }
+    .din-item.bw .din-item-bar, .din-item.solid .din-item-bar { display: none; }
+    .din-item.bw { border: 1.5px solid #000; }
+    .din-item.bw .din-item-num, .din-item.solid .din-item-num { top: 2px; }
+    .din-item.solid { color: #fff; border-color: transparent; }
+    .din-item.solid .din-item-num { color: rgba(255,255,255,.85); }
+
+    .din-item-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1px 2px; line-height: 1.08; }
+    .din-item-ico { width: 14px; height: 14px; margin-bottom: 1px; }
+    .din-item-t1 { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .din-item-t2 { font-size: 9.5px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+    /* КНОПКА + СПРАВА НА РЕЙКЕ */
+    .add-slot-btn {
+      width: 44px; height: 54px; border-radius: 6px;
+      border: 2px dashed #10b981; background: #ecfdf5; color: #059669;
+      font-size: 24px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+      padding: 0; margin-left: 2px; flex-shrink: 0;
+    }
+    .add-slot-btn:hover { background: #d1fae5; }
+
+    .add-rail-btn {
+      width: 100%; padding: 12px; border-radius: 12px;
+      border: 2px dashed #94a3b8; background: rgba(255,255,255,.7); color: #334155;
+      font-size: 14px; font-weight: 700;
+    }
+    .add-rail-btn:hover { background: #fff; border-color: #0f172a; }
+
+    /* МОДАЛЬНЫЕ ОКНА */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15,23,42,.6); z-index: 500;
+      display: flex; align-items: center; justify-content: center; padding: 12px;
+    }
+    .modal-bg.hidden { display: none; }
+    .modal-card {
+      background: #fff; width: 100%; max-width: 420px; border-radius: 16px;
+      padding: 16px; box-shadow: 0 20px 40px rgba(0,0,0,.25); max-height: 92vh; overflow-y: auto;
+    }
+    .modal-card h3 { margin: 0 0 12px; font-size: 17px; display: flex; justify-content: space-between; align-items: center; }
+
+    /* УВЕЛИЧЕННАЯ КАРТОЧКА РЕДАКТИРОВАНИЯ НАКЛЕЙКИ */
+    .big-preview {
+      margin: 0 auto 12px; border-radius: 10px; border: 2px solid #cbd5e1;
+      overflow: hidden; box-shadow: 0 6px 16px rgba(0,0,0,.1);
+      display: flex; flex-direction: column; justify-content: space-between;
+      min-height: 118px; transition: all .15s;
+    }
+    .big-preview-bar { height: 18px; width: 100%; }
+    .big-preview-body { padding: 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .big-inp {
+      width: 100%; text-align: center; border: 1px dashed rgba(148,163,184,.8);
+      border-radius: 6px; padding: 5px 8px; background: rgba(255,255,255,.9); color: #0f172a;
+    }
+    .big-inp.t1 { font-size: 16px; font-weight: 700; }
+    .big-inp.t2 { font-size: 13px; }
+
+    .opt-lbl { font-size: 11px; font-weight: 700; color: #64748b; margin: 8px 0 4px; display: block; text-transform: uppercase; }
+    .seg-row { display: flex; gap: 5px; }
+    .seg-btn { flex: 1; padding: 7px 4px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; }
+    .seg-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+
+    .color-grid { display: flex; gap: 8px; flex-wrap: wrap; }
+    .color-dot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+    .color-dot.active { border-color: #0f172a; transform: scale(1.12); box-shadow: 0 0 0 2px #fff inset; }
+
+    .icon-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+    .ico-btn {
+      padding: 7px 0; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center; color: #0f172a;
+    }
+    .ico-btn.active { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; }
+
+    /* ЛИСТ ПЕЧАТИ А4 (СКРЫТ НА ЭКРАНЕ, ПОЯВЛЯЕТСЯ ТОЛЬКО ПРИ ПЕЧАТИ) */
+    #print-sheet { display: none; }
+
     @media print {
-      body { background: #fff; padding: 0; }
-      .panel { display: none !important; }
-      .a4-wrap { overflow: visible; padding: 0; }
-      .a4-sheet { box-shadow: none; margin: 0; padding: 8mm; width: 100%; }
+      body { background: #fff; padding: 0; margin: 0; }
+      .topbar, .workspace, .modal-bg { display: none !important; }
+      #print-sheet { display: block !important; width: 210mm; padding: 8mm; }
+      .p-rail-title { font-size: 8.5pt; font-weight: bold; color: #475569; margin: 4mm 0 1.5mm; border-bottom: 0.2mm solid #cbd5e1; }
+      .p-rail-row { display: flex; flex-wrap: wrap; gap: 1.5mm 0; }
+      .p-lbl {
+        border: 0.3mm dashed #64748b; display: flex; flex-direction: column; justify-content: space-between;
+        text-align: center; overflow: hidden; page-break-inside: avoid; position: relative;
+        background: #fff; color: #000;
+      }
+      .p-lbl-bar { height: 3.2mm; width: 100%; }
+      .p-lbl-num { position: absolute; top: 3.6mm; left: 1mm; font-size: 5.5pt; font-weight: bold; color: #475569; }
+      .p-lbl.bw .p-lbl-bar, .p-lbl.solid .p-lbl-bar { display: none; }
+      .p-lbl.bw { border: 0.4mm solid #000; }
+      .p-lbl.bw .p-lbl-num, .p-lbl.solid .p-lbl-num { top: 0.8mm; }
+      .p-lbl.solid { color: #fff; border: 0.3mm solid #fff; }
+      .p-lbl.solid .p-lbl-num { color: rgba(255,255,255,.9); }
+      .p-lbl-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.5mm 1mm; line-height: 1.05; }
+      .p-lbl-ico { width: 4.5mm; height: 4.5mm; margin-bottom: 0.4mm; }
+      .p-lbl-t1 { font-size: 7.5pt; font-weight: 700; }
+      .p-lbl-t2 { font-size: 6.2pt; opacity: .88; margin-top: 0.3mm; }
+      .p-footer { margin-top: 8mm; padding-top: 2mm; border-top: 0.3mm dashed #94a3b8; font-size: 8pt; color: #334155; display: flex; justify-content: space-between; }
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     }
   </style>
 </head>
 <body>
-<div class="panel">
-  <h2><span>⚡ Генератор наклеек электрощита</span><button class="btn-dark" onclick="window.print()">🖨️ Печать А4 (100%)</button></h2>
-  <div class="row" style="background:#f8fafc;padding:8px;border-radius:10px;border:1px solid #e2e8f0;">
-    <select id="cfg-style" onchange="renderAll()">
-      <option value="classic">🎨 Классика (цветная шапка)</option>
-      <option value="bw">🖨️ Чёрно-белый (лазерный принтер)</option>
-      <option value="solid">🟦 Сплошная цветная заливка</option>
-    </select>
-    <select id="cfg-height" onchange="renderAll()">
-      <option value="12">Высота: 12 мм</option>
-      <option value="15" selected>Высота: 15 мм (стандарт)</option>
-      <option value="18">Высота: 18 мм</option>
-    </select>
-    <select id="cfg-num" onchange="renderAll()">
-      <option value="none">Без номеров</option>
-      <option value="num" selected>Номера: 1, 2, 3...</option>
-      <option value="qf">Автоматы: QF1, QF2...</option>
-    </select>
-    <input id="cfg-master" placeholder="Подпись мастера / тел. внизу листа" oninput="renderAll()" style="flex:1;min-width:180px;">
+
+<div class="topbar">
+  <h1>⚡ Маркировка щита</h1>
+  <div class="tb-btns">
+    <button class="btn-dark" onclick="openSettingsModal()">⚙️ Настройки</button>
+    <button class="btn-dark" onclick="openPresetsModal()">📋 Шаблон</button>
+    <button class="btn-green" onclick="printSheet()">🖨️ Печать</button>
   </div>
-  <div class="presets" id="preset-bar"></div>
-  <div class="row">
-    <select id="f-mods"><option value="1">1 мод (17.5 мм)</option><option value="2">2 мод (35 мм)</option><option value="3">3 мод (52.5 мм)</option><option value="4">4 мод (70 мм)</option></select>
-    <select id="f-icon"></select>
-    <select id="f-color"><option value="#dc2626">🔴 Ввод</option><option value="#2563eb" selected>🔵 Розетки</option><option value="#eab308">🟡 Свет</option><option value="#0891b2">🩵 УЗО</option><option value="#ea580c">🟠 Плита</option><option value="#16a34a">🟢 Связь</option><option value="#334155">⚫ Резерв</option></select>
-    <input id="f-t1" placeholder="Верх (напр. Розетки)" style="flex:1;min-width:110px;">
-    <input id="f-t2" placeholder="Низ (напр. Кухня)" style="flex:1;min-width:110px;">
-    <button class="btn-green" onclick="addFromForm()">+ Добавить</button>
-    <button class="btn-light" onclick="addRail()">+ Рейка</button>
-  </div>
-  <div class="row" style="justify-content:space-between;margin:6px 0 0;">
-    <small style="color:#64748b;">Всего наклеек: <strong id="cnt-lbl">0</strong></small>
-    <div><button class="btn-light" onclick="loadExample()">📋 Пример щита</button> <button class="btn-red" style="padding:6px 10px;font-size:12px;" onclick="clearAll()">🗑️ Очистить</button></div>
-  </div>
-  <div class="list-box" id="list-box"></div>
 </div>
-<div class="a4-wrap"><div class="a4-sheet" id="a4-sheet"></div></div>
+
+<div class="workspace">
+  <div class="hint">Нажмите на наклейку, чтобы изменить текст, иконку или цвет · Перетаскивайте для смены порядка</div>
+  <div id="rails-container"></div>
+  <button class="add-rail-btn" onclick="addRail()">+ Добавить DIN-рейку</button>
+</div>
+
+<div id="modal" class="modal-bg hidden" onclick="if(event.target===this)closeModal()">
+  <div id="modal-card" class="modal-card"></div>
+</div>
+
+<div id="print-sheet"></div>
+
 <script>
   const ICONS = {
-    bolt: { name: '⚡ Ввод / Сила', svg: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor"/>' },
-    shield: { name: '🛡️ УЗО / Защита', svg: '<path d="M12 2L4 5v6c0 5.5 3.4 10.7 8 12 4.6-1.3 8-6.5 8-12V5l-8-3zm0 11h-2v4l4-6h-2V7l-4 6h4z" fill="currentColor"/>' },
-    socket: { name: '🔌 Розетки', svg: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/>' },
-    bulb: { name: '💡 Освещение', svg: '<path d="M9 21h6m-5-3h4m-2-15a6 6 0 00-4 10.5V16h8v-2.5A6 6 0 0012 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
-    drop: { name: '💧 Вода / Бойлер', svg: '<path d="M12 2.5C12 2.5 6 9.5 6 14a6 6 0 0012 0c0-4.5-6-11.5-6-11.5z" fill="currentColor"/>' },
-    stove: { name: '🍳 Плита / Духовка', svg: '<rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="16" cy="8" r="1.2" fill="currentColor"/><rect x="6" y="12" width="12" height="5" fill="none" stroke="currentColor" stroke-width="1.5"/>' },
-    wash: { name: '🧺 Стиральная маш.', svg: '<rect x="4" y="2" width="16" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="13" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="5.5" r="1" fill="currentColor"/>' },
-    snow: { name: '❄️ Кондиционер', svg: '<path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
-    flame: { name: '🔥 Котёл / Тёплый пол', svg: '<path d="M12 2c1 4-2 6-2 9a4 4 0 008 0c0-2.5-1.5-4.5-2-6 .5 2-1 3-1 3s1-4-3-6z" fill="currentColor"/><path d="M5 20h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
-    wifi: { name: '📡 Интернет / Слаботочка', svg: '<path d="M2 9a15 15 0 0120 0M5 13a10 10 0 0114 0M9 17a5 5 0 016 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="20" r="1.5" fill="currentColor"/>' },
-    none: { name: 'Без иконки', svg: '' }
+    bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor"/>',
+    shield: '<path d="M12 2L4 5v6c0 5.5 3.4 10.7 8 12 4.6-1.3 8-6.5 8-12V5l-8-3zm0 11h-2v4l4-6h-2V7l-4 6h4z" fill="currentColor"/>',
+    socket: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/>',
+    bulb: '<path d="M9 21h6m-5-3h4m-2-15a6 6 0 00-4 10.5V16h8v-2.5A6 6 0 0012 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    drop: '<path d="M12 2.5C12 2.5 6 9.5 6 14a6 6 0 0012 0c0-4.5-6-11.5-6-11.5z" fill="currentColor"/>',
+    stove: '<rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="16" cy="8" r="1.2" fill="currentColor"/><rect x="6" y="12" width="12" height="5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+    wash: '<rect x="4" y="2" width="16" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="13" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="5.5" r="1" fill="currentColor"/>',
+    snow: '<path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    flame: '<path d="M12 2c1 4-2 6-2 9a4 4 0 008 0c0-2.5-1.5-4.5-2-6 .5 2-1 3-1 3s1-4-3-6z" fill="currentColor"/><path d="M5 20h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    wifi: '<path d="M2 9a15 15 0 0120 0M5 13a10 10 0 0114 0M9 17a5 5 0 016 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="20" r="1.5" fill="currentColor"/>',
+    pump: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8l6 4-6 4V8z" fill="currentColor"/>',
+    none: ''
   };
 
-  const PRESETS = [
-    { label: '⚡ Ввод 2П', mods: 2, color: '#dc2626', icon: 'bolt', t1: 'ВВОД', t2: '32А' },
-    { label: '⚡ Ввод 3П', mods: 3, color: '#dc2626', icon: 'bolt', t1: 'ВВОД 380В', t2: '25А' },
-    { label: '⚡ Реле напр.', mods: 2, color: '#dc2626', icon: 'bolt', t1: 'Реле напр.', t2: 'РН-263t' },
-    { label: '🛡️ УЗО 2П', mods: 2, color: '#0891b2', icon: 'shield', t1: 'УЗО', t2: '30 мА' },
-    { label: '🔌 Розетки', mods: 1, color: '#2563eb', icon: 'socket', t1: 'Розетки', t2: 'Комната' },
-    { label: '💡 Свет', mods: 1, color: '#eab308', icon: 'bulb', t1: 'Свет', t2: 'Комната' },
-    { label: '🍳 Кухня', mods: 1, color: '#ea580c', icon: 'stove', t1: 'Розетки', t2: 'Кухня' },
-    { label: '🧺 Стиралка', mods: 1, color: '#0891b2', icon: 'wash', t1: 'Стиральная', t2: 'машина' },
-    { label: '💧 Бойлер', mods: 1, color: '#0891b2', icon: 'drop', t1: 'Бойлер', t2: 'Санузел' },
-    { label: '❄️ Кондиц.', mods: 1, color: '#2563eb', icon: 'snow', t1: 'Кондиц.', t2: 'Спальня' },
-    { label: '🔥 Котёл', mods: 1, color: '#ea580c', icon: 'flame', t1: 'Котёл / ТП', t2: 'Отопление' },
-    { label: '📡 Wi-Fi', mods: 1, color: '#16a34a', icon: 'wifi', t1: 'Роутер', t2: 'Слаботочка' }
-  ];
+  const COLORS = ['#dc2626', '#2563eb', '#eab308', '#0891b2', '#ea580c', '#16a34a', '#7c3aed', '#334155'];
 
-  let items = JSON.parse(localStorage.getItem('din_labels_pro') || '[]');
+  let cfg = JSON.parse(localStorage.getItem('din_cfg_v3') || '{"style":"classic","step":17.5,"height":15,"num":"num","master":""}');
+  let rails = JSON.parse(localStorage.getItem('din_rails_v3') || 'null');
 
-  function initUI() {
-    document.getElementById('f-icon').innerHTML = Object.entries(ICONS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
-    document.getElementById('preset-bar').innerHTML = PRESETS.map((p, idx) => `<button type="button" class="preset-btn" onclick="addPreset(${idx})">${p.label}</button>`).join('');
-    if (!items.length) loadExample(false);
-    else renderAll();
+  if (!rails) {
+    rails = [
+      {
+        title: 'Рейка №1 — Ввод и защита',
+        items: [
+          { mods: 2, color: '#dc2626', icon: 'bolt', t1: 'ВВОД', t2: '32А' },
+          { mods: 2, color: '#dc2626', icon: 'bolt', t1: 'Реле напр.', t2: 'РН-263t' },
+          { mods: 2, color: '#0891b2', icon: 'shield', t1: 'УЗО', t2: 'Мокрые зоны' }
+        ]
+      },
+      {
+        title: 'Рейка №2 — Группы потребителей',
+        items: [
+          { mods: 1, color: '#ea580c', icon: 'stove', t1: 'Розетки', t2: 'Кухня' },
+          { mods: 1, color: '#2563eb', icon: 'socket', t1: 'Розетки', t2: 'Спальня' },
+          { mods: 1, color: '#2563eb', icon: 'socket', t1: 'Розетки', t2: 'Зал' },
+          { mods: 1, color: '#eab308', icon: 'bulb', t1: 'Свет', t2: 'Квартира' },
+          { mods: 1, color: '#0891b2', icon: 'wash', t1: 'Стиральная', t2: 'машина' },
+          { mods: 1, color: '#16a34a', icon: 'wifi', t1: 'Роутер', t2: 'Прихожая' }
+        ]
+      }
+    ];
   }
 
-  function addPreset(idx) {
-    const p = PRESETS[idx];
-    items.push({ type: 'lbl', mods: p.mods, color: p.color, icon: p.icon, t1: p.t1, t2: p.t2 });
-    renderAll();
+  let dragSrc = null;
+
+  function saveState() {
+    localStorage.setItem('din_cfg_v3', JSON.stringify(cfg));
+    localStorage.setItem('din_rails_v3', JSON.stringify(rails));
   }
 
-  function addFromForm() {
-    const mods = Number(document.getElementById('f-mods').value) || 1;
-    const icon = document.getElementById('f-icon').value;
-    const color = document.getElementById('f-color').value;
-    const t1 = document.getElementById('f-t1').value.trim();
-    const t2 = document.getElementById('f-t2').value.trim();
-    if (!t1 && !t2) return alert('Введите надпись наклейки');
-    items.push({ type: 'lbl', mods, color, icon, t1, t2 });
-    document.getElementById('f-t1').value = '';
-    document.getElementById('f-t2').value = '';
-    renderAll();
+  function renderWorkspace() {
+    saveState();
+    let globalNum = 0;
+    const box = document.getElementById('rails-container');
+    box.innerHTML = rails.map((r, rIdx) => {
+      const totalMods = r.items.reduce((s, x) => s + Number(x.mods || 1), 0);
+      const itemsHtml = r.items.map((it, iIdx) => {
+        globalNum++;
+        const numTxt = cfg.num === 'num' ? globalNum : (cfg.num === 'qf' ? 'QF' + globalNum : '');
+        const wPx = Math.max(46, Number(it.mods || 1) * 48);
+        const ico = ICONS[it.icon] ? `<svg class="din-item-ico" viewBox="0 0 24 24">${ICONS[it.icon]}</svg>` : '';
+        const bg = cfg.style === 'solid' ? `background:${it.color};` : '';
+        const bar = cfg.style === 'classic' ? `background:${it.color};` : '';
+        return `<div class="din-item ${cfg.style}" draggable="true"
+          ondragstart="onDragStart(event, ${rIdx}, ${iIdx})"
+          ondragover="event.preventDefault()"
+          ondrop="onDropItem(event, ${rIdx}, ${iIdx})"
+          onclick="openEditItemModal(${rIdx}, ${iIdx})"
+          style="width:${wPx}px;${bg}">
+          <div class="din-item-bar" style="${bar}"></div>
+          ${numTxt ? `<span class="din-item-num">${numTxt}</span>` : ''}
+          <div class="din-item-body">
+            ${ico}
+            <div class="din-item-t1">${it.t1 || '—'}</div>
+            ${it.t2 ? `<div class="din-item-t2">${it.t2}</div>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+
+      return `<div class="rail-card" ondragover="event.preventDefault()" ondrop="onDropRail(event, ${rIdx})">
+        <div class="rail-top">
+          <div class="rail-name" onclick="renameRail(${rIdx})" title="Нажмите, чтобы переименовать">
+            <span>☰ ${r.title}</span> <small style="color:#94a3b8;font-weight:normal;">✏️</small>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="rail-meta">${totalMods} мод. (${(totalMods * cfg.step).toFixed(1)} мм)</span>
+            ${rails.length > 1 ? `<button class="btn-red" style="padding:3px 7px;font-size:11px;" onclick="delRail(${rIdx})">✕</button>` : ''}
+          </div>
+        </div>
+        <div class="rail-track">
+          ${itemsHtml}
+          <button class="add-slot-btn" onclick="addItemToRail(${rIdx})" title="Добавить автомат на эту рейку">+</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  function onDragStart(e, rIdx, iIdx) { dragSrc = { rIdx, iIdx }; }
+
+  function onDropItem(e, toR, toI) {
+    e.stopPropagation();
+    if (!dragSrc) return;
+    const [moved] = rails[dragSrc.rIdx].items.splice(dragSrc.iIdx, 1);
+    rails[toR].items.splice(toI, 0, moved);
+    dragSrc = null;
+    renderWorkspace();
+  }
+
+  function onDropRail(e, toR) {
+    if (!dragSrc) return;
+    const [moved] = rails[dragSrc.rIdx].items.splice(dragSrc.iIdx, 1);
+    rails[toR].items.push(moved);
+    dragSrc = null;
+    renderWorkspace();
+  }
+
+  function addItemToRail(rIdx) {
+    rails[rIdx].items.push({ mods: 1, color: '#2563eb', icon: 'socket', t1: 'Розетки', t2: 'Комната' });
+    renderWorkspace();
+    openEditItemModal(rIdx, rails[rIdx].items.length - 1);
   }
 
   function addRail() {
-    const num = items.filter(x => x.type === 'rail').length + 1;
-    const title = prompt('Название рейки:', 'Рейка №' + num);
-    if (title === null) return;
-    items.push({ type: 'rail', title: title.trim() || ('Рейка №' + num) });
-    renderAll();
+    rails.push({ title: `Рейка №${rails.length + 1}`, items: [{ mods: 1, color: '#2563eb', icon: 'socket', t1: 'Группа', t2: '' }] });
+    renderWorkspace();
   }
 
-  function dupItem(idx) { items.splice(idx + 1, 0, { ...items[idx] }); renderAll(); }
+  function renameRail(rIdx) {
+    const t = prompt('Название DIN-рейки:', rails[rIdx].title);
+    if (t !== null && t.trim()) { rails[rIdx].title = t.trim(); renderWorkspace(); }
+  }
 
-  function editItem(idx) {
-    const it = items[idx];
+  function delRail(rIdx) {
+    if (!confirm('Удалить эту рейку вместе с наклейками?')) return;
+    rails.splice(rIdx, 1);
+    renderWorkspace();
+  }
+
+  function openModal(html) {
+    document.getElementById('modal-card').innerHTML = html;
+    document.getElementById('modal').classList.remove('hidden');
+  }
+  function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+
+  function openEditItemModal(rIdx, iIdx) {
+    const it = rails[rIdx]?.items[iIdx];
     if (!it) return;
-    if (it.type === 'rail') {
-      const t = prompt('Название рейки:', it.title);
-      if (t !== null && t.trim()) { it.title = t.trim(); renderAll(); }
-      return;
+    const wCard = Math.min(280, Math.max(130, Number(it.mods || 1) * 65));
+    const barBg = cfg.style === 'classic' ? `background:${it.color};` : 'display:none;';
+    const cardBg = cfg.style === 'solid' ? `background:${it.color};color:#fff;` : (cfg.style === 'bw' ? 'border:2px solid #000;background:#fff;' : 'background:#fff;');
+    const icoSvg = ICONS[it.icon] ? `<svg style="width:24px;height:24px;" viewBox="0 0 24 24">${ICONS[it.icon]}</svg>` : '';
+
+    openModal(`
+      <h3><span>✏️ Настройка наклейки</span><button class="btn-light" style="padding:4px 8px;" onclick="closeModal()">✕</button></h3>
+      <div class="big-preview" style="width:${wCard}px;${cardBg}">
+        <div class="big-preview-bar" style="${barBg}"></div>
+        <div class="big-preview-body">
+          ${icoSvg}
+          <input class="big-inp t1" value="${it.t1.replace(/"/g, '&quot;')}" placeholder="Верхняя строка" oninput="rails[${rIdx}].items[${iIdx}].t1=this.value;renderWorkspace()">
+          <input class="big-inp t2" value="${it.t2.replace(/"/g, '&quot;')}" placeholder="Нижняя строка" oninput="rails[${rIdx}].items[${iIdx}].t2=this.value;renderWorkspace()">
+        </div>
+      </div>
+
+      <span class="opt-lbl">Ширина (модули):</span>
+      <div class="seg-row">
+        ${[1, 2, 3, 4].map(m => `<button type="button" class="seg-btn ${Number(it.mods) === m ? 'active' : ''}" onclick="rails[${rIdx}].items[${iIdx}].mods=${m};renderWorkspace();openEditItemModal(${rIdx},${iIdx})">${m} мод</button>`).join('')}
+      </div>
+
+      <span class="opt-lbl">Цвет полоски / фона:</span>
+      <div class="color-grid">
+        ${COLORS.map(c => `<button type="button" class="color-dot ${it.color === c ? 'active' : ''}" style="background:${c};" onclick="rails[${rIdx}].items[${iIdx}].color='${c}';renderWorkspace();openEditItemModal(${rIdx},${iIdx})"></button>`).join('')}
+      </div>
+
+      <span class="opt-lbl">Значок:</span>
+      <div class="icon-grid">
+        ${Object.entries(ICONS).map(([k, svg]) => `<button type="button" class="ico-btn ${it.icon === k ? 'active' : ''}" onclick="rails[${rIdx}].items[${iIdx}].icon='${k}';renderWorkspace();openEditItemModal(${rIdx},${iIdx})">${svg ? `<svg style="width:18px;height:18px;" viewBox="0 0 24 24">${svg}</svg>` : '<span style="font-size:10px;">Нет</span>'}</button>`).join('')}
+      </div>
+
+      <div style="display:flex;gap:6px;margin-top:14px;">
+        <button type="button" class="btn-light" style="flex:1;" onclick="rails[${rIdx}].items.splice(${iIdx}+1,0,{...rails[${rIdx}].items[${iIdx}]});renderWorkspace();closeModal()">📋 Копия</button>
+        <button type="button" class="btn-red" style="flex:1;" onclick="rails[${rIdx}].items.splice(${iIdx},1);renderWorkspace();closeModal()">🗑️ Удалить</button>
+        <button type="button" class="btn-green" style="flex:1;" onclick="closeModal()">✅ Готово</button>
+      </div>
+    `);
+  }
+
+  function openSettingsModal() {
+    openModal(`
+      <h3><span>⚙️ Настройки печати</span><button class="btn-light" style="padding:4px 8px;" onclick="closeModal()">✕</button></h3>
+      <span class="opt-lbl">Оформление наклеек:</span>
+      <div class="seg-row">
+        <button type="button" class="seg-btn ${cfg.style === 'classic' ? 'active' : ''}" onclick="cfg.style='classic';renderWorkspace();openSettingsModal()">🎨 Классика</button>
+        <button type="button" class="seg-btn ${cfg.style === 'bw' ? 'active' : ''}" onclick="cfg.style='bw';renderWorkspace();openSettingsModal()">🖨️ Ч/Б лазер</button>
+        <button type="button" class="seg-btn ${cfg.style === 'solid' ? 'active' : ''}" onclick="cfg.style='solid';renderWorkspace();openSettingsModal()">🟦 Заливка</button>
+      </div>
+
+      <span class="opt-lbl">Шаг 1 модуля по ширине:</span>
+      <div class="seg-row">
+        <button type="button" class="seg-btn ${cfg.step === 17.5 ? 'active' : ''}" onclick="cfg.step=17.5;renderWorkspace();openSettingsModal()">17.5 мм (Стандарт)</button>
+        <button type="button" class="seg-btn ${cfg.step === 18 ? 'active' : ''}" onclick="cfg.step=18;renderWorkspace();openSettingsModal()">18.0 мм (IEK / широкий)</button>
+      </div>
+
+      <span class="opt-lbl">Высота наклейки (пластрона):</span>
+      <div class="seg-row">
+        ${[12, 15, 18].map(h => `<button type="button" class="seg-btn ${cfg.height === h ? 'active' : ''}" onclick="cfg.height=${h};renderWorkspace();openSettingsModal()">${h} мм</button>`).join('')}
+      </div>
+
+      <span class="opt-lbl">Нумерация автоматов:</span>
+      <div class="seg-row">
+        <button type="button" class="seg-btn ${cfg.num === 'none' ? 'active' : ''}" onclick="cfg.num='none';renderWorkspace();openSettingsModal()">Нет</button>
+        <button type="button" class="seg-btn ${cfg.num === 'num' ? 'active' : ''}" onclick="cfg.num='num';renderWorkspace();openSettingsModal()">1, 2, 3...</button>
+        <button type="button" class="seg-btn ${cfg.num === 'qf' ? 'active' : ''}" onclick="cfg.num='qf';renderWorkspace();openSettingsModal()">QF1, QF2...</button>
+      </div>
+
+      <span class="opt-lbl">Подпись мастера / телефон внизу листа:</span>
+      <input style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;" value="${(cfg.master || '').replace(/"/g, '&quot;')}" placeholder="Напр. Электромонтаж · +7 900 000-00-00" oninput="cfg.master=this.value;saveState()">
+      <button type="button" class="btn-green" style="width:100%;margin-top:12px;" onclick="closeModal()">Готово</button>
+    `);
+  }
+
+  function openPresetsModal() {
+    openModal(`
+      <h3><span>📋 Шаблоны и очистка</span><button class="btn-light" style="padding:4px 8px;" onclick="closeModal()">✕</button></h3>
+      <button type="button" class="btn-light" style="width:100%;margin-bottom:8px;text-align:left;" onclick="localStorage.removeItem('din_rails_v3');location.reload()">🏠 Загрузить типовой щит квартиры</button>
+      <button type="button" class="btn-red" style="width:100%;text-align:left;" onclick="rails=[{title:'Рейка №1',items:[]}];renderWorkspace();closeModal()">🗑️ Очистить весь лист (оставить 1 пустую рейку)</button>
+    `);
+  }
+
+  function printSheet() {
+    let globalNum = 0;
+    let html = rails.map(r => {
+      const lbls = r.items.map(it => {
+        globalNum++;
+        const numTxt = cfg.num === 'num' ? globalNum : (cfg.num === 'qf' ? 'QF' + globalNum : '');
+        const ico = ICONS[it.icon] ? `<svg class="p-lbl-ico" viewBox="0 0 24 24">${ICONS[it.icon]}</svg>` : '';
+        const bg = cfg.style === 'solid' ? `background:${it.color};` : '';
+        const bar = cfg.style === 'classic' ? `background:${it.color};` : '';
+        return `<div class="p-lbl ${cfg.style}" style="width:${Number(it.mods || 1) * cfg.step}mm;height:${cfg.height}mm;${bg}">
+          <div class="p-lbl-bar" style="${bar}"></div>
+          ${numTxt ? `<span class="p-lbl-num">${numTxt}</span>` : ''}
+          <div class="p-lbl-mid">
+            ${ico}
+            ${it.t1 ? `<div class="p-lbl-t1">${it.t1}</div>` : ''}
+            ${it.t2 ? `<div class="p-lbl-t2">${it.t2}</div>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+      return `<div class="p-rail-title">${r.title}</div><div class="p-rail-row">${lbls}</div>`;
+    }).join('');
+
+    if (cfg.master && cfg.master.trim()) {
+      html += `<div class="p-footer"><span>${cfg.master.trim()}</span><span>Дата сборки: ${new Date().toLocaleDateString('ru-RU')}</span></div>`;
     }
-    const t1 = prompt('Верхняя строка:', it.t1);
-    if (t1 === null) return;
-    const t2 = prompt('Нижняя строка:', it.t2);
-    if (t2 === null) return;
-    it.t1 = t1.trim(); it.t2 = t2.trim();
-    renderAll();
+    document.getElementById('print-sheet').innerHTML = html;
+    window.print();
   }
 
-  function moveItem(idx, dir) {
-    const to = idx + dir;
-    if (to < 0 || to >= items.length) return;
-    [items[idx], items[to]] = [items[to], items[idx]];
-    renderAll();
-  }
-
-  function delItem(idx) { items.splice(idx, 1); renderAll(); }
-
-  function clearAll() {
-    if (!confirm('Очистить весь лист?')) return;
-    items = []; renderAll();
-  }
-
-  function loadExample(ask = true) {
-    if (ask && items.length && !confirm('Заменить текущий список примером?')) return;
-    items = [
-      { type: 'rail', title: 'Рейка №1 — Ввод и защита' },
-      { type: 'lbl', mods: 2, color: '#dc2626', icon: 'bolt', t1: 'ВВОД', t2: '32А' },
-      { type: 'lbl', mods: 2, color: '#dc2626', icon: 'bolt', t1: 'Реле напр.', t2: 'РН-263t' },
-      { type: 'lbl', mods: 2, color: '#0891b2', icon: 'shield', t1: 'УЗО', t2: 'Мокрые зоны' },
-      { type: 'rail', title: 'Рейка №2 — Группы потребителей' },
-      { type: 'lbl', mods: 1, color: '#ea580c', icon: 'stove', t1: 'Розетки', t2: 'Кухня' },
-      { type: 'lbl', mods: 1, color: '#2563eb', icon: 'socket', t1: 'Розетки', t2: 'Спальня' },
-      { type: 'lbl', mods: 1, color: '#2563eb', icon: 'socket', t1: 'Розетки', t2: 'Зал' },
-      { type: 'lbl', mods: 1, color: '#eab308', icon: 'bulb', t1: 'Свет', t2: 'Квартира' },
-      { type: 'lbl', mods: 1, color: '#0891b2', icon: 'wash', t1: 'Стиральная', t2: 'машина' },
-      { type: 'lbl', mods: 1, color: '#16a34a', icon: 'wifi', t1: 'Роутер', t2: 'Прихожая' }
-    ];
-    renderAll();
-  }
-
-  function renderAll() {
-    localStorage.setItem('din_labels_pro', JSON.stringify(items));
-    const style = document.getElementById('cfg-style').value;
-    const height = Number(document.getElementById('cfg-height').value) || 15;
-    const numMode = document.getElementById('cfg-num').value;
-    const masterTxt = document.getElementById('cfg-master').value.trim();
-
-    document.getElementById('cnt-lbl').textContent = items.filter(x => x.type === 'lbl').length;
-
-    document.getElementById('list-box').innerHTML = items.map((it, i) => {
-      if (it.type === 'rail') {
-        return `<div class="item-row" style="background:#f8fafc;"><strong style="flex:1;color:#475569;">➖ ${it.title}</strong><div><button class="btn-light" onclick="editItem(${i})">✏️</button> <button class="btn-light" onclick="moveItem(${i},-1)">▲</button> <button class="btn-light" onclick="moveItem(${i},1)">▼</button> <button class="btn-red" style="padding:5px 8px;font-size:11px;" onclick="delItem(${i})">✕</button></div></div>`;
-      }
-      return `<div class="item-row"><div style="flex:1;min-width:0;"><span style="display:inline-block;width:10px;height:10px;background:${it.color};border-radius:2px;margin-right:5px;"></span><strong>${it.mods}М</strong> · ${it.t1} ${it.t2 ? '<span style="color:#64748b;">(' + it.t2 + ')</span>' : ''}</div><div style="display:flex;gap:3px;"><button class="btn-light" onclick="editItem(${i})">✏️</button><button class="btn-light" onclick="dupItem(${i})">📋</button><button class="btn-light" onclick="moveItem(${i},-1)">▲</button><button class="btn-light" onclick="moveItem(${i},1)">▼</button><button class="btn-red" style="padding:5px 8px;font-size:11px;" onclick="delItem(${i})">✕</button></div></div>`;
-    }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Список пуст — выберите группу выше</div>';
-
-    let grpNum = 0;
-    let html = '<div class="rail-row">';
-    items.forEach(it => {
-      if (it.type === 'rail') {
-        html += `</div><div class="rail-hdr">${it.title}</div><div class="rail-row">`;
-      } else {
-        grpNum++;
-        const numText = numMode === 'num' ? grpNum : (numMode === 'qf' ? 'QF' + grpNum : '');
-        const icoSvg = (it.icon && ICONS[it.icon] && ICONS[it.icon].svg) ? `<svg class="lbl-ico" viewBox="0 0 24 24">${ICONS[it.icon].svg}</svg>` : '';
-        const bgStyle = style === 'solid' ? `background:${it.color};` : '';
-        const topStyle = style === 'classic' ? `background:${it.color};` : '';
-        html += `<div class="lbl ${style}" style="width:${it.mods * 17.5}mm;height:${height}mm;${bgStyle}"><div class="lbl-top" style="${topStyle}"></div>${numText ? `<span class="lbl-num">${numText}</span>` : ''}<div class="lbl-mid">${icoSvg}${it.t1 ? `<div class="lbl-t1">${it.t1}</div>` : ''}${it.t2 ? `<div class="lbl-t2">${it.t2}</div>` : ''}</div></div>`;
-      }
-    });
-    html += '</div>';
-    if (masterTxt) {
-      html += `<div class="master-footer"><span>${masterTxt}</span><span>Дата сборки: ${new Date().toLocaleDateString('ru-RU')}</span></div>`;
-    }
-    document.getElementById('a4-sheet').innerHTML = html;
-  }
-
-  initUI();
+  renderWorkspace();
 </script>
 </body>
 </html>

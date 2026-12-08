@@ -373,9 +373,14 @@
     renderWorkspace();
   }
 
-  // Плавное перетаскивание пальцем по удержанию (свайп листает рейку)
+   // Плавное перетаскивание пальцем по удержанию (свайп листает рейку)
   let touchState = null;
+  function clearAllGhosts() {
+    document.querySelectorAll('.drag-ghost').forEach(el => el.remove());
+  }
+
   function onTouchDragStart(e, rIdx, iIdx, el) {
+    clearAllGhosts();
     if (e.touches.length !== 1) return;
     const t = e.touches[0];
     const timer = setTimeout(() => {
@@ -384,6 +389,7 @@
       if (navigator.vibrate) navigator.vibrate(40);
       el.classList.add('dragging');
       const g = el.cloneNode(true);
+      g.classList.add('drag-ghost');
       g.style.cssText = `position:fixed;z-index:999;pointer-events:none;opacity:.92;transform:scale(1.08);box-shadow:0 10px 24px rgba(0,0,0,.28);width:${el.offsetWidth}px;left:${touchState.curX - 30}px;top:${touchState.curY - 30}px;`;
       document.body.appendChild(g);
       touchState.ghost = g;
@@ -430,7 +436,7 @@
   function onTouchDragEnd(e) {
     if (!touchState) return;
     clearTimeout(touchState.timer);
-    if (touchState.ghost) touchState.ghost.remove();
+    clearAllGhosts();
     if (touchState.active) {
       const t = e.changedTouches[0];
       const under = document.elementFromPoint(t.clientX, t.clientY);

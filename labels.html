@@ -36,11 +36,18 @@
     .rail-name { font-size: 13px; font-weight: 700; color: #334155; cursor: pointer; display: flex; align-items: center; gap: 4px; min-width: 0; }
     .rail-meta { font-size: 11px; color: #64748b; white-space: nowrap; }
 
-    .rail-track {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px;
-      min-height: 66px; padding: 6px; background: #f8fafc;
-      border-radius: 8px; border: 1px dashed #cbd5e1;
+        .rail-track {
+      display: flex; flex-wrap: nowrap; align-items: center; gap: 2px;
+      min-height: 78px; padding: 6px;
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+      border-radius: 8px; border: 1px solid #cbd5e1;
+      background: linear-gradient(180deg, #f1f5f9 0%, #f1f5f9 26%, #cbd5e1 26%, #e2e8f0 31%, #94a3b8 31%, #94a3b8 69%, #e2e8f0 69%, #cbd5e1 74%, #f1f5f9 74%, #f1f5f9 100%);
     }
+    .din-item { flex-shrink: 0; }
+    .workspace.overview .din-item { transform: scale(0.65); transform-origin: left center; margin-right: -22px; }
+    .workspace.overview .din-item[style*="width:128px"] { margin-right: -44px; }
+    .workspace.overview .din-item[style*="width:192px"] { margin-right: -66px; }
+    .workspace.overview .din-item[style*="width:256px"] { margin-right: -88px; }
 
     /* НАКЛЕЙКА НА ЭКРАНЕ */
     .din-item {

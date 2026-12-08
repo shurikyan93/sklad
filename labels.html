@@ -294,7 +294,7 @@
         const barStyle = `background:${it.color};${cfg.num === 'none' && cfg.style === 'bw' ? 'display:none;' : ''}`;
         const mCnt = Number(it.mods || 1);
         const ticksHtml = mCnt > 1 ? `<div class="mod-ticks">${'<div class="mod-tick"></div>'.repeat(mCnt)}</div>` : '';
-        return `<div class="din-item ${cfg.style}" draggable="true" data-r="${rIdx}" data-i="${iIdx}"
+             return `<div class="din-item ${cfg.style}" draggable="${!('ontouchstart' in window)}" data-r="${rIdx}" data-i="${iIdx}"
           ondragstart="onDragStart(event, ${rIdx}, ${iIdx})"
           ondragend="clearDragMarks()"
           ondragover="onDragOverItem(event, this)"
@@ -303,6 +303,7 @@
           ontouchstart="onTouchDragStart(event, ${rIdx}, ${iIdx}, this)"
           ontouchmove="onTouchDragMove(event)"
           ontouchend="onTouchDragEnd(event)"
+          ontouchcancel="onTouchDragEnd(event)"
           onclick="openEditItemModal(${rIdx}, ${iIdx})"
           style="width:${wPx}px;${bg}">
           <div class="din-item-bar" style="${barStyle}">${numTxt}</div>

@@ -126,6 +126,20 @@
       display: flex; align-items: center; justify-content: center; color: #0f172a; width: 100%; min-width: 0;
     }
     .ico-btn.active { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; }
+    
+    /* РАЗМЕТКА ПОЛЮСОВ / МОДУЛЕЙ СНИЗУ НАКЛЕЙКИ */
+    .mod-ticks {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 4px;
+      display: flex; pointer-events: none;
+    }
+    .mod-tick {
+      flex: 1; position: relative;
+    }
+    .mod-tick:not(:last-child)::after {
+      content: ''; position: absolute; right: -1.5px; bottom: 1.5px;
+      width: 3px; height: 3px; border-radius: 50%;
+      background: currentColor; opacity: 0.45;
+    }
 
     /* ЛИСТ ПЕЧАТИ А4 */
     #print-sheet { display: none; }
@@ -154,6 +168,13 @@
       .p-lbl-t2 { font-size: 6.2pt; opacity: .88; margin-top: 0.2mm; word-break: break-word; }
       .p-footer { margin-top: 8mm; padding-top: 2mm; border-top: 0.3mm dashed #94a3b8; font-size: 8pt; color: #334155; display: flex; justify-content: space-between; }
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            .p-mod-ticks { position: absolute; bottom: 0; left: 0; right: 0; height: 1.2mm; display: flex; }
+      .p-mod-tick { flex: 1; position: relative; }
+      .p-mod-tick:not(:last-child)::after {
+        content: ''; position: absolute; right: -0.35mm; bottom: 0.35mm;
+        width: 0.7mm; height: 0.7mm; border-radius: 50%;
+        background: currentColor; opacity: 0.55;
+      }
     }
   </style>
 </head>
@@ -251,6 +272,8 @@
         const ico = ICONS[it.icon] ? `<svg class="din-item-ico" viewBox="0 0 24 24">${ICONS[it.icon]}</svg>` : '';
         const bg = cfg.style === 'solid' ? `background:${it.color};` : '';
         const barStyle = `background:${it.color};${cfg.num === 'none' && cfg.style === 'bw' ? 'display:none;' : ''}`;
+        const mCnt = Number(it.mods || 1);
+        const ticksHtml = mCnt > 1 ? `<div class="mod-ticks">${'<div class="mod-tick"></div>'.repeat(mCnt)}</div>` : '';
         return `<div class="din-item ${cfg.style}" draggable="true" data-r="${rIdx}" data-i="${iIdx}"
           ondragstart="onDragStart(event, ${rIdx}, ${iIdx})"
           ondragend="clearDragMarks()"
@@ -263,11 +286,12 @@
           onclick="openEditItemModal(${rIdx}, ${iIdx})"
           style="width:${wPx}px;${bg}">
           <div class="din-item-bar" style="${barStyle}">${numTxt}</div>
-          <div class="din-item-body">
+                    <div class="din-item-body">
             ${ico}
             <div class="din-item-t1">${it.t1 || '—'}</div>
             ${it.t2 ? `<div class="din-item-t2">${it.t2}</div>` : ''}
           </div>
+          ${ticksHtml}
         </div>`;
       }).join('');
 
@@ -564,6 +588,8 @@
         const ico = ICONS[it.icon] ? `<svg class="p-lbl-ico" viewBox="0 0 24 24">${ICONS[it.icon]}</svg>` : '';
         const bg = cfg.style === 'solid' ? `background:${it.color};` : '';
         const barStyle = `background:${it.color};${cfg.num === 'none' && cfg.style === 'bw' ? 'display:none;' : ''}`;
+        const mCnt = Number(it.mods || 1);
+        const pTicksHtml = mCnt > 1 ? `<div class="p-mod-ticks">${'<div class="p-mod-tick"></div>'.repeat(mCnt)}</div>` : '';
         return `<div class="p-lbl ${cfg.style}" style="width:${Number(it.mods || 1) * cfg.step}mm;height:${cfg.height}mm;${bg}">
           <div class="p-lbl-bar" style="${barStyle}">${numTxt}</div>
           <div class="p-lbl-mid">

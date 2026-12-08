@@ -232,7 +232,7 @@
     localStorage.setItem('din_rails_v3', JSON.stringify(rails));
   }
 
-  function renderWorkspace() {
+    function renderWorkspace() {
     saveState();
     let globalNum = 0;
     const box = document.getElementById('rails-container');
@@ -241,18 +241,17 @@
       const itemsHtml = r.items.map((it, iIdx) => {
         globalNum++;
         const numTxt = cfg.num === 'num' ? globalNum : (cfg.num === 'qf' ? 'QF' + globalNum : '');
-        const wPx = Math.max(46, Number(it.mods || 1) * 48);
+        const wPx = Math.max(64, Number(it.mods || 1) * 64);
         const ico = ICONS[it.icon] ? `<svg class="din-item-ico" viewBox="0 0 24 24">${ICONS[it.icon]}</svg>` : '';
         const bg = cfg.style === 'solid' ? `background:${it.color};` : '';
-        const bar = cfg.style === 'classic' ? `background:${it.color};` : '';
+        const barStyle = `background:${it.color};${cfg.num === 'none' && cfg.style === 'bw' ? 'display:none;' : ''}`;
         return `<div class="din-item ${cfg.style}" draggable="true"
           ondragstart="onDragStart(event, ${rIdx}, ${iIdx})"
           ondragover="event.preventDefault()"
           ondrop="onDropItem(event, ${rIdx}, ${iIdx})"
           onclick="openEditItemModal(${rIdx}, ${iIdx})"
           style="width:${wPx}px;${bg}">
-          <div class="din-item-bar" style="${bar}"></div>
-          ${numTxt ? `<span class="din-item-num">${numTxt}</span>` : ''}
+          <div class="din-item-bar" style="${barStyle}">${numTxt}</div>
           <div class="din-item-body">
             ${ico}
             <div class="din-item-t1">${it.t1 || '—'}</div>
@@ -278,6 +277,7 @@
       </div>`;
     }).join('');
   }
+
   function onDragStart(e, rIdx, iIdx) { dragSrc = { rIdx, iIdx }; }
 
   function onDropItem(e, toR, toI) {
@@ -409,7 +409,7 @@
     `);
   }
 
-  function printSheet() {
+    function printSheet() {
     let globalNum = 0;
     let html = rails.map(r => {
       const lbls = r.items.map(it => {
@@ -417,10 +417,9 @@
         const numTxt = cfg.num === 'num' ? globalNum : (cfg.num === 'qf' ? 'QF' + globalNum : '');
         const ico = ICONS[it.icon] ? `<svg class="p-lbl-ico" viewBox="0 0 24 24">${ICONS[it.icon]}</svg>` : '';
         const bg = cfg.style === 'solid' ? `background:${it.color};` : '';
-        const bar = cfg.style === 'classic' ? `background:${it.color};` : '';
+        const barStyle = `background:${it.color};${cfg.num === 'none' && cfg.style === 'bw' ? 'display:none;' : ''}`;
         return `<div class="p-lbl ${cfg.style}" style="width:${Number(it.mods || 1) * cfg.step}mm;height:${cfg.height}mm;${bg}">
-          <div class="p-lbl-bar" style="${bar}"></div>
-          ${numTxt ? `<span class="p-lbl-num">${numTxt}</span>` : ''}
+          <div class="p-lbl-bar" style="${barStyle}">${numTxt}</div>
           <div class="p-lbl-mid">
             ${ico}
             ${it.t1 ? `<div class="p-lbl-t1">${it.t1}</div>` : ''}
@@ -442,3 +441,4 @@
 </script>
 </body>
 </html>
+

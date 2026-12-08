@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Маркировка электрощита</title>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding: 12px; }
+    .box { max-width: 780px; margin: 0 auto 14px; background: #fff; padding: 14px; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+    h2 { margin: 0 0 10px; font-size: 17px; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+    input, select { padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 9px; font-size: 14px; }
+    button { padding: 9px 12px; border: none; border-radius: 9px; font-size: 13px; font-weight: bold; cursor: pointer; }
+    .btn-green { background: #059669; color: #fff; }
+    .btn-dark { background: #1e293b; color: #fff; }
+    .btn-red { background: #e11d48; color: #fff; }
+    .btn-tag { background: #e2e8f0; color: #0f172a; padding: 7px 10px; font-size: 12px; }
+    .item-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 4px; border-bottom: 1px solid #f1f5f9; font-size: 13px; gap: 6px; }
+
+    /* ЛИСТ А4 ДЛЯ ПЕЧАТИ 1:1 */
+    .a4-sheet {
+      width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff;
+      padding: 10mm; box-shadow: 0 4px 14px rgba(0,0,0,.08);
+    }
+    .rail-title { width: 100%; font-size: 9pt; font-weight: bold; color: #475569; margin: 4mm 0 1.5mm; border-bottom: 0.2mm solid #cbd5e1; padding-bottom: 0.5mm; }
+    .rail-wrap { display: flex; flex-wrap: wrap; gap: 1.5mm 0; }
+    .din-lbl {
+      height: 15mm; border: 0.3mm dashed #64748b;
+      display: flex; flex-direction: column; justify-content: space-between;
+      text-align: center; overflow: hidden; page-break-inside: avoid;
+    }
+    .din-bar { height: 3.5mm; width: 100%; }
+    .din-txt { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 1mm; line-height: 1.05; }
+    .din-t1 { font-size: 8.5pt; font-weight: bold; color: #000; }
+    .din-t2 { font-size: 7pt; color: #1e293b; margin-top: 0.5mm; }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .box { display: none !important; }
+      .a4-sheet { box-shadow: none; margin: 0; padding: 8mm; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="box">
+  <h2>⚡ Наклейки для электрощита (шаг 17.5 мм)</h2>
+
+  <div class="row">
+    <button class="btn-tag" onclick="quickAdd(2,'#dc2626','⚡ ВВОД','32А')">+ ⚡ Ввод</button>
+    <button class="btn-tag" onclick="quickAdd(2,'#06b6d4','💧 УЗО','30мА')">+ 💧 УЗО</button>
+    <button class="btn-tag" onclick="quickAdd(1,'#2563eb','🔌 Розетки','')">+ 🔌 Розетки</button>
+    <button class="btn-tag" onclick="quickAdd(1,'#eab308','💡 Свет','')">+ 💡 Свет</button>
+    <button class="btn-tag" onclick="quickAdd(1,'#ea580c','🍳 Плита','')">+ 🍳 Плита</button>
+    <button class="btn-tag" onclick="quickAdd(1,'#16a34a','📡 Роутер','')">+ 📡 Слаботочка</button>
+    <button class="btn-tag" style="background:#cbd5e1;" onclick="addRail()">+ ➖ Новая рейка</button>
+  </div>
+
+  <div class="row">
+    <select id="mods">
+      <option value="1">1 мод. (17.5 мм)</option>
+      <option value="2">2 мод. (35 мм)</option>
+      <option value="3">3 мод. (52.5 мм)</option>
+      <option value="4">4 мод. (70 мм)</option>
+    </select>
+    <select id="color">
+      <option value="#dc2626">🔴 Ввод / Сила</option>
+      <option value="#2563eb" selected>🔵 Розетки</option>
+      <option value="#eab308">🟡 Свет</option>
+      <option value="#06b6d4">🩵 УЗО / Мокрые</option>
+      <option value="#ea580c">🟠 Плита / Котёл</option>
+      <option value="#16a34a">🟢 Слаботочка</option>
+      <option value="#334155">⚫ Резерв</option>
+    </select>
+    <input id="t1" placeholder="Верх (напр. 💡 Свет)" style="flex:1;min-width:130px;">
+    <input id="t2" placeholder="Низ (напр. Кухня)" style="flex:1;min-width:130px;">
+    <button class="btn-green" onclick="addFromForm()">Добавить</button>
+  </div>
+
+  <div class="row" style="justify-content:space-between;margin-top:10px;">
+    <button class="btn-dark" onclick="window.print()">🖨️ Печать на А4 (Масштаб 100%)</button>
+    <button class="btn-red" onclick="clearAll()">🗑️ Очистить</button>
+  </div>
+
+  <div id="list" style="max-height:200px;overflow-y:auto;margin-top:8px;"></div>
+</div>
+
+<div id="sheet" class="a4-sheet"></div>
+
+<script>
+  let items = JSON.parse(localStorage.getItem('din_labels_v2') || '[]');
+
+  function quickAdd(mods, color, t1, t2) {
+    items.push({ type: 'lbl', mods, color, t1, t2 });
+    saveRender();
+  }
+
+  function addRail() {
+    const num = items.filter(x => x.type === 'rail').length + 1;
+    items.push({ type: 'rail', title: 'Рейка №' + num });
+    saveRender();
+  }
+
+  function addFromForm() {
+    const mods = Number(document.getElementById('mods').value) || 1;
+    const color = document.getElementById('color').value;
+    const t1 = document.getElementById('t1').value.trim();
+    const t2 = document.getElementById('t2').value.trim();
+    if (!t1 && !t2) return alert('Напишите текст наклейки');
+    items.push({ type: 'lbl', mods, color, t1, t2 });
+    document.getElementById('t1').value = '';
+    document.getElementById('t2').value = '';
+    saveRender();
+  }
+
+  function moveItem(idx, dir) {
+    const to = idx + dir;
+    if (to < 0 || to >= items.length) return;
+    [items[idx], items[to]] = [items[to], items[idx]];
+    saveRender();
+  }
+
+  function delItem(idx) {
+    items.splice(idx, 1);
+    saveRender();
+  }
+
+  function clearAll() {
+    if (!confirm('Очистить весь лист?')) return;
+    items = [];
+    saveRender();
+  }
+
+  function saveRender() {
+    localStorage.setItem('din_labels_v2', JSON.stringify(items));
+    const listEl = document.getElementById('list');
+    const sheetEl = document.getElementById('sheet');
+
+    listEl.innerHTML = items.map((it, i) => {
+      const label = it.type === 'rail'
+        ? `<strong>➖ ${it.title}</strong>`
+        : `<span style="display:inline-block;width:11px;height:11px;background:${it.color};border-radius:3px;margin-right:6px;"></span><strong>${it.mods}М</strong> · ${it.t1} ${it.t2 ? '(' + it.t2 + ')' : ''}`;
+      return `<div class="item-row">
+        <div style="flex:1;">${label}</div>
+        <div>
+          <button class="btn-tag" style="padding:3px 7px;" onclick="moveItem(${i},-1)">▲</button>
+          <button class="btn-tag" style="padding:3px 7px;" onclick="moveItem(${i},1)">▼</button>
+          <button class="btn-red" style="padding:3px 7px;font-size:11px;" onclick="delItem(${i})">✕</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    let html = '<div class="rail-wrap">';
+    items.forEach(it => {
+      if (it.type === 'rail') {
+        html += `</div><div class="rail-title">${it.title}</div><div class="rail-wrap">`;
+      } else {
+        html += `<div class="din-lbl" style="width:${it.mods * 17.5}mm;">
+          <div class="din-bar" style="background:${it.color};"></div>
+          <div class="din-txt">
+            ${it.t1 ? `<div class="din-t1">${it.t1}</div>` : ''}
+            ${it.t2 ? `<div class="din-t2">${it.t2}</div>` : ''}
+          </div>
+        </div>`;
+      }
+    });
+    html += '</div>';
+    sheetEl.innerHTML = html;
+  }
+
+  if (!items.length) {
+    items = [
+      { type: 'rail', title: 'Рейка №1 (Ввод и защита)' },
+      { type: 'lbl', mods: 2, color: '#dc2626', t1: '⚡ ВВОД', t2: '32А' },
+      { type: 'lbl', mods: 2, color: '#dc2626', t1: 'Реле напр.', t2: 'РН-263t' },
+      { type: 'lbl', mods: 2, color: '#06b6d4', t1: '💧 УЗО', t2: 'Мокрые зоны' },
+      { type: 'rail', title: 'Рейка №2 (Группы)' },
+      { type: 'lbl', mods: 1, color: '#2563eb', t1: '🔌 Розетки', t2: 'Кухня' },
+      { type: 'lbl', mods: 1, color: '#2563eb', t1: '🔌 Розетки', t2: 'Комнаты' },
+      { type: 'lbl', mods: 1, color: '#eab308', t1: '💡 Свет', t2: 'Квартира' },
+      { type: 'lbl', mods: 1, color: '#ea580c', t1: '🍳 Духовка', t2: 'Отд. линия' }
+    ];
+  }
+  saveRender();
+</script>
+</body>
+</html>

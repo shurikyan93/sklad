@@ -327,6 +327,7 @@
       <div id="s-journal-list"></div>
       <button id="fab-add-work" onclick="openQuickWorkModal()" title="Записать смену или работу" style="position:fixed;right:18px;bottom:76px;width:56px;height:56px;border-radius:50%;background:#059669;color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(5,150,105,.45);z-index:900;margin:0;padding:0;display:flex;align-items:center;justify-content:center;">+</button>
     </div>
+        <div id="s-sec-receipts" class="hidden"></div>
   </div>
 
     <!-- МОДУЛЬ 4: НАКЛАДНЫЕ РАСХОДЫ -->
@@ -408,6 +409,7 @@
 <nav id="nav-salary" class="hidden">
   <button id="ns-pays" class="nb-amber active" onclick="showSalTab('pays')"><span>💳</span>Выплаты и долг</button>
   <button id="ns-journal" class="nb-green" onclick="showSalTab('journal')"><span>📋</span>Журнал работ</button>
+  <button id="ns-receipts" class="nb-purple hidden" onclick="showSalTab('receipts')"><span>🧾</span>Чеки</button>
 </nav>
   
 <!-- МОДАЛЬНОЕ ОКНО -->
@@ -419,9 +421,9 @@
 <div id="print-area" class="hidden"></div>
 <div id="pdf-render-box" style="position:fixed;left:-9999px;top:0;width:720px;background:#fff;color:#000;padding:24px;"></div>
 
-<script src="app-core.js?v=5"></script>
-<script src="app-tools.js?v=5"></script>
-<script src="app-projects.js?v=5"></script>
+<script src="app-core.js?v=6"></script>
+<script src="app-tools.js?v=6"></script>
+<script src="app-projects.js?v=6"></script>
   <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>

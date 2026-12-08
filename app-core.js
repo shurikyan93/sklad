@@ -109,7 +109,7 @@ function setHubPeriod(p) {
   hubPeriod = p;
   openHub();
 }
-const DEFAULT_FEATURES = { tools: false, salary: false, price: false, overhead: false, reports: false, kpi: false };
+const DEFAULT_FEATURES = { tools: false, salary: false, price: false, overhead: false, reports: false, kpi: false, receipts: false };
 
 function getFeatures() {
   const sysObj = objs.find(o => Number(o.id) === 1);
@@ -164,6 +164,7 @@ function openFeaturesModal() {
       ${row('kpi', '📊', 'Финансовый пульс и цель', 'Подробная сводка прибыли и плана на главном экране')}
       ${row('overhead', '🧾', 'Накладные расходы', 'Учёт бензина, аренды и общих затрат')}
       ${row('reports', '📈', 'Отчёты и аналитика', 'Графики и сводные ведомости по месяцам')}
+      ${row('receipts', '🧾', 'Подотчёт и возмещение чеков', 'Учёт покупок сотрудников за свои деньги и возврат средств')}
     </div>
     <button type="button" onclick="closeModal()" class="btn-dark">Готово</button>`);
 }
@@ -271,7 +272,11 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
 
      statsEl.innerHTML = `${alertHtml}
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг клиентов ➔</small><strong style="font-size:14px;color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${clientDebt.toLocaleString('ru-RU')} ₽</strong></div>
-      <div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг по ЗП ➔</small><strong style="font-size:14px;color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong></div>
+      ${(() => {
+  const recDebt = feat.receipts ? (tLogs || []).filter(l => l.action === 'Подотчётный чек' && /^\[(УТВЕРЖДЁН|ПРОРАБ)\]/.test(String(l.comment || ''))).reduce((s, l) => s + (Number((String(l.comment || '').match(/SUM:([0-9.]+)/) || [])[1]) || 0), 0) : 0;
+  const subRec = recDebt > 0 ? `<div style="font-size:10px;color:#fbbf24;margin-top:1px;">+ чеки: ${recDebt.toLocaleString('ru-RU')} ₽</div>` : '';
+  return `<div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг по ЗП ➔</small><strong style="font-size:14px;color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong>${subRec}</div>`;
+})()}
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">В работе ➔</small><strong style="font-size:14px;">${activeObjsList.length} об.</strong></div>
       <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад${openSupplyCnt ? ` · 🛒 ${openSupplyCnt}` : ''} ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="${!feat.kpi ? 'hidden' : ''}" style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:7px 9px;border-radius:10px;">

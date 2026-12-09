@@ -5,6 +5,36 @@ let user = null, activeMod = null;
 let emps = [], objs = [], wTypes = [], stages = [], stageItems = [], stagePays = [];
 let wLogs = [], salPays = [], overheads = [];
 let tools = [], cons = [], tLogs = [], objDocs = [];
+function fmtDate(d) {
+  if (!d) return '';
+  const m = String(d).match(/(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : String(d);
+}
+
+function getAllUnits() {
+  const base = ['шт', 'м', 'кв.м', 'уп', 'компл', 'рул', 'бухт', 'точка', 'услуга', 'выезд', 'час', 'пролет', 'кг', 'л'];
+  let custom = [];
+  try { custom = JSON.parse(localStorage.getItem('portal_custom_units') || '[]'); } catch (e) {}
+  return Array.from(new Set([...base, ...custom]));
+}
+
+function renderUnitOptions(selected = 'шт') {
+  return getAllUnits().map(u => `<option value="${u}" ${u === selected ? 'selected' : ''}>${u}</option>`).join('');
+}
+
+function addNewUnitPrompt(selId) {
+  const name = prompt('Введите новую единицу измерения (напр. бухта, точка, км):');
+  if (!name || !name.trim()) return;
+  const clean = name.trim();
+  let custom = [];
+  try { custom = JSON.parse(localStorage.getItem('portal_custom_units') || '[]'); } catch (e) {}
+  if (!custom.includes(clean)) {
+    custom.push(clean);
+    localStorage.setItem('portal_custom_units', JSON.stringify(custom));
+  }
+  const sel = document.getElementById(selId);
+  if (sel) sel.innerHTML = renderUnitOptions(clean);
+}
 
 async function api(path, method = 'GET', body = null, attempt = 1) {
   const headers = { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' };

@@ -380,7 +380,10 @@
     </div>
 
     <div id="ref-sec-price" class="card hidden">
-      <h3 style="margin-bottom:8px;">📑 Прайс-лист</h3>
+            <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <h3 style="margin:0;">📑 Прайс-лист</h3>
+        <button type="button" onclick="openPriceSettingsModal()" class="btn-sm btn-dark" style="width:auto;margin:0;padding:6px 10px;">⚙️ Настройки прайса</button>
+      </div>
       <div class="row" style="gap:6px;margin-bottom:8px;">
         <button onclick="downloadPriceTemplate()" class="btn-sm btn-amber" style="flex:1;margin:0;">📥 Шаблон</button>
         <label class="btn-sm btn-dark" style="color:#fff;cursor:pointer;border-radius:10px;margin:0;padding:7px 10px;font-weight:bold;flex:1;text-align:center;">📤 Загрузить из Excel<input type="file" accept=".xlsx,.xls" class="hidden" onchange="importPriceExcel(this)"></label>
@@ -407,8 +410,8 @@
 </nav>
   <!-- НИЖНЯЯ ПАНЕЛЬ ЗАРПЛАТЫ -->
 <nav id="nav-salary" class="hidden">
-  <button id="ns-pays" class="nb-amber active" onclick="showSalTab('pays')"><span>💳</span>Выплаты и долг</button>
-  <button id="ns-journal" class="nb-green" onclick="showSalTab('journal')"><span>📋</span>Журнал работ</button>
+  <button id="ns-journal" class="nb-green active" onclick="showSalTab('journal')"><span>📋</span>Табель и работы</button>
+  <button id="ns-pays" class="nb-amber" onclick="showSalTab('pays')"><span>💳</span>Выплаты и долг</button>
   <button id="ns-receipts" class="nb-purple hidden" onclick="showSalTab('receipts')"><span>🧾</span>Чеки</button>
 </nav>
   

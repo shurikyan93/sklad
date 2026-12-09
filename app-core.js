@@ -408,10 +408,32 @@ function saveWorkCategories(list) {
   try { localStorage.setItem('portal_work_cats', JSON.stringify(Array.from(new Set(list)))); } catch (e) {}
 }
 
-function openCategoriesModal() {
+function getPriceCfg() {
+  try {
+    return { cash: true, no_vat: false, vat: false, ...JSON.parse(localStorage.getItem('portal_price_cfg') || '{}') };
+  } catch (e) { return { cash: true, no_vat: false, vat: false }; }
+}
+
+function togglePriceTier(key, val) {
+  const cfg = getPriceCfg();
+  cfg[key] = !!val;
+  if (!cfg.cash && !cfg.no_vat && !cfg.vat) cfg.cash = true;
+  localStorage.setItem('portal_price_cfg', JSON.stringify(cfg));
+  renderRefPriceList();
+}
+
+function getWorkExtraPrices(w) {
+  if (w && w.description && String(w.description).startsWith('{')) {
+    try { return JSON.parse(w.description); } catch (e) {}
+  }
+  return { no_vat: Number(w?.client_rate || 0), vat: Number(w?.client_rate || 0) };
+}
+
+function openPriceSettingsModal() {
+  const cfg = getPriceCfg();
   const cats = getWorkCategories();
   const rows = cats.map((c, idx) => `
-    <div class="list-row" style="padding:6px 0;">
+    <div class="list-row" style="padding:5px 0;">
       <strong style="font-size:13px;">${c}</strong>
       <div class="row">
         <button type="button" onclick="renameWorkCategory(${idx})" class="btn-sm" title="Переименовать">✏️</button>
@@ -419,13 +441,20 @@ function openCategoriesModal() {
       </div>
     </div>`).join('');
 
-  openModal(`<h3>📁 Категории прайс-листа</h3>
-    <div class="row" style="margin-bottom:8px;">
-      <input id="new-cat-name" placeholder="Новая категория (напр. Автоматика)" style="margin:0;">
+  openModal(`<h3>⚙️ Настройки прайс-листа</h3>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-bottom:10px;font-size:12px;">
+      <strong style="display:block;margin-bottom:6px;color:#334155;">💰 Отображаемые уровни цен для заказчика:</strong>
+      <label style="display:block;margin:4px 0;"><input type="checkbox" ${cfg.cash ? 'checked' : ''} onchange="togglePriceTier('cash', this.checked)" style="width:auto;margin-right:6px;">💵 Наличный расчёт</label>
+      <label style="display:block;margin:4px 0;"><input type="checkbox" ${cfg.no_vat ? 'checked' : ''} onchange="togglePriceTier('no_vat', this.checked)" style="width:auto;margin-right:6px;">🏦 Безнал без НДС</label>
+      <label style="display:block;margin:4px 0;"><input type="checkbox" ${cfg.vat ? 'checked' : ''} onchange="togglePriceTier('vat', this.checked)" style="width:auto;margin-right:6px;">🧾 Безнал с НДС</label>
+    </div>
+    <strong style="font-size:12px;color:#334155;display:block;margin-bottom:4px;">📁 Категории прайс-листа:</strong>
+    <div class="row" style="margin-bottom:6px;">
+      <input id="new-cat-name" placeholder="Новая категория" style="margin:0;">
       <button type="button" onclick="addWorkCategory()" class="btn-sm btn-green" style="width:auto;padding:10px 14px;margin:0;">+</button>
     </div>
-    <div style="max-height:50vh;overflow-y:auto;">${rows}</div>
-    <button type="button" onclick="closeModal()" class="btn-dark" style="margin-top:10px;">Закрыть</button>`);
+    <div style="max-height:32vh;overflow-y:auto;margin-bottom:8px;">${rows}</div>
+    <button type="button" onclick="closeModal()" class="btn-dark">Готово</button>`);
 }
 
 function addWorkCategory() {
@@ -434,7 +463,7 @@ function addWorkCategory() {
   const cats = getWorkCategories();
   if (!cats.includes(name)) cats.push(name);
   saveWorkCategories(cats);
-  openCategoriesModal();
+  openPriceSettingsModal();
   renderRefPriceList();
 }
 
@@ -451,22 +480,21 @@ async function renameWorkCategory(idx) {
     await api('work_types?id=eq.' + w.id, 'PATCH', { category: newName });
   }
   await refresh();
-  openCategoriesModal();
+  openPriceSettingsModal();
 }
 
 async function deleteWorkCategory(idx) {
   const cats = getWorkCategories();
   const catName = cats.at(idx);
   if (!catName || catName === 'Общие работы') return;
-  if (!confirm(`Удалить категорию «${catName}»? Позиции из неё перенесутся в «Общие работы».`)) return;
-  const nextCats = cats.filter((_, i) => i !== idx);
-  saveWorkCategories(nextCats);
+  if (!confirm(`Удалить категорию «${catName}»? Позиции перенесутся в «Общие работы».`)) return;
+  saveWorkCategories(cats.filter((_, i) => i !== idx));
   const affected = wTypes.filter(w => w.category === catName);
   for (const w of affected) {
     await api('work_types?id=eq.' + w.id, 'PATCH', { category: 'Общие работы' });
   }
   await refresh();
-  openCategoriesModal();
+  openPriceSettingsModal();
 }
 
 function sortWorkTypes(list) {

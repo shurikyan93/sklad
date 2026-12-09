@@ -10,6 +10,20 @@ function fmtDate(d) {
   const m = String(d).match(/(\d{4})-(\d{2})-(\d{2})/);
   return m ? `${m[3]}-${m[2]}-${m[1]}` : String(d);
 }
+async function forceAppUpdate() {
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (const r of regs) await r.unregister();
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      for (const k of keys) await caches.delete(k);
+    }
+  } catch (e) {}
+  const baseUrl = window.location.href.split('?')[0];
+  window.location.replace(baseUrl + '?v=' + Date.now());
+}
 
 function getAllUnits() {
   const base = ['шт', 'м', 'кв.м', 'уп', 'компл', 'рул', 'бухт', 'точка', 'услуга', 'выезд', 'час', 'пролет', 'кг', 'л'];
@@ -220,9 +234,10 @@ const isAdmin = user.role === 'admin', isForeman = user.role === 'foreman', isWo
 
 const roleEl = document.getElementById('hub-role');
 if (roleEl) {
+  const updBtn = `<span onclick="forceAppUpdate()" style="cursor:pointer;text-decoration:underline;color:#94a3b8;margin-left:6px;" title="Обновить приложение">🔄 Обновить</span>`;
   roleEl.innerHTML = isAdmin
-    ? `${user.job_title || roleName(user.role)} · <span onclick="openFeaturesModal()" style="cursor:pointer;text-decoration:underline;color:#38bdf8;">⚙️ Настройки</span>`
-    : (user.job_title || roleName(user.role));
+    ? `${user.job_title || roleName(user.role)} · <span onclick="openFeaturesModal()" style="cursor:pointer;text-decoration:underline;color:#38bdf8;">⚙️ Настройки</span> · ${updBtn}`
+    : `${user.job_title || roleName(user.role)} · ${updBtn}`;
 }
 
 document.getElementById('hub-tools-btn')?.classList.toggle('hidden', uPerms.tools === false || !feat.tools);

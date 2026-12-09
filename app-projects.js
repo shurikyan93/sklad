@@ -90,17 +90,49 @@ if (st === 'done') badges.push(`<span class="badge ${profitObj >= 0 ? 'stock' : 
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Объектов не найдено</div>');
 }
 
+function getObjPriceTier(oid) {
+  const o = objs.find(x => Number(x.id) === Number(oid));
+  if (!o) return 'cash';
+  const m = String(o.address || '').match(/\[(cash|no_vat|vat)\]/);
+  return m ? m[1] : 'cash';
+}
+
+function cleanObjAddress(addr) {
+  return String(addr || '').replace(/\s*\[(cash|no_vat|vat)\]/g, '').trim();
+}
+
+function getTierLabel(tier) {
+  return tier === 'vat' ? '🧾 Безнал с НДС' : tier === 'no_vat' ? '🏦 Безнал без НДС' : '💵 Наличный расчёт';
+}
+
+function getWorkPriceForObj(w, oid) {
+  if (!w) return 0;
+  const tier = getObjPriceTier(oid);
+  const ex = typeof getWorkExtraPrices === 'function' ? getWorkExtraPrices(w) : {};
+  if (tier === 'vat') return Number(ex.vat || w.client_rate || 0);
+  if (tier === 'no_vat') return Number(ex.no_vat || w.client_rate || 0);
+  return Number(w.client_rate || 0);
+}
+
 function openAddObjModal() {
   openModal(`<h3>🏗️ Новый объект</h3>
     <input id="new-obj-name" placeholder="Название объекта (напр. ЖК Солнечный)">
     <input id="new-obj-addr" placeholder="Адрес объекта (улица, дом)">
+    <label style="font-size:12px;color:#64748b;">Форма расчёта с заказчиком (уровень цен):</label>
+    <select id="new-obj-tier">
+      <option value="cash">💵 Наличный расчёт</option>
+      <option value="no_vat">🏦 Безнал без НДС</option>
+      <option value="vat">🧾 Безнал с НДС</option>
+    </select>
     <div class="row"><button onclick="createNewObj()" class="btn-green">Создать</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
 async function createNewObj() {
   const name = document.getElementById('new-obj-name').value.trim();
-  const address = document.getElementById('new-obj-addr').value.trim();
+  const rawAddr = document.getElementById('new-obj-addr').value.trim();
+  const tier = document.getElementById('new-obj-tier')?.value || 'cash';
   if (!name) return alert('Укажите название объекта');
+  const address = tier !== 'cash' ? `${rawAddr} [${tier}]`.trim() : rawAddr;
   await api('objects', 'POST', { name, address, is_active: true });
   closeModal();
   await refresh();
@@ -109,18 +141,27 @@ async function createNewObj() {
 function editObjModal(id) {
   const o = objs.find(x => Number(x.id) === Number(id));
   if (!o) return;
+  const curTier = getObjPriceTier(id);
   const canDel = user && (user.role === 'admin' || user.role === 'foreman');
   openModal(`<h3>✏️ Редактировать объект</h3>
     <input id="ed-o-name" value="${o.name}" placeholder="Название объекта">
-    <input id="ed-o-addr" value="${o.address || ''}" placeholder="Адрес">
-    <div class="row"><button onclick="(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-dark">Отмена</button></div>
+    <input id="ed-o-addr" value="${cleanObjAddress(o.address)}" placeholder="Адрес">
+    <label style="font-size:12px;color:#64748b;">Форма расчёта с заказчиком (уровень цен):</label>
+    <select id="ed-o-tier">
+      <option value="cash" ${curTier === 'cash' ? 'selected' : ''}>💵 Наличный расчёт</option>
+      <option value="no_vat" ${curTier === 'no_vat' ? 'selected' : ''}>🏦 Безнал без НДС</option>
+      <option value="vat" ${curTier === 'vat' ? 'selected' : ''}>🧾 Безнал с НДС</option>
+    </select>
+    <div class="row"><button onclick="saveObjEdit(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-dark">Отмена</button></div>
     ${canDel ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delObj(${id})" class="btn-red" style="width:100%;">🗑️ Удалить объект целиком</button></div>` : ''}`);
 }
 
 async function saveObjEdit(id) {
   const name = document.getElementById('ed-o-name').value.trim();
-  const address = document.getElementById('ed-o-addr').value.trim();
+  const rawAddr = document.getElementById('ed-o-addr').value.trim();
+  const tier = document.getElementById('ed-o-tier')?.value || 'cash';
   if (!name) return alert('Укажите название объекта');
+  const address = tier !== 'cash' ? `${rawAddr} [${tier}]`.trim() : rawAddr;
   await api(`objects?id=eq.${id}`, 'PATCH', { name, address });
   closeModal();
   await refresh();
@@ -260,7 +301,8 @@ function openObj(oid) {
   box.innerHTML = `<div class="card">
     <div style="margin-bottom:8px;">
       <h3 style="margin:0 0 2px;font-size:17px;line-height:1.25;">${o.name}</h3>
-      <small style="color:#64748b;display:block;">${o.address || 'Адрес не указан'}</small>
+      <small style="color:#64748b;display:block;">${cleanObjAddress(o.address) || 'Адрес не указан'} · <span class="badge stock" style="font-size:10px;">${getTierLabel(getObjPriceTier(o.id))}</span>
+</small>
     </div>
     <div class="row" style="gap:6px;flex-wrap:wrap;">
       ${!isWorker ? `<button onclick="copyClientLink(${o.id})" class="btn-sm btn-purple" style="padding:7px 11px;" title="Ссылка для заказчика">🔗</button>` : ''}
@@ -316,17 +358,7 @@ async function delObj(oid) {
   const ob = objs.find(x => Number(x.id) === Number(oid));
   const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
   const stIds = new Set(oStages.map(s => Number(s.id)));
-  if (ob) {
-    const snap = {
-      type: 'obj', deletedAt: Date.now(), title: `Объект: ${ob.name}`, sub: ob.address || '',
-      obj: ob, stages: oStages,
-      items: stageItems.filter(i => stIds.has(Number(i.stage_id))),
-      pays: stagePays.filter(p => Number(p.object_id) === Number(oid) || stIds.has(Number(p.stage_id))),
-      logs: wLogs.filter(w => Number(w.object_id) === Number(oid) || stIds.has(Number(w.stage_id)))
-    };
-    const tr = getDeletedItemsTrash(); tr.unshift(snap);
-    localStorage.setItem('portal_items_trash', JSON.stringify(tr.slice(0, 100)));
-  }
+
   for (const s of oStages) {
     await returnStageMatsToStock(s.id);
     await api('stage_items?stage_id=eq.' + s.id, 'DELETE').catch(() => {});
@@ -338,7 +370,25 @@ async function delObj(oid) {
   await api('object_docs?object_id=eq.' + oid, 'DELETE').catch(() => {});
   await api('object_stages?object_id=eq.' + oid, 'DELETE').catch(() => {});
   await api('tools?object_id=eq.' + oid, 'PATCH', { object_id: 1, status: 'stock', holder_id: null }).catch(() => {});
-  await api('objects?id=eq.' + oid, 'DELETE');
+  await api('logs?object_id=eq.' + oid, 'PATCH', { object_id: 1 }).catch(() => {});
+
+  try {
+    await api('objects?id=eq.' + oid, 'DELETE');
+  } catch (e) {
+    return alert('Не удалось удалить объект из базы: ' + e.message);
+  }
+
+  if (ob) {
+    const snap = {
+      type: 'obj', deletedAt: Date.now(), title: `Объект: ${ob.name}`, sub: cleanObjAddress(ob.address),
+      obj: ob, stages: oStages,
+      items: stageItems.filter(i => stIds.has(Number(i.stage_id))),
+      pays: stagePays.filter(p => Number(p.object_id) === Number(oid) || stIds.has(Number(p.stage_id))),
+      logs: wLogs.filter(w => Number(w.object_id) === Number(oid) || stIds.has(Number(w.stage_id)))
+    };
+    const tr = getDeletedItemsTrash(); tr.unshift(snap);
+    localStorage.setItem('portal_items_trash', JSON.stringify(tr.slice(0, 100)));
+  }
   await refresh();
   backToObjList();
 }
@@ -546,7 +596,7 @@ function renderStageWorkSheet() {
       const val = stageWorkQtyMap[w.id] || '';
       const activeBg = Number(val) > 0 ? 'background:#f0fdf4;' : '';
       const priceCol = user.role !== 'worker'
-        ? `<div style="text-align:right;line-height:1.2;"><strong style="font-size:13px;color:#0f172a;">${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;font-size:10px;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽</small></div>`
+        ? `<div style="text-align:right;line-height:1.2;"><strong style="font-size:13px;color:#0f172a;">${getWorkPriceForObj(w, curObjId).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;font-size:10px;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽</small></div>`
         : `<div style="text-align:right;font-size:12px;font-weight:bold;color:#059669;">${Number(w.rate || 0).toLocaleString('ru-RU')} ₽</div>`;
       return `<div class="list-row" style="padding:6px 2px;gap:8px;${activeBg}">
         <div style="flex:1;min-width:0;font-size:12px;"><strong>${w.name}</strong> <small style="color:#94a3b8;">(${w.unit || 'шт'})</small></div>
@@ -582,7 +632,7 @@ function updateStageWorkSummary() {
     const num = Number(q) || 0;
     if (num > 0) {
       const w = wTypes.find(x => Number(x.id) === Number(id));
-      if (w) { cnt++; zSum += num * Number(w.rate || 0); cSum += num * Number(w.client_rate || 0); }
+      if (w) { cnt++; zSum += num * Number(w.rate || 0); cSum += num * getWorkPriceForObj(w, curObjId); }
     }
   });
   stageCustomWorks.forEach(it => { if (it.qty > 0) { cnt++; zSum += it.qty * it.rate; cSum += it.qty * it.cRate; } });
@@ -622,7 +672,7 @@ async function addStageWorkItem() {
     const qty = Number(q) || 0;
     if (qty > 0) {
       const w = wTypes.find(x => Number(x.id) === Number(id));
-      if (w) items.push({ name: w.name, unit: w.unit || 'шт', qty, rate: Number(w.rate || 0), cRate: Number(w.client_rate || 0) });
+      if (w) items.push({ name: w.name, unit: w.unit || 'шт', qty, rate: Number(w.rate || 0), cRate: getWorkPriceForObj(w, curObjId) });
     }
   });
   stageCustomWorks.forEach(it => { if (it.qty > 0) items.push(it); });
@@ -1455,7 +1505,7 @@ async function submitWorkerWork() {
   const btn = document.getElementById('sw-submit-btn');
   if (btn) { btn.disabled = true; btn.textContent = 'Отправка...'; }
 
-  if (mode === 'shift') {
+    if (mode === 'shift') {
     const daysList = Array.from(shiftSelectedDates).sort();
     if (!daysList.length) {
       if (btn) { btn.disabled = false; btn.textContent = 'Отправить смену на проверку'; }
@@ -1467,7 +1517,7 @@ async function submitWorkerWork() {
     const batchId = 'SHF-' + Date.now();
     await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: 'Смена (оклад за день)', unit: 'смена', qty: daysList.length, rate, total: daysList.length * rate, comment, status: 'pending', batch_id: batchId });
     for (const it of items) {
-      await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: it.name, unit: it.unit, qty: it.qty, cost_price: it.rate, client_price: it.cRate });
+      await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: it.name, unit: it.unit, qty: it.qty, rate: 0, total: 0, comment: 'Объём в рамках оклада', status: 'pending', batch_id: batchId });
     }
     shiftSelectedDates = new Set([new Date().toISOString().slice(0, 10)]);
     workerQtyMap = {};
@@ -2426,15 +2476,14 @@ async function saveOrderBatch(key, isResubmit) {
 
 async function approveOrderBatch(key) {
   const items = getBatchLogs(key);
-  const tag = `[${key}]`;
   for (const w of items) {
     await api(`work_logs?id=eq.${w.id}`, 'PATCH', { status: 'approved' });
     if (w.unit !== 'смена' && w.stage_id) {
       const wt = wTypes.find(x => x.name === w.work_name);
-      const clientPrice = wt ? Number(wt.client_rate || 0) : Number(w.rate || 0);
+      const clientPrice = wt ? getWorkPriceForObj(wt, w.object_id) : Number(w.rate || 0);
       const existing = stageItems.find(i => Number(i.stage_id) === Number(w.stage_id) && i.estimate_type === 'fact' && i.item_kind === 'work' && i.name === w.work_name);
       if (existing) {
-        await api(`stage_items?id=eq.${existing.id}`, 'PATCH', { qty: Number(w.qty || 0), cost_price: Number(w.rate || 0), client_price: clientPrice });
+        await api(`stage_items?id=eq.${existing.id}`, 'PATCH', { qty: Number(existing.qty || 0) + Number(w.qty || 0), cost_price: Number(w.rate || 0), client_price: clientPrice });
       } else {
         await api('stage_items', 'POST', { stage_id: w.stage_id, estimate_type: 'fact', item_kind: 'work', name: w.work_name, unit: w.unit || 'шт', qty: Number(w.qty || 0), cost_price: Number(w.rate || 0), client_price: clientPrice });
       }

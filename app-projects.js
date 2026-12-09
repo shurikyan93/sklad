@@ -2607,14 +2607,14 @@ function pickOhDate(iso) {
   else { ohDateTo = iso; }
   updateOhDateLabel();
   renderOhCal();
-  renderOverheads();
+  s();
 }
 
 function clearOhDates() {
   ohDateFrom = ''; ohDateTo = '';
   updateOhDateLabel();
   renderOhCal();
-  renderOverheads();
+  s();
 }
 
 function renderOhCal() {
@@ -2669,7 +2669,7 @@ function addOhCatFromModal(returnSelId) {
   try { custom = JSON.parse(localStorage.getItem('portal_custom_oh_cats') || '[]'); } catch (e) {}
   if (!custom.includes(clean)) { custom.push(clean); localStorage.setItem('portal_custom_oh_cats', JSON.stringify(custom)); }
   openOhCatsModal(returnSelId);
-  renderOverheads();
+  s();
 }
 
 async function renameOhCat(idx, returnSelId) {
@@ -2711,19 +2711,80 @@ async function delOhCat(idx, returnSelId) {
   openOhCatsModal(returnSelId);
 }
 
-function renderOverheads() {
-  updateOhDateLabel();
-  const from = ohDateFrom, to = ohDateTo || ohDateFrom;
-  const inRange = d => { if (!d) return true; const day = String(d).slice(0, 10); return (!from || day >= from) && (!to || day <= to); };
-  const periodOh = overheads.filter(o => inRange(o.expense_date || o.created_at));
-  const cats = getOverheadCats();
-  const palette = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#e11d48', '#0891b2', '#4f46e5', '#16a34a', '#ea580c', '#475569'];
-  const totals = cats.map(c => periodOh.filter(o => o.category === c).reduce((s, o) => s + Number(o.amount || 0), 0));
-  const maxVal = Math.max(...totals, 1);
-  document.getElementById('oh-chart').innerHTML = cats.map((c, i) => `<div style="margin-bottom:8px;"><div class="row" style="justify-content:space-between;font-size:12px;"><span>${c}</span><strong>${totals[i].toLocaleString('ru-RU')} ₽</strong></div><div class="bar-bg"><div class="bar-fill" style="width:${Math.round((totals[i] / maxVal) * 100)}%;background:${palette[i % palette.length]};"></div></div></div>`).join('');
-  const q = (document.getElementById('oh-search')?.value || '').trim().toLowerCase();
-  const filtered = periodOh.filter(o => !q || (o.category || '').toLowerCase().includes(q) || (o.comment || '').toLowerCase().includes(q));
-  document.getElementById('oh-list').innerHTML = filtered.map(o => `<div class="list-row"><div><strong>${o.category}</strong> · <strong>${Number(o.amount).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${fmtDate(o.expense_date)} ${o.comment ? '· ' + o.comment : ''}</small></div><div class="row"><button onclick="editOverheadModal(${o.id})" class="btn-sm">✏️</button><button onclick="delOverhead(${o.id})" class="btn-sm btn-red">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">Расходов не найдено</div>';
+let openOhMonths = {};
+
+function toggleOhMonth(ym) {
+  openOhMonths[ym] = !openOhMonths[ym];
+  renderOverhead();
+}
+
+function renderOverhead() {
+  const listEl = document.getElementById('oh-list');
+  const sumEl = document.getElementById('oh-summary');
+  if (!listEl || !sumEl) return;
+
+  const curMonth = new Date().toISOString().slice(0, 7);
+  if (openOhMonths[curMonth] === undefined) openOhMonths[curMonth] = true;
+
+  const mNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const fmtYm = ym => {
+    const [y, m] = ym.split('-');
+    return `${mNames[Number(m) - 1] || m} ${y}`;
+  };
+
+  // Сводка по категориям за текущий месяц
+  const curItems = (overheads || []).filter(o => String(o.expense_date || o.created_at || '').startsWith(curMonth));
+  const curTotal = curItems.reduce((s, o) => s + Number(o.amount || 0), 0);
+  const byCat = {};
+  curItems.forEach(o => {
+    const c = o.category || 'Прочее';
+    byCat[c] = (byCat[c] || 0) + Number(o.amount || 0);
+  });
+
+  sumEl.innerHTML = `<div style="font-size:13px;margin-bottom:6px;">За текущий месяц: <strong>${curTotal.toLocaleString('ru-RU')} ₽</strong></div>` +
+    (Object.keys(byCat).length
+      ? Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) =>
+          `<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:1px dashed #e2e8f0;"><span>${c}</span><strong>${v.toLocaleString('ru-RU')} ₽</strong></div>`
+        ).join('')
+      : '<div style="font-size:12px;color:#94a3b8;">В этом месяце расходов пока нет</div>');
+
+  if (!overheads || !overheads.length) {
+    listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;">Список расходов пуст</div>';
+    return;
+  }
+
+  // Группировка по месяцам
+  const groups = {};
+  [...overheads].sort((a, b) => String(b.expense_date || b.created_at || '').localeCompare(String(a.expense_date || a.created_at || ''))).forEach(o => {
+    const ym = String(o.expense_date || o.created_at || '').slice(0, 7) || 'Без даты';
+    if (!groups[ym]) groups[ym] = [];
+    groups[ym].push(o);
+  });
+
+  listEl.innerHTML = Object.entries(groups).map(([ym, arr]) => {
+    const mSum = arr.reduce((s, o) => s + Number(o.amount || 0), 0);
+    const isOpen = !!openOhMonths[ym];
+    const rowsHtml = isOpen ? arr.map(o => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9;">
+        <div style="padding-right:8px;">
+          <div style="font-weight:600;font-size:13px;color:#0f172a;">${o.category || 'Расход'} · <strong>${Number(o.amount || 0).toLocaleString('ru-RU')} ₽</strong></div>
+          <div style="font-size:11px;color:#64748b;">${fmtDate(o.expense_date || o.created_at)}${o.comment ? ' — ' + o.comment : ''}</div>
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          <button type="button" onclick="openOhModal(${o.id})" class="btn-sm" style="width:auto;margin:0;padding:5px 8px;">✏️</button>
+          <button type="button" onclick="delOverhead(${o.id})" class="btn-sm btn-red" style="width:auto;margin:0;padding:5px 8px;">🗑️</button>
+        </div>
+      </div>`).join('') : '';
+
+    return `
+      <div style="border:1px solid #e2e8f0;border-radius:10px;margin-bottom:8px;overflow:hidden;background:#fff;">
+        <div onclick="toggleOhMonth('${ym}')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f8fafc;cursor:pointer;">
+          <strong style="font-size:13px;color:#1e293b;">${isOpen ? '▾' : '▸'} ${fmtYm(ym)} <span style="color:#64748b;font-weight:normal;">(${arr.length})</span></strong>
+          <strong style="font-size:13px;color:#0f172a;">${mSum.toLocaleString('ru-RU')} ₽</strong>
+        </div>
+        ${isOpen ? `<div style="padding:0 12px;">${rowsHtml}</div>` : ''}
+      </div>`;
+  }).join('');
 }
 
 function openAddOverheadModal() {
@@ -2944,6 +3005,13 @@ function parseRecLog(l) {
   return { id: l.id, empId: l.employee_id, objId: l.object_id, date: String(l.created_at || '').slice(0, 10), st, sum, qty, unit, target, sid, docId, desc };
 }
 
+let openRecMonths = {};
+
+function toggleRecMonth(ym) {
+  openRecMonths[ym] = !openRecMonths[ym];
+  renderReceiptsTab();
+}
+
 function renderReceiptsTab() {
   const box = document.getElementById('s-sec-receipts');
   if (!box) return;
@@ -2951,43 +3019,133 @@ function renderReceiptsTab() {
   const all = (tLogs || []).filter(l => l.action === 'Подотчётный чек').map(parseRecLog);
   const myItems = isStaff ? all : all.filter(x => Number(x.empId) === Number(user.id));
 
-  const tgtNames = { stage: '🏗️ В этап', stock: '📦 На склад', tool: '🧰 Инструмент', overhead: '⛽ Накладные' };
-  const stBadges = { 'ОЖИДАЕТ': '<span class="badge wait_pay">На проверке</span>', 'УТВЕРЖДЁН': '<span class="badge repair">Долг работнику</span>', 'ПРОРАБ': '<span class="badge work">К возмещению</span>', 'ВОЗМЕЩЕНО': '<span class="badge stock">Закрыто</span>' };
+  const curMonth = new Date().toISOString().slice(0, 7);
+  if (openRecMonths[curMonth] === undefined) openRecMonths[curMonth] = true;
 
-  const rowsHtml = myItems.map(r => {
-    const emp = emps.find(e => Number(e.id) === Number(r.empId));
-    const ob = objs.find(o => Number(o.id) === Number(r.objId));
-    const photoBtn = r.docId ? `<button type="button" onclick="viewDocPhoto(${r.docId})" class="btn-sm btn-dark" style="padding:4px 8px;">🖼️</button>` : '';
-    let actBtns = '';
-    if (isStaff) {
-      if (r.st === 'ОЖИДАЕТ') {
-        actBtns = `<button type="button" onclick="approveReceiptLog(${r.id})" class="btn-sm btn-green" style="padding:4px 8px;">✓ Принять</button><button type="button" onclick="delReceiptLog(${r.id})" class="btn-sm btn-red" style="padding:4px 8px;">✕ Отклонить</button>`;
-      } else if (r.st === 'УТВЕРЖДЁН') {
-        actBtns = `<button type="button" onclick="compensateWorkerReceipt(${r.id})" class="btn-sm btn-amber" style="padding:4px 8px;">💸 Возместить</button><button type="button" onclick="delReceiptLog(${r.id})" class="btn-sm btn-red" style="padding:4px 8px;">✕ Отклонить</button>`;
-      } else if (r.st === 'ПРОРАБ') {
-        actBtns = `<button type="button" onclick="closeSingleBossReceipt(${r.id})" class="btn-sm btn-green" style="padding:4px 8px;">💸 Возместить</button>`;
-      }
-    } else if (r.st === 'ОЖИДАЕТ') {
-      actBtns = `<button type="button" onclick="delReceiptLog(${r.id})" class="btn-sm btn-red" style="padding:4px 8px;">✕</button>`;
-    }
-    return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:5px;">
-      <div class="row" style="justify-content:space-between;">
-        <div><strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong style="color:#0f172a;">${r.sum.toLocaleString('ru-RU')} ₽</strong> ${stBadges[r.st] || ''}<br>
-        <small style="color:#64748b;">${fmtDate(r.date)} · ${tgtNames[r.target] || ''}${ob && ob.id !== 1 ? ' (' + ob.name + ')' : ''}</small></div>
-        <div class="row" style="gap:4px;">${photoBtn}</div>
-      </div>
-      ${r.desc ? `<div style="font-size:12px;color:#334155;">💬 ${r.desc}</div>` : ''}
-      ${actBtns ? `<div class="row" style="gap:6px;margin-top:2px;">${actBtns}</div>` : ''}
-    </div>`;
-  }).join('') || '<div style="text-align:center;color:#94a3b8;font-size:12px;padding:12px;">Чеков пока нет</div>';
+  const mNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const fmtYm = ym => {
+    const [y, m] = ym.split('-');
+    return `${mNames[Number(m) - 1] || m} ${y}`;
+  };
+
+  const tgtNames = { stage: '🏗️ В этап', stock: '📦 На склад', tool: '🧰 Инструмент', overhead: '⛽ Накладные' };
+  const stBadges = {
+    'ОЖИДАЕТ': '<span class="badge wait_pay">На проверке</span>',
+    'УТВЕРЖДЁН': '<span class="badge repair">Долг работнику</span>',
+    'ПРОРАБ': '<span class="badge work">К возмещению</span>',
+    'ВОЗМЕЩЕНО': '<span class="badge stock">Закрыто</span>'
+  };
+
+  let bodyHtml = '';
+  if (!myItems.length) {
+    bodyHtml = '<div style="text-align:center;color:#94a3b8;font-size:12px;padding:12px;">Чеков пока нет</div>';
+  } else {
+    const groups = {};
+    [...myItems].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || Number(b.id) - Number(a.id)).forEach(r => {
+      const ym = String(r.date || '').slice(0, 7) || 'Без даты';
+      if (!groups[ym]) groups[ym] = [];
+      groups[ym].push(r);
+    });
+
+    bodyHtml = Object.entries(groups).map(([ym, arr]) => {
+      const mSum = arr.reduce((s, r) => s + Number(r.sum || 0), 0);
+      const isOpen = !!openRecMonths[ym];
+
+      const rowsHtml = isOpen ? arr.map(r => {
+        const emp = emps.find(e => Number(e.id) === Number(r.empId));
+        const ob = objs.find(o => Number(o.id) === Number(r.objId));
+        const photoBtn = r.docId ? `<button type="button" onclick="viewDocPhoto(${r.docId})" class="btn-sm btn-dark" style="width:auto;margin:0;padding:4px 8px;" title="Фото чека">🖼️</button>` : '';
+        const canEditDel = isStaff || r.st === 'ОЖИДАЕТ';
+        const editDelBtns = canEditDel
+          ? `<button type="button" onclick="editReceiptLog(${r.id})" class="btn-sm" style="width:auto;margin:0;padding:4px 8px;" title="Редактировать">✏️</button>
+             <button type="button" onclick="forceDelReceiptLog(${r.id})" class="btn-sm btn-red" style="width:auto;margin:0;padding:4px 8px;" title="Удалить">🗑️</button>`
+          : '';
+
+        let actBtns = '';
+        if (isStaff) {
+          if (r.st === 'ОЖИДАЕТ') {
+            actBtns = `<button type="button" onclick="approveReceiptLog(${r.id})" class="btn-sm btn-green" style="padding:4px 8px;">✓ Принять</button>`;
+          } else if (r.st === 'УТВЕРЖДЁН') {
+            actBtns = `<button type="button" onclick="compensateWorkerReceipt(${r.id})" class="btn-sm btn-amber" style="padding:4px 8px;">💸 Возместить</button>`;
+          } else if (r.st === 'ПРОРАБ') {
+            actBtns = `<button type="button" onclick="closeSingleBossReceipt(${r.id})" class="btn-sm btn-green" style="padding:4px 8px;">💸 Возместить</button>`;
+          }
+        }
+
+        return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:5px;padding:8px 0;">
+          <div class="row" style="justify-content:space-between;align-items:flex-start;">
+            <div style="padding-right:6px;">
+              <strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong style="color:#0f172a;">${r.sum.toLocaleString('ru-RU')} ₽</strong> ${stBadges[r.st] || ''}<br>
+              <small style="color:#64748b;">${fmtDate(r.date)} · ${tgtNames[r.target] || ''}${ob && ob.id !== 1 ? ' (' + ob.name + ')' : ''}</small>
+            </div>
+            <div class="row" style="gap:4px;flex-shrink:0;">${photoBtn}${editDelBtns}</div>
+          </div>
+          ${r.desc ? `<div style="font-size:12px;color:#334155;">💬 ${r.desc}</div>` : ''}
+          ${actBtns ? `<div class="row" style="gap:6px;margin-top:2px;">${actBtns}</div>` : ''}
+        </div>`;
+      }).join('') : '';
+
+      return `
+        <div style="border:1px solid #e2e8f0;border-radius:10px;margin-bottom:8px;overflow:hidden;background:#fff;">
+          <div onclick="toggleRecMonth('${ym}')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f8fafc;cursor:pointer;">
+            <strong style="font-size:13px;color:#1e293b;">${isOpen ? '▾' : '▸'} ${fmtYm(ym)} <span style="color:#64748b;font-weight:normal;">(${arr.length})</span></strong>
+            <strong style="font-size:13px;color:#0f172a;">${mSum.toLocaleString('ru-RU')} ₽</strong>
+          </div>
+          ${isOpen ? `<div style="padding:0 12px;">${rowsHtml}</div>` : ''}
+        </div>`;
+    }).join('');
+  }
 
   box.innerHTML = `<div class="card">
-    <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px;">
       <h3 style="margin:0;">🧾 Реестр чеков (${myItems.length})</h3>
-      <button type="button" onclick="openSubmitReceiptModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Подать чек</button>
+      <button type="button" onclick="openSubmitReceiptModal()" style="width:34px;height:34px;border-radius:50%;background:#16a34a;color:#fff;border:none;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px rgba(22,163,74,.3);" title="Добавить чек">+</button>
     </div>
-    ${rowsHtml}
+    ${bodyHtml}
   </div>`;
+}
+
+async function editReceiptLog(id) {
+  const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));
+  if (!rawLog) return;
+  const r = parseRecLog(rawLog);
+
+  const newSumStr = prompt('Сумма чека (₽):', String(r.sum));
+  if (newSumStr === null) return;
+  const newSum = Number(String(newSumStr).replace(',', '.'));
+  if (!newSum || newSum <= 0) return alert('Укажите корректную сумму');
+
+  const newDesc = prompt('Описание / наименование по чеку:', r.desc || '');
+  if (newDesc === null) return;
+
+  const newDate = prompt('Дата чека (ГГГГ-ММ-ДД):', r.date);
+  if (newDate === null) return;
+
+  const metaParts = [
+    `SUM:${newSum}`,
+    `QTY:${r.qty}`,
+    `UNIT:${r.unit}`,
+    `TGT:${r.target}`,
+    r.sid ? `SID:${r.sid}` : '',
+    r.docId ? `DOC:${r.docId}` : ''
+  ].filter(Boolean).join(' | ');
+
+  const updatedComment = `[${r.st}] ${newDesc.trim()} | ${metaParts}`;
+  const patchData = { comment: updatedComment };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) {
+    patchData.created_at = newDate.trim() + 'T12:00:00';
+  }
+
+  await api('logs?id=eq.' + id, 'PATCH', patchData);
+  await refresh();
+  renderReceiptsTab();
+}
+
+async function forceDelReceiptLog(id) {
+  if (!confirm('Удалить этот чек безвозвратно?')) return;
+  await api('logs?id=eq.' + id, 'DELETE');
+  await refresh();
+  renderReceiptsTab();
 }
 
 async function closeSingleBossReceipt(id) {
@@ -2997,6 +3155,7 @@ async function closeSingleBossReceipt(id) {
   await refresh();
   renderReceiptsTab();
 }
+
 function openSubmitReceiptModal() {
   const allObjs = objs.filter(o => o.id !== 1);
   openModal(`<h3>🧾 Подать чек на возмещение</h3>

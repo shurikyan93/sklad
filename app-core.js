@@ -516,15 +516,10 @@ function toggleRefCat(cat) {
 
 function renderRefPriceList() {
   const q = (document.getElementById('ref-wt-search')?.value || '').trim().toLowerCase();
-  const catSel = document.getElementById('ref-wt-cat-filter');
-  const curCat = catSel ? catSel.value : 'all';
-  const cats = getWorkCategories().sort((a, b) => a.localeCompare(b, 'ru'));
-
+  const cfg = getPriceCfg();
   const list = sortWorkTypes(wTypes).filter(w => {
     const wCat = w.category || 'Общие работы';
-    if (curCat !== 'all' && wCat !== curCat) return false;
-    if (q && !w.name.toLowerCase().includes(q) && !wCat.toLowerCase().includes(q) && !(w.unit || '').toLowerCase().includes(q)) return false;
-    return true;
+    return !q || w.name.toLowerCase().includes(q) || wCat.toLowerCase().includes(q) || (w.unit || '').toLowerCase().includes(q);
   });
 
   const groups = {};
@@ -536,19 +531,26 @@ function renderRefPriceList() {
 
   const rowsHtml = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'ru')).map(c => {
     const items = groups[c];
-    const isOpen = q.length > 0 || curCat !== 'all' || openRefCats.has(c);
+    const isOpen = q.length > 0 || openRefCats.has(c);
     const safeCat = c.replace(/'/g, "\\'");
-    const body = isOpen ? items.map(w => `<div class="list-row" style="padding:7px 4px;gap:8px;border-bottom:1px solid #f1f5f9;">
-      <div style="flex:1;min-width:0;font-size:13px;"><strong>${w.name}</strong> <small style="color:#94a3b8;">(${w.unit || 'шт'})</small></div>
-      <div style="text-align:right;line-height:1.2;">
-        <strong style="font-size:13px;color:#0f172a;">${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong><br>
-        <small style="color:#059669;font-size:11px;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽</small>
-      </div>
-      <div class="row" style="gap:4px;">
-        <button onclick="editWorkTypeModal(${w.id})" class="btn-sm" style="padding:4px 7px;">✏️</button>
-        <button onclick="delWorkType(${w.id})" class="btn-sm btn-red" style="padding:4px 7px;">✕</button>
-      </div>
-    </div>`).join('') : '';
+    const body = isOpen ? items.map(w => {
+      const ex = getWorkExtraPrices(w);
+      const pLines = [];
+      if (cfg.cash) pLines.push(`Нал: <strong>${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong>`);
+      if (cfg.no_vat) pLines.push(`Б/НДС: <strong>${Number(ex.no_vat || w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong>`);
+      if (cfg.vat) pLines.push(`С НДС: <strong>${Number(ex.vat || w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong>`);
+      return `<div class="list-row" style="padding:7px 4px;gap:8px;border-bottom:1px solid #f1f5f9;">
+        <div style="flex:1;min-width:0;font-size:13px;"><strong>${w.name}</strong> <small style="color:#94a3b8;">(${w.unit || 'шт'})</small></div>
+        <div style="text-align:right;line-height:1.25;font-size:12px;">
+          ${pLines.join('<br>')}
+          <div style="color:#059669;font-size:11px;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽</div>
+        </div>
+        <div class="row" style="gap:4px;">
+          <button onclick="editWorkTypeModal(${w.id})" class="btn-sm" style="padding:4px 7px;">✏️</button>
+          <button onclick="delWorkType(${w.id})" class="btn-sm btn-red" style="padding:4px 7px;">✕</button>
+        </div>
+      </div>`;
+    }).join('') : '';
 
     return `<div style="margin-top:6px;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff;">
       <div onclick="toggleRefCat('${safeCat}')" style="cursor:pointer;background:#f8fafc;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:bold;color:#1e293b;">
@@ -559,14 +561,7 @@ function renderRefPriceList() {
     </div>`;
   }).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Ничего не найдено</div>';
 
-  document.getElementById('ref-wt-list').innerHTML =
-    `<div class="row" style="gap:6px;margin-bottom:6px;">
-      <select id="ref-wt-cat-filter" onchange="renderRefPriceList()" style="flex:1;margin:0;padding:7px;font-size:12px;">
-        <option value="all">Все категории (${wTypes.length})</option>
-        ${cats.map(c => `<option value="${c}" ${c === curCat ? 'selected' : ''}>${c}</option>`).join('')}
-      </select>
-      <button type="button" onclick="openCategoriesModal()" class="btn-sm btn-dark" style="width:auto;margin:0;white-space:nowrap;">📁 Категории (${cats.length})</button>
-    </div>` + rowsHtml;
+  document.getElementById('ref-wt-list').innerHTML = rowsHtml;
 }
 
 function onEmpRoleFormChange(prefix) {

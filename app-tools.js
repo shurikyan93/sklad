@@ -367,15 +367,24 @@ function openConsCard(id) {
   const isStaff = user.role === 'admin' || user.role === 'foreman';
   openModal(`
     <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong>${c.name}</strong><button onclick="closeModal()" class="btn-sm" style="background:#e2e8f0;color:#000;">✕</button></div>
-    <p style="font-size:13px;color:#64748b;margin-bottom:10px;">Остаток на складе: <strong>${c.qty} ${c.unit || 'шт'}</strong></p>
-    <input id="cs-qty" type="number" step="any" value="1">
-    <select id="cs-obj" onchange="onConsObjChange()">${objOpt}</select>
-    <select id="cs-stage"></select>
-    <button onclick="consTake(${id})" class="btn-green">Переместить / списать на объект</button>
-    ${isStaff ? `<div class="row" style="margin-top:8px;">
-      <button onclick="consAddQty(${id})" class="btn-amber" style="flex:1;">+ Пополнить</button>
-      <button onclick="editConsModal(${id})" class="btn-dark btn-sm">✏️</button>
-      <button onclick="consDel(${id})" class="btn-red btn-sm">🗑️</button>
+    <p style="font-size:13px;color:#64748b;margin-bottom:8px;">Остаток на складе: <strong>${c.qty} ${c.unit || 'шт'}</strong></p>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-bottom:8px;">
+      <strong style="font-size:12px;color:#1e293b;display:block;margin-bottom:4px;">📤 Списать на объект:</strong>
+      <input id="cs-qty" type="number" step="any" value="1" placeholder="Сколько списать">
+      <select id="cs-obj" onchange="onConsObjChange()">${objOpt}</select>
+      <select id="cs-stage"></select>
+      <button onclick="consTake(${id})" class="btn-green" style="margin:0;">Списать на объект</button>
+    </div>
+    ${isStaff ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px;margin-bottom:8px;">
+      <strong style="font-size:12px;color:#92400e;display:block;margin-bottom:4px;">📥 Пополнить остаток на складе:</strong>
+      <div class="row" style="gap:6px;">
+        <input id="cs-add-qty" type="number" step="any" placeholder="+ Кол-во (${c.unit || 'шт'})" style="margin:0;flex:1;">
+        <button onclick="consAddQty(${id})" class="btn-amber" style="width:auto;margin:0;padding:10px 14px;">+ Пополнить</button>
+      </div>
+    </div>
+    <div class="row">
+      <button onclick="editConsModal(${id})" class="btn-dark btn-sm" style="flex:1;">✏️ Редактировать</button>
+      <button onclick="consDel(${id})" class="btn-red btn-sm" style="flex:1;">🗑️ Удалить</button>
     </div>` : ''}
   `);
   onConsObjChange();
@@ -387,8 +396,12 @@ function editConsModal(id) {
   openModal(`
     <h3>✏️ Редактировать материал</h3>
     <input id="ed-c-name" value="${c.name}">
-    <div class="row"><input id="ed-c-qty" type="number" step="any" value="${c.qty}" placeholder="Кол-во"><input id="ed-c-unit" value="${c.unit || 'шт'}" placeholder="Ед."></div>
-    <input id="ed-c-price" type="number" step="any" value="${c.price || ''}" placeholder="Цена за 1 ед., ₽">
+    <div class="row" style="gap:6px;">
+      <input id="ed-c-qty" type="number" step="any" value="${c.qty}" placeholder="Кол-во" style="margin:0;flex:1;">
+      <select id="ed-c-unit" style="margin:0;width:95px;">${renderUnitOptions(c.unit || 'шт')}</select>
+      <button type="button" onclick="addNewUnitPrompt('ed-c-unit')" class="btn-sm btn-dark" style="margin:0;padding:10px 12px;" title="Добавить свою ед. изм.">+</button>
+    </div>
+    <input id="ed-c-price" type="number" step="any" value="${c.price || ''}" placeholder="Цена за 1 ед., ₽" style="margin-top:8px;">
     <div class="row"><button onclick="saveCons(${id})" class="btn-green">Сохранить</button><button onclick="openConsCard(${id})" class="btn-red">Отмена</button></div>
   `);
 }
@@ -423,8 +436,9 @@ async function consTake(id) {
 }
 
 async function consAddQty(id) {
-  const c = cons.find(x => x.id === id), val = Number(document.getElementById('cs-qty').value);
-  if (val <= 0) return;
+  const c = cons.find(x => x.id === id);
+  const val = Number(document.getElementById('cs-add-qty')?.value || 0);
+  if (val <= 0) return alert('Укажите количество для пополнения');
   await api('consumables?id=eq.' + id, 'PATCH', { qty: Number(c.qty) + val });
   await api('logs', 'POST', { employee_id: user.id, action: `Пополнил склад: ${c.name}`, object_id: 1, comment: `+${val} ${c.unit || 'шт'}`, created_at: new Date().toISOString() });
   closeModal(); await refresh();
@@ -881,7 +895,7 @@ function openSupplyBuyModal(id) {
     <input id="sb-name" value="${cleanName}" placeholder="Точное наименование по чеку">
     <div class="row" style="gap:6px;">
       <input id="sb-qty" type="number" step="any" value="1" placeholder="Кол-во" style="margin:0;flex:1;">
-      ${!isTool ? `<select id="sb-unit" style="margin:0;width:85px;">${unitOpts}</select>` : ''}
+      ${!isTool ? `<select id="sb-unit" style="margin:0;width:85px;">${renderUnitOptions('шт')}</select><button type="button" onclick="addNewUnitPrompt('sb-unit')" class="btn-sm btn-dark" style="margin:0;padding:10px 10px;" title="Добавить ед. изм.">+</button>` : ''}
       <input id="sb-price" type="number" step="any" placeholder="Цена за 1 ед., ₽" style="margin:0;flex:1;">
     </div>
     ${stageSel}

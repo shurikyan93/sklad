@@ -2103,7 +2103,7 @@ document.getElementById('s-approve-box').classList.toggle('hidden', !canApprove)
       if (debt > 0) totalDebt += debt;
       return `<div class="list-row" style="gap:8px;"><div onclick="openPayModal(${e.id})" style="flex:1;min-width:0;cursor:pointer;"><strong>${e.name}</strong><br><small style="color:#64748b;">Начислено: ${earned.toLocaleString('ru-RU')} ₽ · Выплачено: ${paid.toLocaleString('ru-RU')} ₽</small></div><div class="row" style="gap:6px;"><strong onclick="openPayModal(${e.id})" style="cursor:pointer;color:${debt > 0 ? '#e11d48' : '#059669'};">${debt.toLocaleString('ru-RU')} ₽</strong><button type="button" onclick="openEmpStatementModal(${e.id})" class="btn-sm btn-dark" style="padding:4px 8px;margin:0;" title="Выписка движений за период">📄</button></div></div>`;
     }).join('');
-    **document.getElementById('s-total-debt').textContent = `${totalDebt.toLocaleString('ru-RU')} ₽`;`**
+    document.getElementById('s-total-debt').textContent = `${totalDebt.toLocaleString('ru-RU')} ₽`;
   }
 
   const filterSel = document.getElementById('sp-filter-emp');

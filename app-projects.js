@@ -2103,7 +2103,7 @@ document.getElementById('s-approve-box').classList.toggle('hidden', !canApprove)
       if (debt > 0) totalDebt += debt;
       return `<div class="list-row" style="gap:8px;"><div onclick="openPayModal(${e.id})" style="flex:1;min-width:0;cursor:pointer;"><strong>${e.name}</strong><br><small style="color:#64748b;">Начислено: ${earned.toLocaleString('ru-RU')} ₽ · Выплачено: ${paid.toLocaleString('ru-RU')} ₽</small></div><div class="row" style="gap:6px;"><strong onclick="openPayModal(${e.id})" style="cursor:pointer;color:${debt > 0 ? '#e11d48' : '#059669'};">${debt.toLocaleString('ru-RU')} ₽</strong><button type="button" onclick="openEmpStatementModal(${e.id})" class="btn-sm btn-dark" style="padding:4px 8px;margin:0;" title="Выписка движений за период">📄</button></div></div>`;
     }).join('');
-    document.getElementById('s-total-debt').textContent = `Итого: ${totalDebt.toLocaleString('ru-RU')} ₽`;
+    **document.getElementById('s-total-debt').textContent = `${totalDebt.toLocaleString('ru-RU')} ₽`;`**
   }
 
   const filterSel = document.getElementById('sp-filter-emp');
@@ -2132,7 +2132,7 @@ document.getElementById('s-approve-box').classList.toggle('hidden', !canApprove)
     const isOpen = idxM++ === 0 ? 'open' : '';
     const rowsHtml = list.map(p => {
       const e = emps.find(x => Number(x.id) === Number(p.employee_id));
-      return `<div class="list-row" style="padding:6px 2px;"><div><strong>${isWorker ? '' : (e ? e.name + ' · ' : '')}${Number(p.amount || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${p.pay_date || new Date(p.created_at).toLocaleDateString('ru-RU')}${p.comment ? ' · ' + p.comment : ''}</small></div>${isAdmin ? `<div class="row"><button onclick="editPayModal(${p.id})" class="btn-sm">✏️</button><button onclick="delPay(${p.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`;
+      return `<div class="list-row" style="padding:6px 2px;"><div><strong>${isWorker ? '' : (e ? e.name + ' · ' : '')}${Number(p.amount || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${fmtDate(p.pay_date || p.created_at)}${p.comment ? ' · ' + p.comment : ''}</small></div>${isAdmin ? `<div class="row"><button onclick="editPayModal(${p.id})" class="btn-sm">✏️</button><button onclick="delPay(${p.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`;
     }).join('');
     return `<details ${isOpen} style="border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px;margin-bottom:6px;background:#f8fafc;">
       <summary style="cursor:pointer;font-size:13px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;">
@@ -2935,11 +2935,13 @@ function parseRecLog(l) {
   const raw = String(l.comment || '');
   const st = (raw.match(/^\[(ОЖИДАЕТ|УТВЕРЖДЁН|ПРОРАБ|ВОЗМЕЩЕНО)\]/) || [])[1] || 'ОЖИДАЕТ';
   const sum = Number((raw.match(/SUM:([0-9.]+)/) || [])[1]) || 0;
+  const qty = Number((raw.match(/QTY:([0-9.]+)/) || [])[1]) || 1;
+  const unit = (raw.match(/UNIT:([^\s|]+)/) || [])[1] || 'шт';
   const target = (raw.match(/TGT:([^\s|]+)/) || [])[1] || 'overhead';
   const sid = Number((raw.match(/SID:(\d+)/) || [])[1]) || 0;
   const docId = Number((raw.match(/DOC:(\d+)/) || [])[1]) || 0;
-  const desc = raw.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*\|\s*(SUM|TGT|SID|DOC):[^\s|]+/g, '').trim();
-  return { id: l.id, empId: l.employee_id, objId: l.object_id, date: String(l.created_at || '').slice(0, 10), st, sum, target, sid, docId, desc };
+  const desc = raw.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*\|\s*(SUM|QTY|UNIT|TGT|SID|DOC):[^\s|]+/g, '').trim();
+  return { id: l.id, empId: l.employee_id, objId: l.object_id, date: String(l.created_at || '').slice(0, 10), st, sum, qty, unit, target, sid, docId, desc };
 }
 
 function renderReceiptsTab() {
@@ -2949,56 +2951,52 @@ function renderReceiptsTab() {
   const all = (tLogs || []).filter(l => l.action === 'Подотчётный чек').map(parseRecLog);
   const myItems = isStaff ? all : all.filter(x => Number(x.empId) === Number(user.id));
 
-  const empDebtMap = {};
-  all.filter(x => x.st === 'УТВЕРЖДЁН').forEach(x => { empDebtMap[x.empId] = (empDebtMap[x.empId] || 0) + x.sum; });
-  const totalWorkersDebt = Object.values(empDebtMap).reduce((a, b) => a + b, 0);
-  const bossDebt = all.filter(x => x.st === 'ПРОРАБ').reduce((a, b) => a + b.sum, 0);
-
-  const summaryHtml = isStaff ? `<div class="card">
-    <h3 style="margin-bottom:6px;">🧾 Сводка по чекам</h3>
-    <div class="list-row"><span>Долг работникам за чеки:</span><strong style="color:${totalWorkersDebt > 0 ? '#e11d48' : '#059669'};">${totalWorkersDebt.toLocaleString('ru-RU')} ₽</strong></div>
-    <div class="list-row"><span>К возмещению мне от руководства:</span><strong style="color:${bossDebt > 0 ? '#d97706' : '#059669'};">${bossDebt.toLocaleString('ru-RU')} ₽</strong></div>
-    ${bossDebt > 0 ? `<button type="button" onclick="closeBossReceiptDebt()" class="btn-sm btn-green" style="width:100%;margin-top:8px;">✅ Руководство возместило мне (${bossDebt.toLocaleString('ru-RU')} ₽)</button>` : ''}
-  </div>` : `<div class="card">
-    <h3 style="margin-bottom:6px;">🧾 Мои чеки на возмещение</h3>
-    <div class="list-row"><span>Ожидает возмещения мне:</span><strong style="color:${(empDebtMap[user.id] || 0) > 0 ? '#e11d48' : '#059669'};">${(empDebtMap[user.id] || 0).toLocaleString('ru-RU')} ₽</strong></div>
-  </div>`;
-
-  const tgtNames = { stage: '🏗️ В этап объекта', stock: '📦 На склад', tool: '🧰 Инструмент', overhead: '⛽ Бензин / накладные' };
-  const stBadges = { 'ОЖИДАЕТ': '<span class="badge wait_pay">На проверке</span>', 'УТВЕРЖДЁН': '<span class="badge repair">Долг работнику</span>', 'ПРОРАБ': '<span class="badge work">Ждёт от руководства</span>', 'ВОЗМЕЩЕНО': '<span class="badge stock">Закрыто</span>' };
+  const tgtNames = { stage: '🏗️ В этап', stock: '📦 На склад', tool: '🧰 Инструмент', overhead: '⛽ Накладные' };
+  const stBadges = { 'ОЖИДАЕТ': '<span class="badge wait_pay">На проверке</span>', 'УТВЕРЖДЁН': '<span class="badge repair">Долг работнику</span>', 'ПРОРАБ': '<span class="badge work">К возмещению</span>', 'ВОЗМЕЩЕНО': '<span class="badge stock">Закрыто</span>' };
 
   const rowsHtml = myItems.map(r => {
     const emp = emps.find(e => Number(e.id) === Number(r.empId));
     const ob = objs.find(o => Number(o.id) === Number(r.objId));
-    const photoBtn = r.docId ? `<button type="button" onclick="viewDocPhoto(${r.docId})" class="btn-sm btn-dark" style="padding:3px 7px;">🖼️ Чек</button>` : '';
+    const photoBtn = r.docId ? `<button type="button" onclick="viewDocPhoto(${r.docId})" class="btn-sm btn-dark" style="padding:4px 8px;">🖼️</button>` : '';
     let actBtns = '';
-    if (isStaff && r.st === 'ОЖИДАЕТ') actBtns = `<button type="button" onclick="approveReceiptLog(${r.id})" class="btn-sm btn-green" style="padding:3px 8px;">✓ Принять</button><button type="button" onclick="delReceiptLog(${r.id})" class="btn-sm btn-red" style="padding:3px 7px;">✕</button>`;
-    else if (isStaff && r.st === 'УТВЕРЖДЁН') actBtns = `<button type="button" onclick="compensateWorkerReceipt(${r.id})" class="btn-sm btn-amber" style="padding:3px 8px;">💸 Возместить</button>`;
-    else if (!isStaff && r.st === 'ОЖИДАЕТ') actBtns = `<button type="button" onclick="delReceiptLog(${r.id})" class="btn-sm btn-red" style="padding:3px 7px;">✕</button>`;
-    return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:4px;">
+    if (isStaff) {
+      if (r.st === 'ОЖИДАЕТ') {
+        actBtns = `<button type="button" onclick="approveReceiptLog(${r.id})" class="btn-sm btn-green" style="padding:4px 8px;">✓ Принять</button><button type="button" onclick="delReceiptLog(${r.id})" class="btn-sm btn-red" style="padding:4px 8px;">✕ Отклонить</button>`;
+      } else if (r.st === 'УТВЕРЖДЁН') {
+        actBtns = `<button type="button" onclick="compensateWorkerReceipt(${r.id})" class="btn-sm btn-amber" style="padding:4px 8px;">💸 Возместить</button><button type="button" onclick="delReceiptLog(${r.id})" class="btn-sm btn-red" style="padding:4px 8px;">✕ Отклонить</button>`;
+      } else if (r.st === 'ПРОРАБ') {
+        actBtns = `<button type="button" onclick="closeSingleBossReceipt(${r.id})" class="btn-sm btn-green" style="padding:4px 8px;">💸 Возместить</button>`;
+      }
+    } else if (r.st === 'ОЖИДАЕТ') {
+      actBtns = `<button type="button" onclick="delReceiptLog(${r.id})" class="btn-sm btn-red" style="padding:4px 8px;">✕</button>`;
+    }
+    return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:5px;">
       <div class="row" style="justify-content:space-between;">
-        <div><strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong style="color:#0f172a;">${r.sum.toLocaleString('ru-RU')} ₽</strong> ${stBadges[r.st] || ''}<br><small style="color:#64748b;">${r.date} · ${tgtNames[r.target] || ''}${ob && ob.id !== 1 ? ' (' + ob.name + ')' : ''}</small></div>
-        <div class="row" style="gap:4px;">${photoBtn}${actBtns}</div>
+        <div><strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong style="color:#0f172a;">${r.sum.toLocaleString('ru-RU')} ₽</strong> ${stBadges[r.st] || ''}<br>
+        <small style="color:#64748b;">${fmtDate(r.date)} · ${tgtNames[r.target] || ''}${ob && ob.id !== 1 ? ' (' + ob.name + ')' : ''}</small></div>
+        <div class="row" style="gap:4px;">${photoBtn}</div>
       </div>
       ${r.desc ? `<div style="font-size:12px;color:#334155;">💬 ${r.desc}</div>` : ''}
+      ${actBtns ? `<div class="row" style="gap:6px;margin-top:2px;">${actBtns}</div>` : ''}
     </div>`;
   }).join('') || '<div style="text-align:center;color:#94a3b8;font-size:12px;padding:12px;">Чеков пока нет</div>';
 
-  box.innerHTML = `${summaryHtml}<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px;"><h4 style="margin:0;">📜 Реестр чеков (${myItems.length})</h4><button type="button" onclick="openSubmitReceiptModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Подать чек</button></div>${rowsHtml}</div>`;
-}
-function onRecTargetChange() {
-  const tgt = document.getElementById('rec-tgt')?.value || 'stage';
-  document.getElementById('rec-obj-box')?.classList.toggle('hidden', tgt !== 'stage');
-  if (tgt === 'stage') {
-    const oid = Number(document.getElementById('rec-obj')?.value || 0);
-    const stSel = document.getElementById('rec-stage');
-    if (stSel) {
-      const list = stages.filter(s => Number(s.object_id) === oid);
-      stSel.innerHTML = list.length ? list.map(s => `<option value="${s.id}">${s.name}</option>`).join('') : '<option value="0">Без этапа</option>';
-    }
-  }
+  box.innerHTML = `<div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+      <h3 style="margin:0;">🧾 Реестр чеков (${myItems.length})</h3>
+      <button type="button" onclick="openSubmitReceiptModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Подать чек</button>
+    </div>
+    ${rowsHtml}
+  </div>`;
 }
 
+async function closeSingleBossReceipt(id) {
+  const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));
+  if (!rawLog) return;
+  await api('logs?id=eq.' + id, 'PATCH', { comment: String(rawLog.comment).replace('[ПРОРАБ]', '[ВОЗМЕЩЕНО]') });
+  await refresh();
+  renderReceiptsTab();
+}
 function openSubmitReceiptModal() {
   const allObjs = objs.filter(o => o.id !== 1);
   openModal(`<h3>🧾 Подать чек на возмещение</h3>
@@ -3012,9 +3010,13 @@ function openSubmitReceiptModal() {
       <select id="rec-obj" onchange="onRecTargetChange()">${allObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}</select>
       <select id="rec-stage"></select>
     </div>
-    <input id="rec-desc" placeholder="Что куплено и кол-во (напр. Кабель 3х2.5 — 50 м)">
-    <input id="rec-sum" type="number" step="any" placeholder="Сумма по чеку, ₽">
-    <div class="row" style="gap:6px;margin-bottom:6px;">
+    <input id="rec-desc" placeholder="Наименование (напр. Кабель ВВГнг 3х2.5)">
+    <div class="row" style="gap:6px;">
+      <input id="rec-qty" type="number" step="any" value="1" placeholder="Кол-во" style="margin:0;flex:1;">
+      <select id="rec-unit" style="margin:0;width:85px;">${typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option>'}</select>
+      <input id="rec-sum" type="number" step="any" placeholder="Сумма чека, ₽" style="margin:0;flex:1.3;">
+    </div>
+    <div class="row" style="gap:6px;margin:8px 0 6px;">
       <label class="btn-sm btn-dark" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">📷 Сфоткать чек<input id="rec-cam" type="file" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('rec-ph-st').textContent='✅ Фото чека выбрано'"></label>
       <label class="btn-sm btn-purple" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">🖼️ Из галереи<input id="rec-gal" type="file" accept="image/*" class="hidden" onchange="document.getElementById('rec-ph-st').textContent='✅ Фото чека выбрано'"></label>
     </div>
@@ -3027,9 +3029,12 @@ async function submitReceiptLog() {
   const tgt = document.getElementById('rec-tgt')?.value || 'stage';
   const oid = tgt === 'stage' ? (Number(document.getElementById('rec-obj')?.value) || 1) : 1;
   const sid = tgt === 'stage' ? (Number(document.getElementById('rec-stage')?.value) || 0) : 0;
-  const desc = document.getElementById('rec-desc')?.value.trim();
+  const rawName = document.getElementById('rec-desc')?.value.trim();
+  const qty = Number(document.getElementById('rec-qty')?.value) || 1;
+  const unit = document.getElementById('rec-unit')?.value || 'шт';
   const sum = Number(document.getElementById('rec-sum')?.value) || 0;
-  if (!desc || sum <= 0) return alert('Укажите что куплено и сумму по чеку');
+  if (!rawName || sum <= 0) return alert('Укажите наименование и сумму по чеку');
+  const desc = `${rawName} (${qty} ${unit})`;
 
   const btn = document.getElementById('btn-rec-send');
   if (btn) { btn.disabled = true; btn.textContent = 'Сохранение...'; }
@@ -3045,28 +3050,32 @@ async function submitReceiptLog() {
 
   const isStaff = user.role === 'admin' || user.role === 'foreman';
   const initSt = isStaff ? 'ПРОРАБ' : 'ОЖИДАЕТ';
-  const comment = `[${initSt}] ${desc} | SUM:${sum} | TGT:${tgt}${sid ? ' | SID:' + sid : ''}${docId ? ' | DOC:' + docId : ''}`;
+  const comment = `[${initSt}] ${desc} | SUM:${sum} | QTY:${qty} | UNIT:${unit} | TGT:${tgt}${sid ? ' | SID:' + sid : ''}${docId ? ' | DOC:' + docId : ''}`;
   await api('logs', 'POST', { employee_id: user.id, object_id: oid, action: 'Подотчётный чек', comment: comment.slice(0, 250), created_at: new Date().toISOString() });
 
-  if (isStaff) await applyReceiptToModule({ objId: oid, sid, tgt, desc, sum });
+  if (isStaff) await applyReceiptToModule({ objId: oid, sid, tgt, desc: rawName, qty, unit, sum });
   closeModal();
   await refresh();
   renderReceiptsTab();
 }
 
 async function applyReceiptToModule(r) {
+  const q = Number(r.qty) || 1;
+  const u = r.unit || 'шт';
+  const unitCost = Math.round((r.sum / q) * 100) / 100;
   if (r.tgt === 'stage' && r.sid > 0) {
     const markup = typeof getMatMarkupPct === 'function' ? getMatMarkupPct() : 20;
-    const clientP = Math.round(r.sum * (1 + markup / 100));
-    await api('stage_items', 'POST', { stage_id: r.sid, estimate_type: 'fact', item_kind: 'mat', name: r.desc, unit: 'компл', qty: 1, cost_price: r.sum, client_price: clientP }).catch(() => {});
+    const clientP = Math.round(unitCost * (1 + markup / 100));
+    await api('stage_items', 'POST', { stage_id: r.sid, estimate_type: 'fact', item_kind: 'mat', name: r.desc, unit: u, qty: q, cost_price: unitCost, client_price: clientP }).catch(() => {});
   } else if (r.tgt === 'overhead') {
-    await api('overhead_expenses', 'POST', { category: 'Бензин/ГСМ', amount: r.sum, expense_date: new Date().toISOString().slice(0, 10), comment: `По чеку: ${r.desc}` }).catch(() => {});
+    await api('overhead_expenses', 'POST', { category: 'Бензин/ГСМ', amount: r.sum, expense_date: new Date().toISOString().slice(0, 10), comment: `По чеку: ${r.desc} (${q} ${u})` }).catch(() => {});
   } else if (r.tgt === 'stock') {
-    await api('consumables', 'POST', { name: r.desc, qty: 1, unit: 'компл', price: r.sum }).catch(() => {});
+    await api('consumables', 'POST', { name: r.desc, qty: q, unit: u, price: unitCost }).catch(() => {});
   } else if (r.tgt === 'tool') {
     await api('tools', 'POST', { name: r.desc, purchase_date: new Date().toISOString().slice(0, 10), price: r.sum, status: 'stock', object_id: 1 }).catch(() => {});
   }
 }
+
 
 async function approveReceiptLog(id) {
   const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));

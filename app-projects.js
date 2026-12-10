@@ -16,6 +16,7 @@ function backToObjList() {
   document.getElementById('p-view-list').classList.remove('hidden');
   document.getElementById('p-view-stages').classList.add('hidden');
   document.getElementById('p-view-stage-detail').classList.add('hidden');
+  document.getElementById('fab-add-stage')?.classList.add('hidden');
   renderProjList();
 }
 
@@ -273,14 +274,16 @@ function openObj(oid) {
   curObjId = oid; stopReceiptCam();
   document.getElementById('p-view-list').classList.add('hidden');
   document.getElementById('p-view-stage-detail').classList.add('hidden');
+  document.getElementById('fab-add-obj')?.classList.add('hidden');
   const box = document.getElementById('p-view-stages');
   box.classList.remove('hidden');
   const o = objs.find(x => Number(x.id) === Number(oid));
   if (!o) return backToObjList();
   const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
   const docs = (typeof objDocs !== 'undefined' ? objDocs : []).filter(d => Number(d.object_id) === Number(oid) && !String(d.title || '').startsWith('[STAGE:'));
-  const isWorker = user.role === 'worker', isAdmin = user.role === 'admin';
+  const isWorker = user.role === 'worker';
   const stNames = { work: 'В работе', wait_pay: 'Ждёт оплаты', done: 'Завершён' };
+  document.getElementById('fab-add-stage')?.classList.toggle('hidden', isWorker);
 
   const openDocItem = d => (!d.url || d.url.startsWith('data:image/'))
     ? `<span onclick="viewDocPhoto(${d.id})" style="color:#2563eb;font-weight:bold;font-size:13px;cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🖼️ ${d.title}</span>`
@@ -289,11 +292,11 @@ function openObj(oid) {
   const docsHtml = `<div class="card">
     <div class="row" style="justify-content:space-between;margin-bottom:${docs.length ? '6px' : '0'};">
       <h4 style="margin:0;">📁 Документы и схемы (${docs.length})</h4>
-      ${!isWorker ? `<button type="button" onclick="openAddDocModal(${o.id})" class="btn-sm btn-green" style="width:auto;margin:0;">+ Добавить</button>` : ''}
+      ${!isWorker ? `<button type="button" onclick="openAddDocModal(${o.id})" class="btn-sm btn-green">+ Добавить</button>` : ''}
     </div>
     ${docs.map(d => `<div class="list-row" style="padding:5px 0;">
       ${openDocItem(d)}
-      ${!isWorker ? `<button type="button" onclick="delObjDoc(${d.id})" class="btn-sm btn-red" style="padding:2px 7px;margin-left:6px;">✕</button>` : ''}
+      ${!isWorker ? `<button type="button" onclick="delObjDoc(${d.id})" class="btn-sm btn-red btn-icon" style="margin-left:6px;" title="Удалить">${TRASH_SVG}</button>` : ''}
     </div>`).join('') || '<div style="font-size:12px;color:#94a3b8;margin-top:4px;">Проекты, схемы щитов и чертежи ещё не прикреплены</div>'}
   </div>`;
 
@@ -306,19 +309,27 @@ function openObj(oid) {
     return `<div class="card" onclick="openStage(${s.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;"><div style="flex:1;min-width:0;"><strong>${s.name}</strong>${sub}</div><span class="badge ${st}" style="flex-shrink:0;">${stNames[st]}</span></div></div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапов пока нет</div>');
 
-   box.innerHTML = `<div class="card">
+  box.innerHTML = `<div class="card">
     <div style="margin-bottom:10px;">
       <h3 style="margin:0 0 3px;font-size:17px;line-height:1.25;">${o.name}</h3>
       <small style="color:#64748b;display:block;">${cleanObjAddress(o.address) || 'Адрес не указан'} · <span class="badge stock" style="font-size:10px;">${getTierLabel(getObjPriceTier(o.id))}</span></small>
     </div>
     <div class="row" style="gap:6px;flex-wrap:nowrap;">
-      ${!isWorker ? `<button type="button" onclick="copyClientLink(${o.id})" class="filter-pill" style="flex:0 0 auto;width:36px;padding:7px 0 !important;" title="Ссылка для заказчика">🔗</button>` : ''}
-      ${!isWorker ? `<button type="button" onclick="editObjModal(${o.id})" class="filter-pill" style="flex:0 0 auto;width:36px;padding:7px 0 !important;" title="Редактировать">✏️</button>` : ''}
-      ${!isWorker ? `<button type="button" onclick="exportObjectActPDF(${o.id})" class="filter-pill" style="flex:0 0 auto;padding:7px 10px !important;" title="Сводный акт по объекту в PDF">📄 Акт</button>` : ''}
-      <button type="button" onclick="backToObjList()" class="btn-sm btn-dark" style="margin-left:auto;padding:7px 11px;white-space:nowrap;">← Объекты</button>
+      ${!isWorker ? `<button type="button" onclick="copyClientLink(${o.id})" class="btn-sm btn-icon" title="Ссылка для заказчика">🔗</button>` : ''}
+      ${!isWorker ? `<button type="button" onclick="editObjModal(${o.id})" class="btn-sm btn-icon" title="Редактировать">✏️</button>` : ''}
+      ${!isWorker ? `<button type="button" onclick="exportObjectActPDF(${o.id})" class="btn-sm" title="Сводный акт по объекту в PDF">📄 Акт</button>` : ''}
+      <button type="button" onclick="backToObjList()" class="btn-sm btn-dark" style="margin-left:auto;">← Объекты</button>
     </div>
-    ${!isWorker ? `<div class="row" style="margin-top:10px;gap:6px;"><input id="new-stage-name" placeholder="Название нового этапа" style="margin:0;flex:1;min-width:0;"><button type="button" onclick="addStage()" class="btn-sm btn-green" style="width:auto;margin:0;padding:10px 12px;white-space:nowrap;flex-shrink:0;">+ Этап</button></div>` : ''}
   </div>${docsHtml}${stagesHtml}`;
+}
+function openAddStageModal() {
+  openModal(`<h3>🏗️ Новый этап</h3>
+    <input id="new-stage-name" placeholder="Название этапа (напр. Черновой электромонтаж)">
+    <div class="row" style="gap:8px;margin-top:6px;">
+      <button type="button" onclick="addStage()" class="btn-green" style="flex:1.3;margin:0;">Добавить этап</button>
+      <button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;">Отмена</button>
+    </div>`);
+  setTimeout(() => document.getElementById('new-stage-name')?.focus(), 50);
 }
 async function returnStageMatsToStock(sid) {
   const mats = stageItems.filter(i => Number(i.stage_id) === Number(sid) && i.estimate_type === 'fact' && i.item_kind === 'mat');

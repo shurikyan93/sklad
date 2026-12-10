@@ -55,6 +55,14 @@ function renderProjList() {
   const fab = document.getElementById('fab-add-obj');
   if (fab) fab.classList.toggle('hidden', !isStaff);
 
+  ['all', 'work', 'done'].forEach(f => {
+    const b = document.getElementById('pf-' + f);
+    if (b) {
+      b.className = 'filter-pill' + (projFilter === f ? ' active' : '');
+      b.style.opacity = '1';
+    }
+  });
+
   const list = objs.filter(o => o.id !== 1)
     .filter(o => (projFilter === 'all' || getObjStatus(o.id) === projFilter) && (!q || o.name.toLowerCase().includes(q) || (o.address || '').toLowerCase().includes(q)))
     .sort((a, b) => {
@@ -65,11 +73,11 @@ function renderProjList() {
     });
 
   const trashCnt = typeof getDeletedItemsTrash === 'function' ? getDeletedItemsTrash().length : 0;
-const trashTopBar = isStaff
-  ? `<div style="margin-bottom:8px;text-align:right;"><button type="button" onclick="openItemsTrashModal()" class="btn-sm ${trashCnt > 0 ? 'btn-amber' : ''}" style="width:auto;margin:0;padding:6px 12px;${trashCnt === 0 ? 'background:#e2e8f0;color:#475569;' : ''}">🗑️ Корзина (${trashCnt})</button></div>`
-  : '';
+  const trashTopBar = isStaff
+    ? `<div style="margin-bottom:8px;text-align:right;"><button type="button" onclick="openItemsTrashModal()" class="btn-sm ${trashCnt > 0 ? 'btn-amber' : ''}" style="width:auto;margin:0;padding:6px 12px;${trashCnt === 0 ? 'background:#e2e8f0;color:#475569;' : ''}">🗑️ Корзина (${trashCnt})</button></div>`
+    : '';
 
-document.getElementById('p-list').innerHTML = trashTopBar + (list.map(o => {
+  document.getElementById('p-list').innerHTML = trashTopBar + (list.map(o => {
     const st = getObjStatus(o.id);
     const oStages = stages.filter(s => Number(s.object_id) === Number(o.id));
     const stIds = new Set(oStages.map(s => Number(s.id)));
@@ -83,7 +91,7 @@ document.getElementById('p-list').innerHTML = trashTopBar + (list.map(o => {
       const stuckCnt = tools.filter(t => Number(t.object_id) === Number(o.id)).length;
       if (st === 'done' && stuckCnt > 0) badges.push(`<span class="badge work" style="font-size:10px;">🔧 Инструмент: ${stuckCnt} шт.</span>`);
       const profitObj = paid - (matCost + wCost);
-if (st === 'done') badges.push(`<span class="badge ${profitObj >= 0 ? 'stock' : 'repair'}" style="font-size:10px;">💰 Прибыль: ${profitObj >= 0 ? '+' : ''}${profitObj.toLocaleString('ru-RU')} ₽</span>`);
+      if (st === 'done') badges.push(`<span class="badge ${profitObj >= 0 ? 'stock' : 'repair'}" style="font-size:10px;">💰 Прибыль: ${profitObj >= 0 ? '+' : ''}${profitObj.toLocaleString('ru-RU')} ₽</span>`);
     }
     const tagsHtml = badges.length ? `<div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap;">${badges.join('')}</div>` : '';
     return `<div class="card" onclick="openObj(${o.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:flex-start;"><div><strong>${o.name}</strong><br><small style="color:#64748b;">Этапов: ${oStages.length}${o.address ? ' · ' + o.address : ''}</small>${tagsHtml}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;

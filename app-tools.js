@@ -39,11 +39,7 @@ function showToolTab(t) {
     document.getElementById('t-sec-' + x)?.classList.toggle('hidden', x !== t);
     document.getElementById('nt-' + x)?.classList.toggle('active', x === t);
   });
-  if (t === 'scan') {
-    if (typeof startCam === 'function') startCam();
-  } else {
-    if (typeof stopCam === 'function') stopCam();
-  }
+  stopCam();
   renderToolsMod();
 }
 let openLogMonths = {};
@@ -232,8 +228,8 @@ function openToolCard(id) {
     actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть из ремонта</button>`;
   }
 
-  openModal(`
-    <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong style="color:#2563eb;">${code}</strong><button onclick="closeModal()" class="btn-sm" style="background:#e2e8f0;color:#000;">✕</button></div>
+    openModal(`
+    <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong style="color:#2563eb;">${code}</strong><button type="button" onclick="closeModal()" class="btn-sm btn-icon">✕</button></div>
     <h3 style="margin-bottom:6px;">${t.name}</h3>
     ${t.photo_url ? `<img src="${t.photo_url}" class="thumb">` : ''}
     <p style="font-size:13px;color:#475569;margin-bottom:10px;">
@@ -241,13 +237,13 @@ function openToolCard(id) {
       Поступил: <strong>${dtText}</strong>${canEdit ? ` · Стоимость: <strong>${prText}</strong>` : ''}${t.serial_number ? '<br>S/N: ' + t.serial_number : ''}
     </p>
     ${actions}
-    ${canEdit ? `<div class="row" style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;">
-      <button onclick="editToolModal(${id})" class="btn-dark btn-sm" style="flex:1;">✏️ Редактировать</button>
-      ${user.role === 'admin' ? `<button onclick="delTool(${id})" class="btn-red btn-sm" style="flex:1;">🗑️ Удалить</button>` : ''}
+    ${canEdit ? `<div class="row" style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;gap:8px;">
+      <button type="button" onclick="editToolModal(${id})" class="btn-dark btn-sm" style="flex:1;padding:8px 10px;">✏️ Редактировать</button>
+      ${user.role === 'admin' ? `<button type="button" onclick="delTool(${id})" class="btn-red btn-sm" style="flex:1;padding:8px 10px;gap:6px;">${TRASH_SVG} Удалить</button>` : ''}
     </div>` : ''}
     ${canEdit ? `<div style="text-align:center;margin-top:12px;">
       <img src="${makeQR(code)}" style="width:110px;height:110px;border:1px solid #cbd5e1;padding:4px;border-radius:8px;">
-      <div style="margin-top:6px;"><button onclick="printOneQR(${id})" class="btn-dark btn-sm">🖨️ Печать QR</button></div>
+      <div style="margin-top:6px;"><button type="button" onclick="printOneQR(${id})" class="btn-dark btn-sm" style="padding:7px 14px;">🖨️ Печать QR</button></div>
     </div>` : ''}
   `);
 }
@@ -337,13 +333,13 @@ function openAddToolModal() {
       <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Дата поступления:</small><input id="t-date" type="date" value="${new Date().toISOString().slice(0, 10)}" style="margin:2px 0 0;"></div>
       <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Стоимость, ₽:</small><input id="t-cost" type="number" placeholder="0" style="margin:2px 0 0;"></div>
     </div>
-    <label style="font-size:12px;color:#64748b;margin-top:6px;display:block;">Фото инструмента:</label>
-    <div class="row" style="gap:6px;margin-bottom:6px;">
-      <label class="btn-sm btn-dark" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">📷 Сфоткать<input type="file" id="t-cam" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('t-ph-st').textContent='✅ Снимок с камеры выбран'"></label>
-      <label class="btn-sm btn-purple" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">🖼️ Из галереи<input type="file" id="t-photo" accept="image/*" class="hidden" onchange="document.getElementById('t-ph-st').textContent='✅ Фото из галереи выбрано'"></label>
+    <label style="font-size:12px;color:#64748b;margin-top:8px;display:block;">Фото инструмента:</label>
+    <div class="row" style="gap:6px;margin-top:4px;margin-bottom:6px;">
+      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">📷 Сфоткать<input type="file" id="t-cam" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('t-ph-st').textContent='✅ Снимок с камеры выбран'"></label>
+      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">🖼️ Из галереи<input type="file" id="t-photo" accept="image/*" class="hidden" onchange="document.getElementById('t-ph-st').textContent='✅ Фото из галереи выбрано'"></label>
     </div>
     <div id="t-ph-st" style="font-size:11px;color:#059669;margin-bottom:6px;"></div>
-    <div class="row"><button id="btn-add-tool" onclick="addTool()" class="btn-green">Сохранить и создать QR</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <div class="row" style="gap:8px;margin-top:8px;"><button type="button" id="btn-add-tool" onclick="addTool()" class="btn-green" style="flex:1.4;margin:0;white-space:nowrap;">Сохранить и QR</button><button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;white-space:nowrap;">Отмена</button></div>`);
 }
 
 async function addTool() {
@@ -520,10 +516,12 @@ function manualScan() {
 
 async function startCam() {
   const st = document.getElementById('scan-status'), vid = document.getElementById('qr-video');
-  if (typeof jsQR === 'undefined') { st.textContent = 'Библиотека jsQR не подключена'; return; }
+  if (typeof jsQR === 'undefined') { if (st) st.textContent = 'Библиотека jsQR не подключена'; return; }
+  stopCam();
   try {
     camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
     vid.srcObject = camStream; vid.setAttribute('playsinline', true); vid.classList.remove('hidden'); await vid.play();
+    if (st) st.innerHTML = `<button type="button" onclick="stopCam()" class="btn-red" style="margin:6px 0 8px;">⏹ Выключить камеру</button>`;
     const cvs = document.createElement('canvas'), ctx = cvs.getContext('2d');
     scanTimer = setInterval(() => {
       if (vid.readyState === vid.HAVE_ENOUGH_DATA) {
@@ -538,7 +536,7 @@ async function startCam() {
         }
       }
     }, 300);
-  } catch (e) { st.textContent = 'Нет доступа к камере'; }
+  } catch (e) { if (st) st.innerHTML = `<div style="color:#dc2626;margin-bottom:6px;">Нет доступа к камере</div><button type="button" onclick="startCam()" class="btn-green">📷 Включить камеру</button>`; }
 }
 
 function stopCam() {
@@ -546,6 +544,8 @@ function stopCam() {
   if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
   const vid = document.getElementById('qr-video');
   if (vid) vid.classList.add('hidden');
+  const st = document.getElementById('scan-status');
+  if (st) st.innerHTML = `<button type="button" onclick="startCam()" class="btn-green" style="margin:6px 0 8px;">📷 Включить камеру сканера</button>`;
 }
 function downloadConsTemplate() {
   if (typeof XLSX === 'undefined') return alert('Excel библиотека не загружена');

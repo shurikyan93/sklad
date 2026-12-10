@@ -35,15 +35,16 @@ async function uploadToolPhoto(inpIds) {
 
 function showToolTab(t) {
   curToolTab = t;
-  stopCam();
-  ['tools', 'cons', 'scan', 'logs'].forEach(x => {
-    const sec = document.getElementById('t-sec-' + x);
-    const btn = document.getElementById('nt-' + x);
-    if (sec) sec.classList.toggle('hidden', x !== t);
-    if (btn) btn.classList.toggle('active', x === t);
+  ['tools', 'cons', 'logs', 'scan'].forEach(x => {
+    document.getElementById('t-sec-' + x)?.classList.toggle('hidden', x !== t);
+    document.getElementById('nt-' + x)?.classList.toggle('active', x === t);
   });
-  if (t === 'scan' && typeof setScanMode === 'function') setScanMode('single');
-  Mod();
+  if (t === 'scan') {
+    if (typeof startCam === 'function') startCam();
+  } else {
+    if (typeof stopCam === 'function') stopCam();
+  }
+  renderToolsMod();
 }
 let openLogMonths = {};
 let logMonthLimits = {};

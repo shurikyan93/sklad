@@ -25,6 +25,46 @@ async function forceAppUpdate() {
   window.location.replace(baseUrl + '?v=' + Date.now());
 }
 const TRASH_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`;
+const EDIT_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`;
+const PHOTO_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`;
+const DOC_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`;
+const LINK_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`;
+const CHECK_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+const UNDO_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>`;
+
+function unifyUiIcons(root) {
+  (root || document).querySelectorAll('button.btn-sm').forEach(btn => {
+    if (btn.dataset.svgDone) return;
+    const txt = btn.textContent.trim();
+    const map = {
+      '✏️': { svg: EDIT_SVG, cls: 'btn-edit' },
+      '🖼️': { svg: PHOTO_SVG, cls: '' },
+      '📄': { svg: DOC_SVG, cls: '' },
+      '🔗': { svg: LINK_SVG, cls: '' },
+      '🗑️': { svg: TRASH_SVG, cls: 'btn-red' },
+      '✓': { svg: CHECK_SVG, cls: 'btn-green' },
+      '↩️': { svg: UNDO_SVG, cls: 'btn-red' }
+    };
+    if (map[txt]) {
+      btn.innerHTML = map[txt].svg;
+      btn.classList.add('btn-icon');
+      if (map[txt].cls) btn.classList.add(map[txt].cls);
+      btn.dataset.svgDone = '1';
+    } else if (txt === '✕' && btn.classList.contains('btn-red')) {
+      btn.innerHTML = TRASH_SVG;
+      btn.classList.add('btn-icon');
+      btn.dataset.svgDone = '1';
+    }
+  });
+}
+
+if (typeof window !== 'undefined' && !window._uiIconObserver) {
+  window._uiIconObserver = new MutationObserver(() => unifyUiIcons(document));
+  window.addEventListener('DOMContentLoaded', () => {
+    unifyUiIcons(document);
+    window._uiIconObserver.observe(document.body, { childList: true, subtree: true });
+  });
+}
 
 function getEmpInitials(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);

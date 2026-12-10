@@ -2810,7 +2810,7 @@ async function saveEditedOverhead(id) {
   const expense_date = document.getElementById('edit-oh-date')?.value || new Date().toISOString().slice(0, 10);
   const comment = (document.getElementById('edit-oh-note')?.value || '').trim();
   if (!amount || amount <= 0) return alert('Укажите сумму расхода');
-  await api('overheads?id=eq.' + id, 'PATCH', { category, amount, expense_date, comment });
+  await api('overhead_expenses?id=eq.' + id, 'PATCH', { category, amount, expense_date, comment });
   closeModal();
   await refresh();
   renderOverheads();
@@ -2838,12 +2838,12 @@ function initReports() {
   updateRepDateLabel();
   onReportObjChange();
 }
-function onReportObjChange() { const oid = document.getElementById('rep-obj').value, stSel = document.getElementById('rep-stage'); if (!stSel) return (); if (oid === 'all') { stSel.classList.add('hidden'); stSel.innerHTML = '<option value="all">Все этапы</option>'; } else { const list = stages.filter(s => Number(s.object_id) === Number(oid)); stSel.innerHTML = '<option value="all">Все этапы</option>' + list.map(s => `<option value="${s.id}">${s.name}</option>`).join(''); stSel.classList.remove('hidden'); } (); }
+function onReportObjChange() { const oid = document.getElementById('rep-obj').value, stSel = document.getElementById('rep-stage'); if (!stSel) return; if (oid === 'all') { stSel.classList.add('hidden'); stSel.innerHTML = '<option value="all">Все этапы</option>'; } else { const list = stages.filter(s => Number(s.object_id) === Number(oid)); stSel.innerHTML = '<option value="all">Все этапы</option>' + list.map(s => `<option value="${s.id}">${s.name}</option>`).join(''); stSel.classList.remove('hidden'); } renderReports(); }
 function updateRepDateLabel() { const lbl = document.getElementById('rep-date-lbl'); if (!lbl) return; lbl.textContent = (!repDateFrom && !repDateTo) ? '📅 Весь период' : (repDateFrom && (!repDateTo || repDateFrom === repDateTo)) ? `📅 ${repDateFrom}` : `📅 ${repDateFrom || '...'} — ${repDateTo || '...'}`; }
 function toggleRepCal() { const box = document.getElementById('rep-cal-box'); if (!box) return; box.classList.toggle('hidden'); if (!box.classList.contains('hidden')) renderRepCal(); }
 function changeRepCalMonth(d) { repCalMonth += d; if (repCalMonth < 0) { repCalMonth = 11; repCalYear--; } if (repCalMonth > 11) { repCalMonth = 0; repCalYear++; } renderRepCal(); }
-function pickRepDate(iso) { if (!repDateFrom || (repDateFrom && repDateTo)) { repDateFrom = iso; repDateTo = ''; } else if (iso < repDateFrom) { repDateTo = repDateFrom; repDateFrom = iso; } else { repDateTo = iso; } updateRepDateLabel(); renderRepCal(); (); }
-function clearRepDates() { repDateFrom = ''; repDateTo = ''; updateRepDateLabel(); renderRepCal(); (); }
+function pickRepDate(iso) { if (!repDateFrom || (repDateFrom && repDateTo)) { repDateFrom = iso; repDateTo = ''; } else if (iso < repDateFrom) { repDateTo = repDateFrom; repDateFrom = iso; } else { repDateTo = iso; } updateRepDateLabel(); renderRepCal(); renderReports(); }
+function clearRepDates() { repDateFrom = ''; repDateTo = ''; updateRepDateLabel(); renderRepCal(); renderReports(); }
 function renderRepCal() {
   const box = document.getElementById('rep-cal-box'); if (!box) return;
   const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];

@@ -2607,7 +2607,7 @@ function pickOhDate(iso) {
   else { ohDateTo = iso; }
   updateOhDateLabel();
   renderOhCal();
-  s();
+  renderOverhead();
 }
 
 function clearOhDates() {

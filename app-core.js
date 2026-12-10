@@ -24,6 +24,14 @@ async function forceAppUpdate() {
   const baseUrl = window.location.href.split('?')[0];
   window.location.replace(baseUrl + '?v=' + Date.now());
 }
+const TRASH_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`;
+
+function getEmpInitials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '??';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
 
 function getAllUnits() {
   const base = ['шт', 'м', 'кв.м', 'уп', 'компл', 'рул', 'бухт', 'точка', 'услуга', 'выезд', 'час', 'пролет', 'кг', 'л'];
@@ -215,30 +223,40 @@ function openFeaturesModal() {
 
 function editHubPlanModal() {
   const curPlan = Number(localStorage.getItem('portal_month_plan') || 500000);
-  const val = prompt('Минимальный план поступлений на месяц (точка безубыточности), ₽:', String(curPlan));
+  const val = prompt('План чистой прибыли на месяц, ₽:', String(curPlan));
   if (val === null) return;
   const num = Math.max(0, Number(val) || 0);
   try { localStorage.setItem('portal_month_plan', String(num)); } catch (e) {}
   openHub();
 }
+
 function openHub() {
   activeMod = null;
   if (typeof stopCam === 'function') stopCam();
   if (typeof stopReceiptCam === 'function') stopReceiptCam();
   document.querySelectorAll('[id^="mod-"], nav').forEach(el => el.classList.add('hidden'));
-  document.getElementById('hub-screen').classList.remove('hidden');
-  document.getElementById('hub-user').textContent = user.name;
+     document.getElementById('hub-screen').classList.remove('hidden');
   const uPerms = typeof getEmpPerms === 'function' ? getEmpPerms(user) : {};
-const feat = getFeatures();
-const isAdmin = user.role === 'admin', isForeman = user.role === 'foreman', isWorker = user.role === 'worker';
+  const feat = getFeatures();
+  const isAdmin = user.role === 'admin', isForeman = user.role === 'foreman', isWorker = user.role === 'worker';
 
-const roleEl = document.getElementById('hub-role');
-if (roleEl) {
-  const updBtn = `<span onclick="forceAppUpdate()" style="cursor:pointer;text-decoration:underline;color:#94a3b8;margin-left:6px;" title="Обновить приложение">🔄 Обновить</span>`;
-  roleEl.innerHTML = isAdmin
-    ? `${user.job_title || roleName(user.role)} · <span onclick="openFeaturesModal()" style="cursor:pointer;text-decoration:underline;color:#38bdf8;">⚙️ Настройки</span> · ${updBtn}`
-    : `${user.job_title || roleName(user.role)} · ${updBtn}`;
-}
+  const hubHdrCard = document.querySelector('#hub-screen > .card:first-child');
+  if (hubHdrCard) {
+    const topRow = hubHdrCard.querySelector('.row');
+    if (topRow) {
+      topRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;';
+      topRow.innerHTML = `
+        <div style="min-width:0;flex:1;">
+          <div id="hub-user" style="font-size:18px;font-weight:700;color:#ffffff;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${user.name}</div>
+          <div id="hub-role" style="font-size:12px;color:#94a3b8;margin-top:2px;">${user.job_title || roleName(user.role)}</div>
+        </div>
+        <div class="row" style="gap:6px;flex-shrink:0;">
+          ${isAdmin ? `<button type="button" onclick="openFeaturesModal()" class="hdr-btn" title="Настройки модулей">⚙️</button>` : ''}
+          <button type="button" onclick="forceAppUpdate()" class="hdr-btn" title="Обновить приложение">🔄</button>
+          <button type="button" onclick="logout()" class="hdr-btn hdr-btn-danger">Выйти</button>
+        </div>`;
+    }
+  }
 
 document.getElementById('hub-tools-btn')?.classList.toggle('hidden', uPerms.tools === false || !feat.tools);
   const alertEl = document.getElementById('hub-worker-alert');
@@ -354,7 +372,13 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
 }
 
 function makeHdr(title, sub) {
-  return `<div class="row" style="justify-content:space-between;"><div><div style="font-size:17px;font-weight:bold;">${title}</div><div style="font-size:12px;color:#94a3b8;">${sub || user.name + ' · ' + roleName(user.role)}</div></div><button onclick="openHub()" class="btn-sm" style="background:#334155;">🏠 Меню</button></div>`;
+  return `<div class="row" style="justify-content:space-between;align-items:center;gap:10px;">
+    <div style="min-width:0;flex:1;">
+      <div style="font-size:17px;font-weight:700;color:#ffffff;line-height:1.25;">${title}</div>
+      <div style="font-size:12px;color:#94a3b8;margin-top:2px;">${sub || user.name + ' · ' + (user.job_title || roleName(user.role))}</div>
+    </div>
+    <button type="button" onclick="openHub()" class="hdr-btn">🏠 Меню</button>
+  </div>`;
 }
 
 function openModule(mod) {

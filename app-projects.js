@@ -2830,12 +2830,12 @@ function initReports() {
   updateRepDateLabel();
   onReportObjChange();
 }
-function onReportObjChange() { const oid = document.getElementById('rep-obj').value, stSel = document.getElementById('rep-stage'); if (!stSel) return renderReports(); if (oid === 'all') { stSel.classList.add('hidden'); stSel.innerHTML = '<option value="all">Все этапы</option>'; } else { const list = stages.filter(s => Number(s.object_id) === Number(oid)); stSel.innerHTML = '<option value="all">Все этапы</option>' + list.map(s => `<option value="${s.id}">${s.name}</option>`).join(''); stSel.classList.remove('hidden'); } renderReports(); }
+function onReportObjChange() { const oid = document.getElementById('rep-obj').value, stSel = document.getElementById('rep-stage'); if (!stSel) return (); if (oid === 'all') { stSel.classList.add('hidden'); stSel.innerHTML = '<option value="all">Все этапы</option>'; } else { const list = stages.filter(s => Number(s.object_id) === Number(oid)); stSel.innerHTML = '<option value="all">Все этапы</option>' + list.map(s => `<option value="${s.id}">${s.name}</option>`).join(''); stSel.classList.remove('hidden'); } (); }
 function updateRepDateLabel() { const lbl = document.getElementById('rep-date-lbl'); if (!lbl) return; lbl.textContent = (!repDateFrom && !repDateTo) ? '📅 Весь период' : (repDateFrom && (!repDateTo || repDateFrom === repDateTo)) ? `📅 ${repDateFrom}` : `📅 ${repDateFrom || '...'} — ${repDateTo || '...'}`; }
 function toggleRepCal() { const box = document.getElementById('rep-cal-box'); if (!box) return; box.classList.toggle('hidden'); if (!box.classList.contains('hidden')) renderRepCal(); }
 function changeRepCalMonth(d) { repCalMonth += d; if (repCalMonth < 0) { repCalMonth = 11; repCalYear--; } if (repCalMonth > 11) { repCalMonth = 0; repCalYear++; } renderRepCal(); }
-function pickRepDate(iso) { if (!repDateFrom || (repDateFrom && repDateTo)) { repDateFrom = iso; repDateTo = ''; } else if (iso < repDateFrom) { repDateTo = repDateFrom; repDateFrom = iso; } else { repDateTo = iso; } updateRepDateLabel(); renderRepCal(); renderReports(); }
-function clearRepDates() { repDateFrom = ''; repDateTo = ''; updateRepDateLabel(); renderRepCal(); renderReports(); }
+function pickRepDate(iso) { if (!repDateFrom || (repDateFrom && repDateTo)) { repDateFrom = iso; repDateTo = ''; } else if (iso < repDateFrom) { repDateTo = repDateFrom; repDateFrom = iso; } else { repDateTo = iso; } updateRepDateLabel(); renderRepCal(); (); }
+function clearRepDates() { repDateFrom = ''; repDateTo = ''; updateRepDateLabel(); renderRepCal(); (); }
 function renderRepCal() {
   const box = document.getElementById('rep-cal-box'); if (!box) return;
   const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
@@ -2876,13 +2876,16 @@ function renderReports() {
   const premFund = estWorks.reduce((s, w) => s + Number(w.qty || 0) * Number(w.cost_price || 0), 0) - works.filter(w => w.unit === 'смена').reduce((s, w) => s + Number(w.total || 0), 0);
   const bal = inc - wSum - mSum - ohSum - offSum;
   document.getElementById('rep-summary').innerHTML = `<h3>📈 Финансовая сводка</h3>
-    <div class="list-row"><span>Поступило от заказчиков:</span><strong style="color:#059669;">${inc.toLocaleString('ru-RU')} ₽</strong></div>
-    <div class="list-row"><span>Закупка материалов (факт):</span><strong>${mSum.toLocaleString('ru-RU')} ₽</strong></div>
-    <div class="list-row"><span>Подтверждённая ЗП на объектах:</span><strong>${wSum.toLocaleString('ru-RU')} ₽</strong></div>
-    ${offSum > 0 ? `<div class="list-row"><span>Оклады АУП / офиса:</span><strong>${offSum.toLocaleString('ru-RU')} ₽</strong></div>` : ''}
-    <div class="list-row"><span>Резерв премии (Сметная ЗП − Оклад по сменам):</span><strong style="color:${premFund >= 0 ? '#059669' : '#e11d48'};">${premFund >= 0 ? '+' : ''}${premFund.toLocaleString('ru-RU')} ₽</strong></div>
-    ${!isFiltered ? `<div class="list-row"><span>Накладные расходы компании:</span><strong>${ohSum.toLocaleString('ru-RU')} ₽</strong></div>` : ''}
-    <div class="list-row" style="border-top:2px solid #e2e8f0;margin-top:6px;padding-top:10px;"><strong>${isFiltered ? 'Прибыль по выбранному фильтру:' : 'Итоговый баланс за период:'}</strong><strong style="color:${bal >= 0 ? '#059669' : '#e11d48'};font-size:15px;">${bal.toLocaleString('ru-RU')} ₽</strong></div>`;
+    <div class="list-row"><span>Поступило от заказчиков:</span><strong style="color:#0f172a;white-space:nowrap;">${inc.toLocaleString('ru-RU')} ₽</strong></div>
+    <div class="list-row"><span>Закупка материалов (факт):</span><strong style="color:#0f172a;white-space:nowrap;">${mSum.toLocaleString('ru-RU')} ₽</strong></div>
+    <div class="list-row"><span>Подтверждённая ЗП на объектах:</span><strong style="color:#0f172a;white-space:nowrap;">${wSum.toLocaleString('ru-RU')} ₽</strong></div>
+    ${offSum > 0 ? `<div class="list-row"><span>Оклады АУП / офиса:</span><strong style="color:#0f172a;white-space:nowrap;">${offSum.toLocaleString('ru-RU')} ₽</strong></div>` : ''}
+    ${!isFiltered ? `<div class="list-row"><span>Накладные расходы компании:</span><strong style="color:#0f172a;white-space:nowrap;">${ohSum.toLocaleString('ru-RU')} ₽</strong></div>` : ''}
+    <div class="list-row" style="gap:8px;">
+      <div style="flex:1;min-width:0;line-height:1.25;">Резерв премии<br><small style="color:#64748b;font-size:11px;">(Сметная ЗП − Оклад по сменам)</small></div>
+      <strong style="color:#0f172a;white-space:nowrap;flex-shrink:0;">${premFund >= 0 ? '+' : ''}${premFund.toLocaleString('ru-RU')} ₽</strong>
+    </div>
+    <div class="list-row" style="border-top:2px solid #e2e8f0;margin-top:6px;padding-top:10px;"><strong>${isFiltered ? 'Прибыль по выбранному фильтру:' : 'Итоговый баланс за период:'}</strong><strong style="color:${bal >= 0 ? '#059669' : '#e11d48'};font-size:15px;white-space:nowrap;">${bal.toLocaleString('ru-RU')} ₽</strong></div>`;
 }
 
 function exportReportExcel() {

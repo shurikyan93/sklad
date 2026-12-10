@@ -748,15 +748,15 @@ function renderStageMatCart() {
   if (!box) return;
   if (!stageMatCart.length) {
     box.innerHTML = '<div style="font-size:12px;color:#94a3b8;text-align:center;">Список пуст. Заполните поля выше и нажмите «➕ В список»</div>';
-    if (btn) btn.textContent = 'Добавить материалы';
+    if (btn) btn.textContent = 'Добавить';
     return;
   }
   const cSum = stageMatCart.reduce((s, x) => s + x.qty * x.clientPrice, 0);
   box.innerHTML = stageMatCart.map((it, idx) => `<div class="list-row" style="padding:5px 0;font-size:12px;">
     <div><strong>${idx + 1}. ${it.name}</strong> (${it.qty} ${it.unit})<br><small style="color:#64748b;">Закуп: ${it.costPrice} ₽${user.role !== 'worker' ? ' · Клиент: ' + it.clientPrice + ' ₽' : ''}</small></div>
-    <button type="button" onclick="removeStageMatCart(${idx})" class="btn-sm btn-red" style="padding:2px 7px;">✕</button>
+    <button type="button" onclick="removeStageMatCart(${idx})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>
   </div>`).join('') + (user.role !== 'worker' ? `<div style="text-align:right;font-size:12px;margin-top:4px;color:#059669;">Итого клиенту: <strong>${cSum.toLocaleString('ru-RU')} ₽</strong></div>` : '');
-  if (btn) btn.textContent = `✅ Добавить материалы (${stageMatCart.length} поз.)`;
+  if (btn) btn.textContent = `Добавить (${stageMatCart.length} поз.)`;
 }
 
 function addStageMatToCart() {
@@ -1003,9 +1003,9 @@ function openStageWorksModal() {
   const isWorker = user.role === 'worker';
   const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы'))).sort((a, b) => a.localeCompare(b, 'ru'));
   openModal(`<h3>🛠️ Работы в ${curEstType === 'fact' ? 'отчёт' : 'КП'}</h3>
-    <div class="row" style="margin-bottom:6px;">
-      <select id="st-wcat-filter" onchange="renderStageWorkSheet()" style="margin:0;padding:7px;font-size:12px;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
-      <input id="st-wsearch" placeholder="🔍 Поиск..." oninput="renderStageWorkSheet()" style="margin:0;padding:7px;font-size:12px;">
+    <div class="row" style="gap:6px;margin-bottom:8px;">
+      <select id="st-wcat-filter" onchange="renderStageWorkSheet()" style="margin:0;padding:8px;font-size:12px;flex:1;min-width:0;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+      <input id="st-wsearch" placeholder="🔍 Поиск..." oninput="renderStageWorkSheet()" style="margin:0;padding:8px;font-size:12px;flex:1;min-width:0;">
     </div>
     <div id="st-work-sheet" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:220px;overflow-y:auto;background:#fff;"></div>
     <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;">
@@ -1025,7 +1025,7 @@ function openStageWorksModal() {
     </details>
     <div id="st-wcustom-list" style="margin-top:4px;"></div>
     <div id="st-work-summary" style="font-size:13px;margin:8px 0;text-align:right;"></div>
-    <div class="row"><button id="st-work-submit" onclick="saveStageWorksFromModal()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <div class="row" style="gap:8px;"><button type="button" id="st-work-submit" onclick="saveStageWorksFromModal()" class="btn-green" style="flex:1.3;margin:0;white-space:nowrap;">Добавить</button><button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;white-space:nowrap;">Отмена</button></div>`);
   renderStageWorkSheet();
 }
 

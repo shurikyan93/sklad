@@ -25,7 +25,7 @@
     input, select { background: #f8fafc; color: #0f172a; }
     input:focus, select:focus { outline: none; background: #ffffff; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
 
-    /* ЕДИНАЯ ДИЗАЙН-СИСТЕМА КНОПОК */
+        /* ЕДИНАЯ ДИЗАЙН-СИСТЕМА КНОПОК */
     button, label.btn-sm { background: #2563eb; color: #fff; border: none; font-weight: 600; cursor: pointer; border-radius: 11px; transition: transform 0.12s ease, opacity 0.15s ease; }
     button:active, label.btn-sm:active { transform: scale(0.975); }
 
@@ -34,18 +34,21 @@
     .btn-red { background: #ffffff !important; color: #dc2626 !important; border: 1.5px solid #fca5a5 !important; }
 
     /* Компактные кнопки внутри карточек */
-    .btn-sm { width: auto; margin: 0; padding: 6px 11px; font-size: 12px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+    .btn-sm { width: auto; margin: 0; padding: 7px 11px; font-size: 12px; background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
     .btn-sm.btn-green, .btn-sm.btn-dark { background: #0f172a !important; color: #ffffff !important; border-color: #0f172a !important; }
     .btn-sm.btn-red { background: #fff1f2 !important; color: #dc2626 !important; border-color: #fecdd3 !important; }
-    .btn-icon { width: 32px; height: 32px; padding: 0; margin: 0; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .btn-icon { width: 34px; height: 34px; padding: 0 !important; margin: 0 !important; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
     /* Единая кнопка "Меню" и кнопки в тёмной шапке */
     .hdr-btn { width: auto !important; margin: 0 !important; padding: 6px 11px !important; font-size: 12px !important; border-radius: 10px !important; background: rgba(255, 255, 255, 0.14) !important; color: #ffffff !important; border: 1px solid rgba(255, 255, 255, 0.24) !important; white-space: nowrap; flex-shrink: 0; }
     .hdr-btn-danger { background: rgba(244, 63, 94, 0.22) !important; color: #ffe4e6 !important; border-color: rgba(251, 113, 133, 0.35) !important; }
 
     /* ЕДИНЫЕ ФИЛЬТРЫ-ТАБЛЕТКИ ВО ВСЕХ РАЗДЕЛАХ */
-    .filter-pill, .flt-btn { flex: 1; margin: 0 !important; padding: 8px 6px !important; font-size: 12px !important; font-weight: 600 !important; border-radius: 10px !important; background: #f8fafc !important; color: #475569 !important; border: 1px solid #cbd5e1 !important; white-space: nowrap; text-align: center; }
-    .filter-pill.active, .flt-btn.active { background: #0f172a !important; color: #ffffff !important; border-color: #0f172a !important; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18); }
+    .filter-pill, .flt-btn, [id^="tf-"], [id^="pf-"], [id^="sj-t-"] { flex: 1 !important; margin: 0 !important; padding: 8px 6px !important; font-size: 12px !important; font-weight: 600 !important; border-radius: 10px !important; background: #f8fafc !important; color: #475569 !important; border: 1px solid #cbd5e1 !important; white-space: nowrap !important; text-align: center !important; opacity: 1 !important; }
+    .filter-pill.active, .flt-btn.active, [id^="tf-"].active, [id^="pf-"].active, [id^="sj-t-"].active { background: #0f172a !important; color: #ffffff !important; border-color: #0f172a !important; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18) !important; }
+
+    /* ЕДИНАЯ КРУГЛАЯ КНОПКА "+" НА ВСЕХ ВКЛАДКАХ */
+    [id^="fab-"] { position: fixed !important; right: 18px !important; bottom: 82px !important; width: 54px !important; height: 54px !important; border-radius: 50% !important; background: #0f172a !important; color: #ffffff !important; border: none !important; font-size: 28px !important; line-height: 1 !important; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.35) !important; z-index: 20 !important; margin: 0 !important; padding: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; }
 
     /* Экран входа */
     .login-box { max-width: 380px; margin: 24px auto; background: #ffffff; border-radius: 20px; padding: 28px 20px 20px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12); border: 1px solid #e2e8f0; text-align: center; }
@@ -291,6 +294,7 @@
     </div>
 
     <div id="p-view-stages" class="hidden"></div>
+    <button id="fab-add-stage" onclick="openAddStageModal()" class="hidden" title="Добавить этап">+</button>
     <div id="p-view-stage-detail" class="hidden"></div>
   </div>
 
@@ -447,11 +451,11 @@
 <div id="print-area" class="hidden"></div>
 <div id="pdf-render-box" style="position:fixed;left:-9999px;top:0;width:720px;background:#fff;color:#000;padding:24px;"></div>
 
-<script src="app-core.js?v=9"></script>
-<script src="app-tools.js?v=9"></script>
-<script src="app-projects.js?v=9"></script>
+<script src="app-core.js?v=10"></script>
+<script src="app-tools.js?v=10"></script>
+<script src="app-projects.js?v=10"></script>
   <script>
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=9');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=10');
 </script>
 </body>
 </html>

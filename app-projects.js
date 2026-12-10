@@ -2659,7 +2659,7 @@ function openOhCatsModal(returnSelId = '') {
       <button type="button" onclick="addOhCatFromModal('${returnSelId}')" class="btn-sm btn-green" style="width:auto;padding:10px 14px;margin:0;">+</button>
     </div>
     <div style="max-height:42vh;overflow-y:auto;margin-bottom:8px;">${rows}</div>
-    <button type="button" onclick="${returnSelId ? 'openAddOverheadModal()' : 'closeModal()'}" class="btn-dark">Готово</button>`);
+    <button type="button" onclick="${returnSelId ? '()' : 'closeModal()'}" class="btn-dark">Готово</button>`);
 }
 
 function addOhCatFromModal(returnSelId) {
@@ -2798,7 +2798,7 @@ function renderOverheads() {
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0;">
           <button type="button" onclick="openEditOverheadModal(${o.id})" class="btn-sm" style="width:auto;margin:0;padding:5px 8px;">✏️</button>
-          <button type="button" onclick="delOverhead(${o.id})" class="btn-sm btn-red" style="width:auto;margin:0;padding:5px 8px;">🗑️</button>
+          <button type="button" onclick="delOverhead(${o.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>
         </div>
       </div>`).join('') : '';
 
@@ -2816,13 +2816,35 @@ function renderOverheads() {
 function openAddOverheadModal() {
   const cats = getOverheadCats();
   openModal(`<h3>🧾 Новый расход</h3>
-    <div class="row" style="gap:6px;margin-bottom:6px;">
-      <select id="oh-cat" style="margin:0;flex:1;">${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
-      <button type="button" onclick="openOhCatsModal('oh-cat')" class="btn-sm btn-dark" style="margin:0;padding:10px 12px;" title="Управление категориями">⚙️</button>
-    </div>
+    <select id="oh-cat">${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
     <div class="row"><input id="oh-amount" type="number" step="any" placeholder="Сумма, ₽"><input id="oh-date" type="date" value="${new Date().toISOString().slice(0, 10)}"></div>
     <input id="oh-note" placeholder="Комментарий (необязательно)">
-    <div class="row"><button onclick="addOverhead()" class="btn-green">Добавить расход</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <div class="row"><button type="button" onclick="addOverhead()" class="btn-green">Добавить расход</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+function openEditOverheadModal(id) {
+  const item = (overheads || []).find(o => Number(o.id) === Number(id));
+  if (!item) return;
+  const cats = getOverheadCats();
+  if (item.category && !cats.includes(item.category)) cats.unshift(item.category);
+  const dtVal = String(item.expense_date || item.created_at || new Date().toISOString()).slice(0, 10);
+  openModal(`<h3>✏️ Редактировать расход</h3>
+    <select id="edit-oh-cat">${cats.map(c => `<option value="${c}" ${c === item.category ? 'selected' : ''}>${c}</option>`).join('')}</select>
+    <div class="row"><input id="edit-oh-amount" type="number" step="any" value="${Number(item.amount || 0)}" placeholder="Сумма, ₽"><input id="edit-oh-date" type="date" value="${dtVal}"></div>
+    <input id="edit-oh-note" value="${String(item.comment || '').replace(/"/g, '&quot;')}" placeholder="Комментарий (необязательно)">
+    <div class="row"><button type="button" onclick="saveEditedOverhead(${item.id})" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+async function saveEditedOverhead(id) {
+  const category = document.getElementById('edit-oh-cat')?.value || 'Прочее';
+  const amount = Number(document.getElementById('edit-oh-amount')?.value || 0);
+  const expense_date = document.getElementById('edit-oh-date')?.value || new Date().toISOString().slice(0, 10);
+  const comment = (document.getElementById('edit-oh-note')?.value || '').trim();
+  if (!amount || amount <= 0) return alert('Укажите сумму расхода');
+  await api('overheads?id=eq.' + id, 'PATCH', { category, amount, expense_date, comment });
+  closeModal();
+  await refresh();
+  renderOverheads();
 }
 
 async function addOverhead() {

@@ -43,7 +43,24 @@ function showToolTab(t) {
     if (btn) btn.classList.toggle('active', x === t);
   });
   if (t === 'scan' && typeof setScanMode === 'function') setScanMode('single');
-  renderToolsMod();
+  Mod();
+}
+let openLogMonths = {};
+let logMonthLimits = {};
+function toggleLogMonth(ym) { openLogMonths[ym] = !openLogMonths[ym]; renderToolsMod(); }
+function moreLogMonth(ym) { logMonthLimits[ym] = (logMonthLimits[ym] || 40) + 40; renderToolsMod(); }
+function formatCleanLogComment(l) {
+  const raw = String(l.comment || '').trim();
+  if (!raw) return '';
+  if (l.action === 'Подотчётный чек') {
+    const stMap = { 'ОЖИДАЕТ': 'На проверке', 'УТВЕРЖДЁН': 'Принят', 'ПРОРАБ': 'К возмещению', 'ВОЗМЕЩЕНО': 'Закрыто' };
+    const stRaw = (raw.match(/^\[([^\]]+)\]/) || [])[1] || '';
+    const stLabel = stMap[stRaw] || stRaw;
+    const sum = Number((raw.match(/SUM:([0-9.]+)/) || [])[1]) || 0;
+    const desc = raw.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*\|\s*(SUM|QTY|UNIT|TGT|SID|DOC):[^\s|]+/g, '').trim();
+    return [desc, sum > 0 ? `${sum.toLocaleString('ru-RU')} ₽` : '', stLabel ? `(${stLabel})` : ''].filter(Boolean).join(' · ');
+  }
+  return raw.replace(/^\[КУПЛЕНО\]\s*/, '✅ ');
 }
 
 function renderToolsMod() {
@@ -123,40 +140,41 @@ hdrEl.innerHTML = makeHdr(showSupBtn ? '🧰 Склад и закупки' : '�
         <span class="badge ${Number(c.qty) > 0 ? 'stock' : 'repair'}">${c.qty} ${c.unit || 'шт'}</span>
       </div>`;
     }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Материалы не найдены</div>';
-    } else if (curToolTab === 'logs') {
+      } else if (curToolTab === 'logs') {
+    const logsBox = document.getElementById('t-logs-list');
+    if (!logsBox) return;
     const q = (document.getElementById('t-log-search')?.value || '').trim().toLowerCase();
+    const curMonth = new Date().toISOString().slice(0, 7);
+    if (openLogMonths[curMonth] === undefined) openLogMonths[curMonth] = true;
+    const mNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+    const fmtYm = ym => { const [y, m] = ym.split('-'); return `${mNames[Number(m) - 1] || m} ${y}`; };
     const list = (tLogs || []).filter(l => {
       if (!q) return true;
-      const tl = tools.find(x => x.id === l.tool_id);
-      const em = emps.find(x => x.id === l.employee_id);
-      const ob = objs.find(x => x.id === l.object_id);
+      const tl = tools.find(x => x.id === l.tool_id), em = emps.find(x => x.id === l.employee_id), ob = objs.find(x => x.id === l.object_id);
       const place = ob && ob.id !== 1 ? ob.name : 'Склад / на руках';
-      const hay = [tl?.inv_number, tl?.name, l.action, em?.name, place, l.comment].filter(Boolean).join(' ').toLowerCase();
-      return hay.includes(q);
+      return [tl?.inv_number, tl?.name, l.action, em?.name, place, formatCleanLogComment(l)].filter(Boolean).join(' ').toLowerCase().includes(q);
     });
-
-        document.getElementById('t-logs-list').innerHTML = list.map(l => {
-      const tl = tools.find(x => x.id === l.tool_id);
-      const em = emps.find(x => x.id === l.employee_id);
-      const ob = objs.find(x => x.id === l.object_id);
-      const rawDate = l.created_at || l.date || l.log_date;
-      const dt = rawDate ? new Date(rawDate).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-      const isStockAct = /склад/i.test(l.action || '');
-const place = ob && ob.id !== 1 ? ob.name : (isStockAct ? 'Склад' : 'На руках');
-      const title = tl ? `${tl.inv_number ? '#' + tl.inv_number + ' ' : ''}${tl.name}` : l.action;
-      const actText = tl ? l.action : '';
-      return `<div class="card" style="font-size:13px;padding:10px 12px;margin-bottom:8px;">
-        <div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;">
-          <strong style="flex:1;min-width:0;line-height:1.25;">${title}</strong>
-          <span style="font-size:11px;color:#64748b;white-space:nowrap;flex-shrink:0;">${dt}</span>
-        </div>
-        <div style="font-size:12px;color:#475569;line-height:1.35;">
-          ${em ? `<strong>${em.name}</strong>` : ''}${actText ? ` · ${actText}` : ''}
-          <span class="badge stock" style="font-size:10px;padding:1px 7px;margin-left:4px;">${place}</span>
-          ${l.comment ? `<div style="color:#0f172a;margin-top:3px;font-size:12px;">💬 ${String(l.comment).replace(/^\[КУПЛЕНО\]\s*/, '✅ ')}</div>` : ''}
-        </div>
-      </div>`;
-    }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Записей не найдено</div>';
+    if (!list.length) { logsBox.innerHTML = '<div class="card" style="text-align:center;color:#94a3b8;">Записей не найдено</div>'; return; }
+    const groups = {};
+    list.forEach(l => {
+      const ym = String(l.created_at || l.date || l.log_date || '').slice(0, 7) || 'Без даты';
+      (groups[ym] = groups[ym] || []).push(l);
+    });
+    logsBox.innerHTML = Object.entries(groups).map(([ym, arr]) => {
+      const isOpen = !!openLogMonths[ym] || !!q;
+      const limit = logMonthLimits[ym] || 40;
+      const rowsHtml = isOpen ? arr.slice(0, limit).map(l => {
+        const tl = tools.find(x => x.id === l.tool_id), em = emps.find(x => x.id === l.employee_id), ob = objs.find(x => x.id === l.object_id);
+        const rawDate = l.created_at || l.date || l.log_date;
+        const dt = rawDate ? new Date(rawDate).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+        const place = ob && ob.id !== 1 ? ob.name : (/склад/i.test(l.action || '') ? 'Склад' : 'На руках');
+        const title = tl ? `${tl.inv_number ? '#' + tl.inv_number + ' ' : ''}${tl.name}` : l.action;
+        const cleanComment = formatCleanLogComment(l);
+        return `<div style="padding:10px 0;border-bottom:1px solid #f1f5f9;font-size:13px;"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;"><strong style="flex:1;min-width:0;line-height:1.25;color:#0f172a;">${title}</strong><span style="font-size:11px;color:#64748b;white-space:nowrap;flex-shrink:0;">${dt}</span></div><div style="font-size:12px;color:#475569;line-height:1.35;">${em ? `<strong>${em.name}</strong>` : ''}${tl ? ` · ${l.action}` : ''} <span class="badge stock" style="font-size:10px;padding:1px 7px;margin-left:4px;">${place}</span>${cleanComment ? `<div style="color:#0f172a;margin-top:4px;font-size:12px;">💬 ${cleanComment}</div>` : ''}</div></div>`;
+      }).join('') : '';
+      const moreBtn = (isOpen && arr.length > limit) ? `<button type="button" onclick="moreLogMonth('${ym}')" class="btn-sm" style="width:100%;margin:8px 0 10px;">Показать ещё (${arr.length - limit})</button>` : '';
+      return `<div class="card" style="padding:0;overflow:hidden;margin-bottom:10px;"><div onclick="toggleLogMonth('${ym}')" style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:#f8fafc;cursor:pointer;border-bottom:${isOpen ? '1px solid #e2e8f0' : 'none'};"><strong style="font-size:13px;color:#1e293b;">${isOpen ? '▾' : '▸'} ${fmtYm(ym)}</strong><span style="font-size:12px;color:#64748b;font-weight:600;">${arr.length} записей</span></div>${isOpen ? `<div style="padding:0 14px;">${rowsHtml}${moreBtn}</div>` : ''}</div>`;
+    }).join('');
   }
 }
 

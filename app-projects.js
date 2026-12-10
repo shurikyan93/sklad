@@ -298,19 +298,18 @@ function openObj(oid) {
     return `<div class="card" onclick="openStage(${s.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;"><div style="flex:1;min-width:0;"><strong>${s.name}</strong>${sub}</div><span class="badge ${st}" style="flex-shrink:0;">${stNames[st]}</span></div></div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапов пока нет</div>');
 
-  box.innerHTML = `<div class="card">
-    <div style="margin-bottom:8px;">
-      <h3 style="margin:0 0 2px;font-size:17px;line-height:1.25;">${o.name}</h3>
-      <small style="color:#64748b;display:block;">${cleanObjAddress(o.address) || 'Адрес не указан'} · <span class="badge stock" style="font-size:10px;">${getTierLabel(getObjPriceTier(o.id))}</span>
-</small>
+   box.innerHTML = `<div class="card">
+    <div style="margin-bottom:10px;">
+      <h3 style="margin:0 0 3px;font-size:17px;line-height:1.25;">${o.name}</h3>
+      <small style="color:#64748b;display:block;">${cleanObjAddress(o.address) || 'Адрес не указан'} · <span class="badge stock" style="font-size:10px;">${getTierLabel(getObjPriceTier(o.id))}</span></small>
     </div>
-    <div class="row" style="gap:6px;flex-wrap:wrap;">
-      ${!isWorker ? `<button onclick="copyClientLink(${o.id})" class="btn-sm btn-purple" style="padding:7px 11px;" title="Ссылка для заказчика">🔗</button>` : ''}
-      ${!isWorker ? `<button onclick="editObjModal(${o.id})" class="btn-sm" style="padding:7px 11px;" title="Редактировать">✏️</button>` : ''}
-      ${!isWorker ? `<button onclick="exportObjectActPDF(${o.id})" class="btn-sm btn-green" style="padding:7px 10px;" title="Сводный акт по объекту в PDF">📄 Акт</button>` : ''}
-      <button onclick="backToObjList()" class="btn-sm btn-dark" style="margin-left:auto;padding:7px 12px;">← Объекты</button>
+    <div class="row" style="gap:6px;flex-wrap:nowrap;">
+      ${!isWorker ? `<button type="button" onclick="copyClientLink(${o.id})" class="filter-pill" style="flex:0 0 auto;width:36px;padding:7px 0 !important;" title="Ссылка для заказчика">🔗</button>` : ''}
+      ${!isWorker ? `<button type="button" onclick="editObjModal(${o.id})" class="filter-pill" style="flex:0 0 auto;width:36px;padding:7px 0 !important;" title="Редактировать">✏️</button>` : ''}
+      ${!isWorker ? `<button type="button" onclick="exportObjectActPDF(${o.id})" class="filter-pill" style="flex:0 0 auto;padding:7px 10px !important;" title="Сводный акт по объекту в PDF">📄 Акт</button>` : ''}
+      <button type="button" onclick="backToObjList()" class="btn-sm btn-dark" style="margin-left:auto;padding:7px 11px;white-space:nowrap;">← Объекты</button>
     </div>
-    ${!isWorker ? `<div class="row" style="margin-top:10px;"><input id="new-stage-name" placeholder="Название нового этапа" style="margin:0;"><button onclick="addStage()" class="btn-sm btn-green">+ Этап</button></div>` : ''}
+    ${!isWorker ? `<div class="row" style="margin-top:10px;gap:6px;"><input id="new-stage-name" placeholder="Название нового этапа" style="margin:0;flex:1;min-width:0;"><button type="button" onclick="addStage()" class="btn-sm btn-green" style="width:auto;margin:0;padding:10px 12px;white-space:nowrap;flex-shrink:0;">+ Этап</button></div>` : ''}
   </div>${docsHtml}${stagesHtml}`;
 }
 async function returnStageMatsToStock(sid) {
@@ -1613,9 +1612,11 @@ function showSalTab(t) {
     document.getElementById('s-sec-' + x)?.classList.toggle('hidden', x !== t);
     document.getElementById('ns-' + x)?.classList.toggle('active', x === t);
   });
+  document.getElementById('fab-add-rec')?.classList.toggle('hidden', t !== 'receipts');
   if (t === 'receipts' && typeof renderReceiptsTab === 'function') renderReceiptsTab();
   else renderSalaryMod();
 }
+
 function renderStaffWorkJournal() {
   updateSjDateLabel();
   const empSel = document.getElementById('sj-filter-emp');
@@ -1633,7 +1634,10 @@ function renderStaffWorkJournal() {
 
   ['all', 'shift', 'piece'].forEach(k => {
     const b = document.getElementById('sj-t-' + k);
-    if (b) b.style.opacity = journalTypeFilter === k ? '1' : '0.6';
+    if (b) {
+      b.className = 'filter-pill' + (journalTypeFilter === k ? ' active' : '');
+      b.style.opacity = '1';
+    }
   });
 
   const fEmp = isWorker ? String(user.id) : (empSel.value || 'all');
@@ -1696,8 +1700,7 @@ function renderStaffWorkJournal() {
       const ob = objs.find(o => Number(o.id) === Number(first.object_id));
       const st = stages.find(s => Number(s.id) === Number(first.stage_id));
       const eName = emp ? emp.name : 'Сотрудник';
-      const parts = eName.trim().split(/\s+/);
-      const ini = ((parts.at(0) || '').slice(0, 1) + (parts.at(1) || (parts.at(0) || '').slice(1, 2))).toUpperCase();
+      const ini = getEmpInitials(eName);
       const bg = colors[Number(first.employee_id || 0) % colors.length];
 
       const isRej = first.status === 'rejected';
@@ -1709,31 +1712,17 @@ function renderStaffWorkJournal() {
       const editFn = en.isShift ? `editShiftModal(${first.id})` : `editOrderBatchModal('${en.key}', ${isRej})`;
       const delFn = en.isShift ? `delWorkLog(${first.id})` : `delOrderBatch('${en.key}')`;
       const btnsHtml = canManage
-        ? `<div class="row"><button onclick="${editFn}" class="btn-sm" style="padding:4px 7px;">✏️</button><button onclick="${delFn}" class="btn-sm btn-red" style="padding:4px 7px;">✕</button></div>`
+        ? `<div class="row" style="gap:4px;"><button onclick="${editFn}" class="btn-sm btn-icon" title="Редактировать">✏️</button><button onclick="${delFn}" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button></div>`
         : '';
 
       const innerLines = en.items.map((x, idx) => `<div style="padding:2px 0;">${en.items.length > 1 ? (idx + 1) + '. ' : ''}${x.work_name} — <strong>${x.qty} ${x.unit || 'шт'}</strong> × ${Number(x.rate || 0).toLocaleString('ru-RU')} ₽ = <strong>${Number(x.total || 0).toLocaleString('ru-RU')} ₽</strong></div>`).join('');
-const linesBox = !en.isShift
-  ? (en.items.length > 1
-    ? `<details style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:5px 8px;margin-top:5px;font-size:12px;color:#334155;"><summary style="cursor:pointer;font-weight:bold;color:#2563eb;">📋 Показать позиции (${en.items.length} шт.)</summary><div style="margin-top:4px;border-top:1px dashed #cbd5e1;padding-top:4px;">${innerLines}</div></details>`
-    : `<div style="background:#f8fafc;border-radius:8px;padding:5px 8px;margin-top:5px;font-size:12px;color:#334155;">${innerLines}</div>`)
-  : '';
+      const linesBox = !en.isShift
+        ? (en.items.length > 1
+          ? `<details style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:5px 8px;margin-top:5px;font-size:12px;color:#334155;"><summary style="cursor:pointer;font-weight:bold;color:#2563eb;">📋 Показать позиции (${en.items.length} шт.)</summary><div style="margin-top:4px;border-top:1px dashed #cbd5e1;padding-top:4px;">${innerLines}</div></details>`
+          : `<div style="background:#f8fafc;border-radius:8px;padding:5px 8px;margin-top:5px;font-size:12px;color:#334155;">${innerLines}</div>`)
+        : '';
 
-      return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:4px;">
-        <div class="row" style="gap:8px;">
-          <div style="width:36px;height:36px;border-radius:50%;background:${bg};color:#fff;font-weight:bold;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${ini}</div>
-          <div style="flex:1;min-width:0;">
-            <strong>${eName}</strong>${stBadge}<br>
-            <small style="color:#64748b;">${ob ? ob.name : 'Без объекта'}${st ? ' · ' + st.name : ''}</small>${rejReasonHtml}
-          </div>
-          <div style="text-align:right;white-space:nowrap;">
-            <strong style="font-size:13px;">${en.qtyText}</strong><br>
-            <small style="color:#059669;">${Math.round(en.sum).toLocaleString('ru-RU')} ₽</small>
-          </div>
-          ${btnsHtml}
-        </div>
-        ${linesBox}
-      </div>`;
+      return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:4px;"><div class="row" style="gap:8px;"><div style="width:36px;height:36px;border-radius:50%;background:${bg};color:#fff;font-weight:bold;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${ini}</div><div style="flex:1;min-width:0;"><strong>${eName}</strong>${stBadge}<br><small style="color:#64748b;">${ob ? ob.name : 'Без объекта'}${st ? ' · ' + st.name : ''}</small>${rejReasonHtml}</div><div style="text-align:right;white-space:nowrap;"><strong style="font-size:13px;">${en.qtyText}</strong><br><small style="color:#059669;">${Math.round(en.sum).toLocaleString('ru-RU')} ₽</small></div>${btnsHtml}</div>${linesBox}</div>`;
     }).join('');
     return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #f1f5f9;"><strong>📅 ${title}</strong><small style="color:#64748b;">Записей: ${byDate[d].length}</small></div>${itemsHtml}</div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Записей в журнале пока нет</div>';
@@ -2038,59 +2027,38 @@ function renderSalaryMod() {
   document.getElementById('s-worker-summary')?.classList.toggle('hidden', !isWorker || curSalTab !== 'pays');
   document.getElementById('s-worker-logs')?.classList.add('hidden');
   const canApprove = typeof getEmpPerms === 'function' ? !!getEmpPerms(user).approve : (isAdmin || isForeman);
-document.getElementById('s-approve-box').classList.toggle('hidden', !canApprove);
+  document.getElementById('s-approve-box').classList.toggle('hidden', !canApprove);
   document.getElementById('s-debt-box').classList.toggle('hidden', !isAdmin);
   document.getElementById('s-history-box').classList.remove('hidden');
 
   const fabWork = document.getElementById('fab-add-work');
   if (fabWork) fabWork.setAttribute('onclick', isWorker ? 'openWorkerWorkModal()' : 'openQuickWorkModal()');
 
-     if (isWorker) {
+  if (isWorker) {
     const myLogs = wLogs.filter(w => Number(w.employee_id) === Number(user.id));
     const earned = myLogs.filter(w => w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
     const pendingSum = myLogs.filter(w => w.status === 'pending').reduce((s, w) => s + Number(w.total || 0), 0);
     const paid = salPays.filter(p => Number(p.employee_id) === Number(user.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
     const debt = earned - paid;
     const rejCount = myLogs.filter(w => w.status === 'rejected').length;
-    const rejAlert = rejCount > 0
-      ? `<div onclick="showSalTab('journal')" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:8px 10px;border-radius:10px;margin-bottom:8px;font-size:12px;font-weight:bold;cursor:pointer;">⚠️ Есть позиции на исправлении (${rejCount} шт.) — нажмите, чтобы открыть журнал и исправить ➔</div>`
-      : '';
-
-    document.getElementById('s-worker-summary').innerHTML = `<h3>💰 Мой баланс по ЗП</h3>${rejAlert}
-      <div class="list-row"><span>Подтверждено (начислено):</span><strong>${earned.toLocaleString('ru-RU')} ₽</strong></div>
-      <div class="list-row"><span>На проверке у прораба:</span><strong style="color:#d97706;">${pendingSum.toLocaleString('ru-RU')} ₽</strong></div>
-      <div class="list-row"><span>Выплачено:</span><strong style="color:#059669;">${paid.toLocaleString('ru-RU')} ₽</strong></div>
-      <div class="list-row"><strong>Остаток к выплате:</strong><strong style="color:${debt > 0 ? '#e11d48' : '#059669'};font-size:15px;">${debt.toLocaleString('ru-RU')} ₽</strong></div>`;
+    const rejAlert = rejCount > 0 ? `<div onclick="showSalTab('journal')" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:8px 10px;border-radius:10px;margin-bottom:8px;font-size:12px;font-weight:bold;cursor:pointer;">⚠️ Есть позиции на исправлении (${rejCount} шт.) — нажмите, чтобы открыть журнал и исправить ➔</div>` : '';
+    document.getElementById('s-worker-summary').innerHTML = `<h3>💰 Мой баланс по ЗП</h3>${rejAlert}<div class="list-row"><span>Подтверждено (начислено):</span><strong>${earned.toLocaleString('ru-RU')} ₽</strong></div><div class="list-row"><span>На проверке у прораба:</span><strong style="color:#d97706;">${pendingSum.toLocaleString('ru-RU')} ₽</strong></div><div class="list-row"><span>Выплачено:</span><strong style="color:#059669;">${paid.toLocaleString('ru-RU')} ₽</strong></div><div class="list-row"><strong>Остаток к выплате:</strong><strong style="color:${debt > 0 ? '#e11d48' : '#059669'};font-size:15px;">${debt.toLocaleString('ru-RU')} ₽</strong></div>`;
   }
 
-    if (isAdmin || isForeman) {
+  if (isAdmin || isForeman) {
     const pend = wLogs.filter(w => w.status === 'pending');
-    const groups = [];
-    const byBatch = {};
+    const groups = [], byBatch = {};
     pend.forEach(w => {
       const key = w.batch_id ? w.batch_id : ('SINGLE-' + w.id);
       if (!byBatch[key]) { byBatch[key] = { key, items: [] }; groups.push(byBatch[key]); }
       byBatch[key].items.push(w);
     });
-
     document.getElementById('s-pending-list').innerHTML = groups.map(g => {
-      const first = g.items.at(0);
-      const emp = emps.find(e => Number(e.id) === Number(first.employee_id));
-      const st = stages.find(s => Number(s.id) === Number(first.stage_id));
-      const ob = objs.find(o => Number(o.id) === Number(first.object_id));
+      const first = g.items.at(0), emp = emps.find(e => Number(e.id) === Number(first.employee_id));
+      const st = stages.find(s => Number(s.id) === Number(first.stage_id)), ob = objs.find(o => Number(o.id) === Number(first.object_id));
       const totalSum = g.items.reduce((s, x) => s + Number(x.total || 0), 0);
       const linesHtml = g.items.map((x, idx) => `<div style="font-size:12px;color:#334155;padding:2px 0;">${g.items.length > 1 ? (idx + 1) + '. ' : ''}${x.work_name} — <strong>${x.qty} ${x.unit || 'шт'}</strong> × ${Number(x.rate || 0).toLocaleString('ru-RU')} ₽ = <strong>${Number(x.total || 0).toLocaleString('ru-RU')} ₽</strong>${x.comment ? ' <small style="color:#64748b;">(' + x.comment + ')</small>' : ''}</div>`).join('');
-      return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-        <div class="row" style="justify-content:space-between;">
-          <div><strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong style="color:#059669;">${totalSum.toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${ob ? ob.name : ''}${st ? ' · ' + st.name : ''}${g.items.length > 1 ? ' · Позиций: ' + g.items.length : ''}</small></div>
-          <div class="row">
-            <button onclick="editOrderBatchModal('${g.key}')" class="btn-sm" title="Изменить">✏️</button>
-            <button onclick="approveOrderBatch('${g.key}')" class="btn-sm btn-green" title="Утвердить">✓</button>
-            <button onclick="rejectOrderBatchModal('${g.key}')" class="btn-sm btn-red" title="Вернуть на исправление">↩️</button>
-          </div>
-        </div>
-        <div style="background:#f8fafc;border-radius:8px;padding:6px 8px;">${linesHtml}</div>
-      </div>`;
+      return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:6px;"><div class="row" style="justify-content:space-between;"><div><strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong style="color:#059669;">${totalSum.toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${ob ? ob.name : ''}${st ? ' · ' + st.name : ''}${g.items.length > 1 ? ' · Позиций: ' + g.items.length : ''}</small></div><div class="row" style="gap:4px;"><button onclick="editOrderBatchModal('${g.key}')" class="btn-sm btn-icon" title="Изменить">✏️</button><button onclick="approveOrderBatch('${g.key}')" class="btn-sm btn-green btn-icon" title="Утвердить">✓</button><button onclick="rejectOrderBatchModal('${g.key}')" class="btn-sm btn-red btn-icon" title="Вернуть на исправление">↩️</button></div></div><div style="background:#f8fafc;border-radius:8px;padding:6px 8px;">${linesHtml}</div></div>`;
     }).join('') || '<div style="font-size:12px;color:#94a3b8;">Нет работ на проверке</div>';
   }
 
@@ -2101,7 +2069,7 @@ document.getElementById('s-approve-box').classList.toggle('hidden', !canApprove)
       const paid = salPays.filter(p => Number(p.employee_id) === Number(e.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
       const debt = earned - paid;
       if (debt > 0) totalDebt += debt;
-      return `<div class="list-row" style="gap:8px;"><div onclick="openPayModal(${e.id})" style="flex:1;min-width:0;cursor:pointer;"><strong>${e.name}</strong><br><small style="color:#64748b;">Начислено: ${earned.toLocaleString('ru-RU')} ₽ · Выплачено: ${paid.toLocaleString('ru-RU')} ₽</small></div><div class="row" style="gap:6px;"><strong onclick="openPayModal(${e.id})" style="cursor:pointer;color:${debt > 0 ? '#e11d48' : '#059669'};">${debt.toLocaleString('ru-RU')} ₽</strong><button type="button" onclick="openEmpStatementModal(${e.id})" class="btn-sm btn-dark" style="padding:4px 8px;margin:0;" title="Выписка движений за период">📄</button></div></div>`;
+      return `<div class="list-row" style="gap:8px;padding:10px 0;"><div onclick="openPayModal(${e.id})" style="flex:1;min-width:0;cursor:pointer;"><strong style="font-size:14px;color:#0f172a;">${e.name}</strong></div><div class="row" style="gap:8px;flex-shrink:0;"><strong onclick="openPayModal(${e.id})" style="cursor:pointer;white-space:nowrap;font-size:14px;color:${debt > 0 ? '#e11d48' : '#059669'};">${debt.toLocaleString('ru-RU')} ₽</strong><button type="button" onclick="openEmpStatementModal(${e.id})" class="btn-sm btn-dark btn-icon" title="Выписка движений за период">📄</button></div></div>`;
     }).join('');
     document.getElementById('s-total-debt').textContent = `${totalDebt.toLocaleString('ru-RU')} ₽`;
   }
@@ -2115,11 +2083,10 @@ document.getElementById('s-approve-box').classList.toggle('hidden', !canApprove)
   }
   const fEmp = isWorker ? String(user.id) : (filterSel.value || 'all');
   const filteredPays = salPays.filter(p => fEmp === 'all' || Number(p.employee_id) === Number(fEmp));
-    const monthsNom = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const monthsNom = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
   const groupsMap = new Map();
   filteredPays.forEach(p => {
-    const dt = String(p.pay_date || p.created_at || '').slice(0, 10);
-    const ym = dt.slice(0, 7) || '0000-00';
+    const ym = String(p.pay_date || p.created_at || '').slice(0, 7) || '0000-00';
     if (!groupsMap.has(ym)) groupsMap.set(ym, []);
     groupsMap.get(ym).push(p);
   });
@@ -2132,15 +2099,9 @@ document.getElementById('s-approve-box').classList.toggle('hidden', !canApprove)
     const isOpen = idxM++ === 0 ? 'open' : '';
     const rowsHtml = list.map(p => {
       const e = emps.find(x => Number(x.id) === Number(p.employee_id));
-      return `<div class="list-row" style="padding:6px 2px;"><div><strong>${isWorker ? '' : (e ? e.name + ' · ' : '')}${Number(p.amount || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${fmtDate(p.pay_date || p.created_at)}${p.comment ? ' · ' + p.comment : ''}</small></div>${isAdmin ? `<div class="row"><button onclick="editPayModal(${p.id})" class="btn-sm">✏️</button><button onclick="delPay(${p.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`;
+      return `<div class="list-row" style="padding:7px 2px;"><div><strong>${isWorker ? '' : (e ? e.name + ' · ' : '')}${Number(p.amount || 0).toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${fmtDate(p.pay_date || p.created_at)}${p.comment ? ' · ' + p.comment : ''}</small></div>${isAdmin ? `<div class="row" style="gap:4px;"><button onclick="editPayModal(${p.id})" class="btn-sm btn-icon" title="Редактировать">✏️</button><button onclick="delPay(${p.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button></div>` : ''}</div>`;
     }).join('');
-    return `<details ${isOpen} style="border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px;margin-bottom:6px;background:#f8fafc;">
-      <summary style="cursor:pointer;font-size:13px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;">
-        <span>📅 ${title} (${list.length})</span>
-        <span style="color:#059669;">${mSum.toLocaleString('ru-RU')} ₽</span>
-      </summary>
-      <div style="margin-top:6px;background:#fff;border-radius:8px;padding:2px 6px;">${rowsHtml}</div>
-    </details>`;
+    return `<details ${isOpen} style="border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px;margin-bottom:6px;background:#f8fafc;"><summary style="cursor:pointer;font-size:13px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;"><span>📅 ${title} (${list.length})</span><span style="color:#059669;white-space:nowrap;">${mSum.toLocaleString('ru-RU')} ₽</span></summary><div style="margin-top:6px;background:#fff;border-radius:8px;padding:2px 6px;">${rowsHtml}</div></details>`;
   }).join('');
 
   document.getElementById('s-pay-history').innerHTML = groupedHtml || '<div style="font-size:12px;color:#94a3b8;">Выплат пока нет</div>';
@@ -3066,24 +3027,12 @@ function renderReceiptsTab() {
   const isStaff = user.role === 'admin' || user.role === 'foreman';
   const all = (tLogs || []).filter(l => l.action === 'Подотчётный чек').map(parseRecLog);
   const myItems = isStaff ? all : all.filter(x => Number(x.empId) === Number(user.id));
-
   const curMonth = new Date().toISOString().slice(0, 7);
   if (openRecMonths[curMonth] === undefined) openRecMonths[curMonth] = true;
-
   const mNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-  const fmtYm = ym => {
-    const [y, m] = ym.split('-');
-    return `${mNames[Number(m) - 1] || m} ${y}`;
-  };
-
+  const fmtYm = ym => { const [y, m] = ym.split('-'); return `${mNames[Number(m) - 1] || m} ${y}`; };
   const tgtNames = { stage: '🏗️ В этап', stock: '📦 На склад', tool: '🧰 Инструмент', overhead: '⛽ Накладные' };
-  const stBadges = {
-    'ОЖИДАЕТ': '<span class="badge wait_pay">На проверке</span>',
-    'УТВЕРЖДЁН': '<span class="badge repair">Долг работнику</span>',
-    'ПРОРАБ': '<span class="badge work">К возмещению</span>',
-    'ВОЗМЕЩЕНО': '<span class="badge stock">Закрыто</span>'
-  };
-
+  const stBadges = { 'ОЖИДАЕТ': '<span class="badge wait_pay">На проверке</span>', 'УТВЕРЖДЁН': '<span class="badge repair">Долг работнику</span>', 'ПРОРАБ': '<span class="badge work">К возмещению</span>', 'ВОЗМЕЩЕНО': '<span class="badge stock">Закрыто</span>' };
   let bodyHtml = '';
   if (!myItems.length) {
     bodyHtml = '<div style="text-align:center;color:#94a3b8;font-size:12px;padding:12px;">Чеков пока нет</div>';
@@ -3091,109 +3040,73 @@ function renderReceiptsTab() {
     const groups = {};
     [...myItems].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || Number(b.id) - Number(a.id)).forEach(r => {
       const ym = String(r.date || '').slice(0, 7) || 'Без даты';
-      if (!groups[ym]) groups[ym] = [];
-      groups[ym].push(r);
+      (groups[ym] = groups[ym] || []).push(r);
     });
-
     bodyHtml = Object.entries(groups).map(([ym, arr]) => {
       const mSum = arr.reduce((s, r) => s + Number(r.sum || 0), 0);
       const isOpen = !!openRecMonths[ym];
-
       const rowsHtml = isOpen ? arr.map(r => {
-        const emp = emps.find(e => Number(e.id) === Number(r.empId));
-        const ob = objs.find(o => Number(o.id) === Number(r.objId));
-        const photoBtn = r.docId ? `<button type="button" onclick="viewDocPhoto(${r.docId})" class="btn-sm btn-dark" style="width:auto;margin:0;padding:4px 8px;" title="Фото чека">🖼️</button>` : '';
-        const canEditDel = isStaff || r.st === 'ОЖИДАЕТ';
-        const editDelBtns = canEditDel
-          ? `<button type="button" onclick="editReceiptLog(${r.id})" class="btn-sm" style="width:auto;margin:0;padding:4px 8px;" title="Редактировать">✏️</button>
-             <button type="button" onclick="forceDelReceiptLog(${r.id})" class="btn-sm btn-red" style="width:auto;margin:0;padding:4px 8px;" title="Удалить">🗑️</button>`
-          : '';
-
+        const emp = emps.find(e => Number(e.id) === Number(r.empId)), ob = objs.find(o => Number(o.id) === Number(r.objId));
+        const stObj = r.sid ? (stages || []).find(s => Number(s.id) === Number(r.sid)) : null;
+        const placeText = (ob && ob.id !== 1) ? ` (${ob.name}${stObj ? ' · ' + stObj.name : ''})` : '';
+        const photoBtn = r.docId ? `<button type="button" onclick="viewDocPhoto(${r.docId})" class="btn-sm btn-dark btn-icon" title="Фото чека">🖼️</button>` : '';
+        const editDelBtns = (isStaff || r.st === 'ОЖИДАЕТ') ? `<button type="button" onclick="editReceiptLog(${r.id})" class="btn-sm btn-icon" title="Редактировать">✏️</button><button type="button" onclick="forceDelReceiptLog(${r.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>` : '';
         let actBtns = '';
         if (isStaff) {
-          if (r.st === 'ОЖИДАЕТ') {
-            actBtns = `<button type="button" onclick="approveReceiptLog(${r.id})" class="btn-sm btn-green" style="padding:4px 8px;">✓ Принять</button>`;
-          } else if (r.st === 'УТВЕРЖДЁН') {
-            actBtns = `<button type="button" onclick="compensateWorkerReceipt(${r.id})" class="btn-sm btn-amber" style="padding:4px 8px;">💸 Возместить</button>`;
-          } else if (r.st === 'ПРОРАБ') {
-            actBtns = `<button type="button" onclick="closeSingleBossReceipt(${r.id})" class="btn-sm btn-green" style="padding:4px 8px;">💸 Возместить</button>`;
-          }
+          if (r.st === 'ОЖИДАЕТ') actBtns = `<button type="button" onclick="approveReceiptLog(${r.id})" class="btn-sm btn-green">✓ Принять</button>`;
+          else if (r.st === 'УТВЕРЖДЁН') actBtns = `<button type="button" onclick="compensateWorkerReceipt(${r.id})" class="btn-sm btn-amber">💸 Возместить</button>`;
+          else if (r.st === 'ПРОРАБ') actBtns = `<button type="button" onclick="closeSingleBossReceipt(${r.id})" class="btn-sm btn-green">💸 Возместить</button>`;
         }
-
-        return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:5px;padding:8px 0;">
-          <div class="row" style="justify-content:space-between;align-items:flex-start;">
-            <div style="padding-right:6px;">
-              <strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong style="color:#0f172a;">${r.sum.toLocaleString('ru-RU')} ₽</strong> ${stBadges[r.st] || ''}<br>
-              <small style="color:#64748b;">${fmtDate(r.date)} · ${tgtNames[r.target] || ''}${ob && ob.id !== 1 ? ' (' + ob.name + ')' : ''}</small>
-            </div>
-            <div class="row" style="gap:4px;flex-shrink:0;">${photoBtn}${editDelBtns}</div>
-          </div>
-          ${r.desc ? `<div style="font-size:12px;color:#334155;">💬 ${r.desc}</div>` : ''}
-          ${actBtns ? `<div class="row" style="gap:6px;margin-top:2px;">${actBtns}</div>` : ''}
-        </div>`;
+        const qtyInfo = (r.qty && Number(r.qty) !== 1) ? ` · ${r.qty} ${r.unit}` : '';
+        return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:5px;padding:9px 0;"><div class="row" style="justify-content:space-between;align-items:flex-start;"><div style="padding-right:6px;min-width:0;flex:1;"><strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong style="color:#0f172a;">${r.sum.toLocaleString('ru-RU')} ₽</strong> ${stBadges[r.st] || ''}<br><small style="color:#64748b;">${fmtDate(r.date)} · ${tgtNames[r.target] || ''}${placeText}</small></div><div class="row" style="gap:4px;flex-shrink:0;">${photoBtn}${editDelBtns}</div></div>${r.desc ? `<div style="font-size:12px;color:#334155;">💬 ${r.desc}${qtyInfo}</div>` : ''}${actBtns ? `<div class="row" style="gap:6px;margin-top:2px;">${actBtns}</div>` : ''}</div>`;
       }).join('') : '';
-
-      return `
-        <div style="border:1px solid #e2e8f0;border-radius:10px;margin-bottom:8px;overflow:hidden;background:#fff;">
-          <div onclick="toggleRecMonth('${ym}')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f8fafc;cursor:pointer;">
-            <strong style="font-size:13px;color:#1e293b;">${isOpen ? '▾' : '▸'} ${fmtYm(ym)} <span style="color:#64748b;font-weight:normal;">(${arr.length})</span></strong>
-            <strong style="font-size:13px;color:#0f172a;">${mSum.toLocaleString('ru-RU')} ₽</strong>
-          </div>
-          ${isOpen ? `<div style="padding:0 12px;">${rowsHtml}</div>` : ''}
-        </div>`;
+      return `<div style="border:1px solid #e2e8f0;border-radius:10px;margin-bottom:8px;overflow:hidden;background:#fff;"><div onclick="toggleRecMonth('${ym}')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f8fafc;cursor:pointer;"><strong style="font-size:13px;color:#1e293b;">${isOpen ? '▾' : '▸'} ${fmtYm(ym)} <span style="color:#64748b;font-weight:normal;">(${arr.length})</span></strong><strong style="font-size:13px;color:#0f172a;">${mSum.toLocaleString('ru-RU')} ₽</strong></div>${isOpen ? `<div style="padding:0 12px;">${rowsHtml}</div>` : ''}</div>`;
     }).join('');
   }
-
-  box.innerHTML = `<div class="card">
-    <div class="row" style="justify-content:space-between;margin-bottom:10px;">
-      <h3 style="margin:0;">🧾 Реестр чеков (${myItems.length})</h3>
-      <button type="button" onclick="openSubmitReceiptModal()" style="width:34px;height:34px;border-radius:50%;background:#16a34a;color:#fff;border:none;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px rgba(22,163,74,.3);" title="Добавить чек">+</button>
-    </div>
-    ${bodyHtml}
-  </div>`;
+  box.innerHTML = `<div class="card"><h3 style="margin:0 0 10px;">🧾 Реестр чеков (${myItems.length})</h3>${bodyHtml}</div>`;
 }
 
-async function editReceiptLog(id) {
+function onEditRecTargetChange(preselectStageId) {
+  const tgt = document.getElementById('edit-rec-tgt')?.value;
+  const objBox = document.getElementById('edit-rec-obj-box'), objSel = document.getElementById('edit-rec-obj'), stSel = document.getElementById('edit-rec-stage');
+  if (!objBox) return;
+  objBox.classList.toggle('hidden', tgt !== 'stage');
+  if (tgt === 'stage' && objSel && stSel) {
+    const objStages = (stages || []).filter(s => Number(s.object_id) === Number(objSel.value));
+    stSel.innerHTML = objStages.length ? objStages.map(s => `<option value="${s.id}" ${Number(s.id) === Number(preselectStageId) ? 'selected' : ''}>${s.name}</option>`).join('') : '<option value="">Нет этапов у объекта</option>';
+  }
+}
+
+function editReceiptLog(id) {
   const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));
   if (!rawLog) return;
-  const r = parseRecLog(rawLog);
+  const r = parseRecLog(rawLog), allObjs = (objs || []).filter(o => o.id !== 1), isStaff = user.role === 'admin' || user.role === 'foreman';
+  const unitOpts = typeof renderUnitOptions === 'function' ? renderUnitOptions(r.unit || 'шт') : `<option value="${r.unit || 'шт'}" selected>${r.unit || 'шт'}</option>`;
+  openModal(`<h3>✏️ Редактировать чек</h3><select id="edit-rec-tgt" onchange="onEditRecTargetChange()"><option value="stage" ${r.target === 'stage' ? 'selected' : ''}>🏗️ Материалы на объект (этап)</option><option value="overhead" ${r.target === 'overhead' ? 'selected' : ''}>⛽ Бензин / авто / накладные</option><option value="stock" ${r.target === 'stock' ? 'selected' : ''}>📦 Расходники на склад</option><option value="tool" ${r.target === 'tool' ? 'selected' : ''}>🧰 Инструмент</option></select><div id="edit-rec-obj-box"><select id="edit-rec-obj" onchange="onEditRecTargetChange()">${allObjs.map(o => `<option value="${o.id}" ${Number(o.id) === Number(r.objId) ? 'selected' : ''}>${o.name}</option>`).join('')}</select><select id="edit-rec-stage"></select></div><input id="edit-rec-desc" value="${String(r.desc || '').replace(/"/g, '&quot;')}" placeholder="Наименование / комментарий"><div class="row" style="gap:6px;"><input id="edit-rec-qty" type="number" step="any" value="${r.qty || 1}" placeholder="Кол-во" style="margin:0;flex:1;"><select id="edit-rec-unit" style="margin:0;width:85px;">${unitOpts}</select><input id="edit-rec-sum" type="number" step="any" value="${r.sum}" placeholder="Сумма, ₽" style="margin:0;flex:1.3;"></div><div class="row" style="gap:6px;margin-top:8px;"><input id="edit-rec-date" type="date" value="${r.date}" style="margin:0;flex:1;">${isStaff ? `<select id="edit-rec-st" style="margin:0;flex:1;"><option value="ОЖИДАЕТ" ${r.st === 'ОЖИДАЕТ' ? 'selected' : ''}>На проверке</option><option value="УТВЕРЖДЁН" ${r.st === 'УТВЕРЖДЁН' ? 'selected' : ''}>Долг работнику</option><option value="ПРОРАБ" ${r.st === 'ПРОРАБ' ? 'selected' : ''}>К возмещению</option><option value="ВОЗМЕЩЕНО" ${r.st === 'ВОЗМЕЩЕНО' ? 'selected' : ''}>Закрыто</option></select>` : ''}</div><div class="row" style="margin-top:10px;"><button type="button" onclick="saveEditedReceiptLog(${r.id})" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  onEditRecTargetChange(r.sid);
+}
 
-  const newSumStr = prompt('Сумма чека (₽):', String(r.sum));
-  if (newSumStr === null) return;
-  const newSum = Number(String(newSumStr).replace(',', '.'));
-  if (!newSum || newSum <= 0) return alert('Укажите корректную сумму');
-
-  const newDesc = prompt('Описание / наименование по чеку:', r.desc || '');
-  if (newDesc === null) return;
-
-  const newDate = prompt('Дата чека (ГГГГ-ММ-ДД):', r.date);
-  if (newDate === null) return;
-
-  const metaParts = [
-    `SUM:${newSum}`,
-    `QTY:${r.qty}`,
-    `UNIT:${r.unit}`,
-    `TGT:${r.target}`,
-    r.sid ? `SID:${r.sid}` : '',
-    r.docId ? `DOC:${r.docId}` : ''
-  ].filter(Boolean).join(' | ');
-
-  const updatedComment = `[${r.st}] ${newDesc.trim()} | ${metaParts}`;
-  const patchData = { comment: updatedComment };
-  if (/^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) {
-    patchData.created_at = newDate.trim() + 'T12:00:00';
-  }
-
+async function saveEditedReceiptLog(id) {
+  const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));
+  if (!rawLog) return;
+  const r = parseRecLog(rawLog), target = document.getElementById('edit-rec-tgt')?.value || r.target;
+  const objId = target === 'stage' ? (Number(document.getElementById('edit-rec-obj')?.value) || 1) : 1;
+  const sid = target === 'stage' ? (Number(document.getElementById('edit-rec-stage')?.value) || 0) : 0;
+  const desc = (document.getElementById('edit-rec-desc')?.value || '').trim(), qty = Number(document.getElementById('edit-rec-qty')?.value) || 1;
+  const unit = document.getElementById('edit-rec-unit')?.value || 'шт', sum = Number(document.getElementById('edit-rec-sum')?.value) || 0;
+  const dateVal = document.getElementById('edit-rec-date')?.value || r.date, stEl = document.getElementById('edit-rec-st'), st = stEl ? stEl.value : r.st;
+  if (sum <= 0) return alert('Укажите корректную сумму чека');
+  const metaParts = [`SUM:${sum}`, `QTY:${qty}`, `UNIT:${unit}`, `TGT:${target}`, sid ? `SID:${sid}` : '', r.docId ? `DOC:${r.docId}` : ''].filter(Boolean).join(' | ');
+  const patchData = { object_id: objId, comment: `[${st}] ${desc} | ${metaParts}` };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) patchData.created_at = dateVal + 'T12:00:00';
   await api('logs?id=eq.' + id, 'PATCH', patchData);
-  await refresh();
-  renderReceiptsTab();
+  closeModal(); await refresh(); renderReceiptsTab();
 }
 
 async function forceDelReceiptLog(id) {
   if (!confirm('Удалить этот чек безвозвратно?')) return;
   await api('logs?id=eq.' + id, 'DELETE');
-  await refresh();
-  renderReceiptsTab();
+  await refresh(); renderReceiptsTab();
 }
 
 async function closeSingleBossReceipt(id) {

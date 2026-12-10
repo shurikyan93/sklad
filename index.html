@@ -25,37 +25,36 @@
     input, select { background: #f8fafc; color: #0f172a; }
     input:focus, select:focus { outline: none; background: #ffffff; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
 
-        /* ЕДИНАЯ ДИЗАЙН-СИСТЕМА КНОПОК */
+           /* ЕДИНАЯ ПАСТЕЛЬНАЯ ДИЗАЙН-СИСТЕМА КНОПОК (TINTED SOFT UI) */
     button, label.btn-sm { background: #2563eb; color: #fff; border: none; font-weight: 600; cursor: pointer; border-radius: 11px; transition: transform 0.12s ease, opacity 0.15s ease; }
     button:active, label.btn-sm:active { transform: scale(0.975); }
 
-    .btn-green, .btn-dark { background: #0f172a !important; color: #ffffff !important; border: 1.5px solid #0f172a !important; }
-    .btn-amber, .btn-purple { background: #f8fafc !important; color: #0f172a !important; border: 1.5px solid #cbd5e1 !important; }
-    .btn-red { background: #ffffff !important; color: #dc2626 !important; border: 1.5px solid #fca5a5 !important; }
+    /* Главная кнопка действия — благородный синий (без чёрных пятен) */
+    .btn-green, .btn-dark { background: #2563eb !important; color: #ffffff !important; border: 1.5px solid #2563eb !important; }
+
+    /* Второстепенные кнопки — холодный сланцевый в тон щита эмблемы */
+    .btn-amber, .btn-purple { background: #f1f5f9 !important; color: #334155 !important; border: 1.5px solid #cbd5e1 !important; }
+
+    /* Отмена / Удаление — мягкий розовый в стиль новой корзины */
+    .btn-red { background: #fff1f2 !important; color: #e11d48 !important; border: 1.5px solid #fecdd3 !important; }
 
     /* Компактные кнопки внутри карточек */
-    .btn-sm { width: auto; margin: 0; padding: 7px 11px; font-size: 12px; background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
-    .btn-sm.btn-green, .btn-sm.btn-dark { background: #0f172a !important; color: #ffffff !important; border-color: #0f172a !important; }
-    .btn-sm.btn-red { background: #fff1f2 !important; color: #dc2626 !important; border-color: #fecdd3 !important; }
-    .btn-icon { width: 34px; height: 34px; padding: 0 !important; margin: 0 !important; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .btn-sm { width: auto; margin: 0; padding: 7px 11px; font-size: 12px; background: #f1f5f9 !important; color: #334155 !important; border: 1px solid #cbd5e1 !important; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
+    .btn-sm.btn-green { background: #ecfdf5 !important; color: #059669 !important; border-color: #a7f3d0 !important; }
+    .btn-sm.btn-dark, .btn-sm.btn-edit { background: #eff6ff !important; color: #2563eb !important; border-color: #bfdbfe !important; }
+    .btn-sm.btn-red { background: #fff1f2 !important; color: #e11d48 !important; border-color: #fecdd3 !important; }
+    .btn-icon { width: 34px; height: 34px; padding: 0 !important; margin: 0 !important; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
-    /* Единая кнопка "Меню" и кнопки в тёмной шапке */
+    /* Кнопки в тёмной шапке */
     .hdr-btn { width: auto !important; margin: 0 !important; padding: 6px 11px !important; font-size: 12px !important; border-radius: 10px !important; background: rgba(255, 255, 255, 0.14) !important; color: #ffffff !important; border: 1px solid rgba(255, 255, 255, 0.24) !important; white-space: nowrap; flex-shrink: 0; }
     .hdr-btn-danger { background: rgba(244, 63, 94, 0.22) !important; color: #ffe4e6 !important; border-color: rgba(251, 113, 133, 0.35) !important; }
 
     /* ЕДИНЫЕ ФИЛЬТРЫ-ТАБЛЕТКИ ВО ВСЕХ РАЗДЕЛАХ */
     .filter-pill, .flt-btn, [id^="tf-"], [id^="pf-"], [id^="sj-t-"] { flex: 1 !important; margin: 0 !important; padding: 8px 6px !important; font-size: 12px !important; font-weight: 600 !important; border-radius: 10px !important; background: #f8fafc !important; color: #475569 !important; border: 1px solid #cbd5e1 !important; white-space: nowrap !important; text-align: center !important; opacity: 1 !important; }
-    .filter-pill.active, .flt-btn.active, [id^="tf-"].active, [id^="pf-"].active, [id^="sj-t-"].active { background: #0f172a !important; color: #ffffff !important; border-color: #0f172a !important; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18) !important; }
+    .filter-pill.active, .flt-btn.active, [id^="tf-"].active, [id^="pf-"].active, [id^="sj-t-"].active { background: #eff6ff !important; color: #1d4ed8 !important; border-color: #93c5fd !important; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.12) !important; }
 
     /* ЕДИНАЯ КРУГЛАЯ КНОПКА "+" НА ВСЕХ ВКЛАДКАХ */
-    [id^="fab-"] { position: fixed !important; right: 18px !important; bottom: 82px !important; width: 54px !important; height: 54px !important; border-radius: 50% !important; background: #0f172a !important; color: #ffffff !important; border: none !important; font-size: 28px !important; line-height: 1 !important; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.35) !important; z-index: 20 !important; margin: 0 !important; padding: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; }
-
-    /* Экран входа */
-    .login-box { max-width: 380px; margin: 24px auto; background: #ffffff; border-radius: 20px; padding: 28px 20px 20px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12); border: 1px solid #e2e8f0; text-align: center; }
-    .login-logo { width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 18px; background: #0f172a; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22); }
-
-    .row { display: flex; gap: 8px; align-items: center; }
-    .hub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    [id^="fab-"] { position: fixed !important; right: 18px !important; bottom: 82px !important; width: 54px !important; height: 54px !important; border-radius: 50% !important; background: #2563eb !important; color: #ffffff !important; border: none !important; font-size: 28px !important; line-height: 1 !important; box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35) !important; z-index: 20 !important; margin: 0 !important; padding: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; }
 
     /* ЕДИНАЯ ОБВОДКА ДЛЯ ВСЕХ ПЛИТОК ГЛАВНОГО МЕНЮ */
     .hub-btn { background: #ffffff !important; color: #0f172a !important; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 14px; border-radius: 18px; margin-bottom: 0; min-height: 92px; text-align: left; box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05); cursor: pointer; border: 1.5px solid #e2e8f0 !important; transition: transform 0.15s ease, box-shadow 0.15s ease; }
@@ -410,10 +409,10 @@
 
         <div id="ref-sec-price" class="card hidden">
       <h3 style="margin:0 0 10px;">📑 Прайс-лист</h3>
-      <div class="row" style="gap:6px;margin-bottom:10px;">
-        <button type="button" onclick="downloadPriceTemplate()" class="filter-pill">📥 Шаблон</button>
-        <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;">📤 Excel<input type="file" accept=".xlsx,.xls" class="hidden" onchange="importPriceExcel(this)"></label>
-        <button type="button" onclick="openPriceSettingsModal()" class="filter-pill">⚙️ Настройки</button>
+            <div class="row" style="gap:6px;margin-bottom:10px;">
+        <button type="button" onclick="downloadPriceTemplate()" class="filter-pill" style="flex:1 !important;">📥 Шаблон</button>
+        <label class="filter-pill" style="flex:1 !important;cursor:pointer;display:flex;align-items:center;justify-content:center;">📤 Excel<input type="file" accept=".xlsx,.xls" class="hidden" onchange="importPriceExcel(this)"></label>
+        <button type="button" onclick="openPriceSettingsModal()" class="filter-pill" style="flex:1 !important;">⚙️ Настройки</button>
       </div>
       <input id="ref-wt-search" placeholder="🔍 Поиск по прайсу..." oninput="renderRefPriceList()" style="margin-bottom:6px;">
       <div id="ref-wt-list"></div>

@@ -2607,7 +2607,7 @@ function pickOhDate(iso) {
   else { ohDateTo = iso; }
   updateOhDateLabel();
   renderOhCal();
-  renderOverhead();
+  renderOverheads();
 }
 
 function clearOhDates() {
@@ -2715,14 +2715,15 @@ let openOhMonths = {};
 
 function toggleOhMonth(ym) {
   openOhMonths[ym] = !openOhMonths[ym];
-  renderOverhead();
+  renderOverheads();
 }
 
-function renderOverhead() {
+function renderOverheads() {
   const listEl = document.getElementById('oh-list');
-  const sumEl = document.getElementById('oh-summary');
-  if (!listEl || !sumEl) return;
+  const chartEl = document.getElementById('oh-chart');
+  if (!listEl) return;
 
+  const q = String(document.getElementById('oh-search')?.value || '').trim().toLowerCase();
   const curMonth = new Date().toISOString().slice(0, 7);
   if (openOhMonths[curMonth] === undefined) openOhMonths[curMonth] = true;
 
@@ -2732,30 +2733,55 @@ function renderOverhead() {
     return `${mNames[Number(m) - 1] || m} ${y}`;
   };
 
-  // Сводка по категориям за текущий месяц
-  const curItems = (overheads || []).filter(o => String(o.expense_date || o.created_at || '').startsWith(curMonth));
-  const curTotal = curItems.reduce((s, o) => s + Number(o.amount || 0), 0);
-  const byCat = {};
-  curItems.forEach(o => {
-    const c = o.category || 'Прочее';
-    byCat[c] = (byCat[c] || 0) + Number(o.amount || 0);
-  });
+  // Фильтрация по выбранному периоду в календаре и по строке поиска
+  let filtered = [...(overheads || [])];
+  if (typeof ohDateFrom !== 'undefined' && ohDateFrom) {
+    filtered = filtered.filter(o => String(o.expense_date || o.created_at || '').slice(0, 10) >= ohDateFrom);
+  }
+  if (typeof ohDateTo !== 'undefined' && ohDateTo) {
+    filtered = filtered.filter(o => String(o.expense_date || o.created_at || '').slice(0, 10) <= ohDateTo);
+  }
+  if (q) {
+    filtered = filtered.filter(o =>
+      String(o.category || '').toLowerCase().includes(q) ||
+      String(o.comment || '').toLowerCase().includes(q)
+    );
+  }
 
-  sumEl.innerHTML = `<div style="font-size:13px;margin-bottom:6px;">За текущий месяц: <strong>${curTotal.toLocaleString('ru-RU')} ₽</strong></div>` +
-    (Object.keys(byCat).length
-      ? Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) =>
-          `<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:1px dashed #e2e8f0;"><span>${c}</span><strong>${v.toLocaleString('ru-RU')} ₽</strong></div>`
-        ).join('')
-      : '<div style="font-size:12px;color:#94a3b8;">В этом месяце расходов пока нет</div>');
+  // Структура расходов по категориям (за выбранный период или за все отфильтрованные)
+  if (chartEl) {
+    const totalSum = filtered.reduce((s, o) => s + Number(o.amount || 0), 0);
+    const byCat = {};
+    filtered.forEach(o => {
+      const c = o.category || 'Прочее';
+      byCat[c] = (byCat[c] || 0) + Number(o.amount || 0);
+    });
 
-  if (!overheads || !overheads.length) {
+    chartEl.innerHTML = `<div style="font-size:13px;margin-bottom:6px;">Итого за период: <strong>${totalSum.toLocaleString('ru-RU')} ₽</strong></div>` +
+      (Object.keys(byCat).length
+        ? Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => {
+            const pct = totalSum > 0 ? Math.round((v / totalSum) * 100) : 0;
+            return `<div style="margin-bottom:6px;">
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px;">
+                <span>${c} <small style="color:#64748b;">(${pct}%)</small></span>
+                <strong>${v.toLocaleString('ru-RU')} ₽</strong>
+              </div>
+              <div style="height:6px;background:#f1f5f9;border-radius:4px;overflow:hidden;">
+                <div style="height:100%;width:${pct}%;background:#7c3aed;"></div>
+              </div>
+            </div>`;
+          }).join('')
+        : '<div style="font-size:12px;color:#94a3b8;">За выбранный период расходов нет</div>');
+  }
+
+  if (!filtered.length) {
     listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;">Список расходов пуст</div>';
     return;
   }
 
   // Группировка по месяцам
   const groups = {};
-  [...overheads].sort((a, b) => String(b.expense_date || b.created_at || '').localeCompare(String(a.expense_date || a.created_at || ''))).forEach(o => {
+  filtered.sort((a, b) => String(b.expense_date || b.created_at || '').localeCompare(String(a.expense_date || a.created_at || ''))).forEach(o => {
     const ym = String(o.expense_date || o.created_at || '').slice(0, 7) || 'Без даты';
     if (!groups[ym]) groups[ym] = [];
     groups[ym].push(o);
@@ -2763,7 +2789,7 @@ function renderOverhead() {
 
   listEl.innerHTML = Object.entries(groups).map(([ym, arr]) => {
     const mSum = arr.reduce((s, o) => s + Number(o.amount || 0), 0);
-    const isOpen = !!openOhMonths[ym];
+    const isOpen = !!openOhMonths[ym] || !!q;
     const rowsHtml = isOpen ? arr.map(o => `
       <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9;">
         <div style="padding-right:8px;">
@@ -2771,7 +2797,7 @@ function renderOverhead() {
           <div style="font-size:11px;color:#64748b;">${fmtDate(o.expense_date || o.created_at)}${o.comment ? ' — ' + o.comment : ''}</div>
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0;">
-          <button type="button" onclick="openOhModal(${o.id})" class="btn-sm" style="width:auto;margin:0;padding:5px 8px;">✏️</button>
+          <button type="button" onclick="openEditOverheadModal(${o.id})" class="btn-sm" style="width:auto;margin:0;padding:5px 8px;">✏️</button>
           <button type="button" onclick="delOverhead(${o.id})" class="btn-sm btn-red" style="width:auto;margin:0;padding:5px 8px;">🗑️</button>
         </div>
       </div>`).join('') : '';

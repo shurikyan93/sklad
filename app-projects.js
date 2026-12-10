@@ -3183,6 +3183,22 @@ function openSubmitReceiptModal() {
     <div class="row"><button type="button" id="btn-rec-send" onclick="submitReceiptLog()" class="btn-green">Отправить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   onRecTargetChange();
 }
+function onRecTargetChange() {
+  const tgt = document.getElementById('rec-tgt')?.value;
+  const objBox = document.getElementById('rec-obj-box');
+  const objSel = document.getElementById('rec-obj');
+  const stSel = document.getElementById('rec-stage');
+  if (!objBox) return;
+
+  objBox.classList.toggle('hidden', tgt !== 'stage');
+  if (tgt === 'stage' && objSel && stSel) {
+    const oid = Number(objSel.value);
+    const objStages = (stages || []).filter(s => Number(s.object_id) === oid);
+    stSel.innerHTML = objStages.length
+      ? objStages.map(s => `<option value="${s.id}">${s.name}</option>`).join('')
+      : '<option value="">Нет этапов у объекта</option>';
+  }
+}
 
 async function submitReceiptLog() {
   const tgt = document.getElementById('rec-tgt')?.value || 'stage';

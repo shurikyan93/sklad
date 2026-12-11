@@ -1643,15 +1643,14 @@ function showSalTab(t) {
   });
   const fab = document.getElementById('fab-add-work');
   if (fab) {
-    fab.classList.remove('hidden');
-    if (t === 'receipts') {
+    if (t === 'pays') {
+      fab.classList.add('hidden');
+    } else if (t === 'receipts') {
+      fab.classList.remove('hidden');
       fab.setAttribute('onclick', 'openSubmitReceiptModal()');
       fab.title = 'Подать чек';
-    } else if (t === 'pays') {
-      fab.classList.toggle('hidden', user.role !== 'admin');
-      fab.setAttribute('onclick', `openPayModal(${emps[0]?.id || 0})`);
-      fab.title = 'Оформить выплату';
     } else {
+      fab.classList.remove('hidden');
       fab.setAttribute('onclick', user.role === 'worker' ? 'openWorkerWorkModal()' : 'openQuickWorkModal()');
       fab.title = 'Добавить работы или смену';
     }

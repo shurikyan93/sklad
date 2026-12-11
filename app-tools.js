@@ -248,9 +248,10 @@ async function printAllQR() {
 }
 
 function openToolCard(id) {
-  const t = tools.find(x => x.id === id);
+  const t = tools.find(x => Number(x.id) === Number(id));
   if (!t) return;
-  const h = emps.find(e => e.id === t.holder_id), o = objs.find(x => x.id === t.object_id);
+  const h = emps.find(e => Number(e.id) === Number(t.holder_id));
+  const o = objs.find(x => Number(x.id) === Number(t.object_id));
   const code = t.inv_number || ('TOOL-' + t.id);
   const noObjOpt = '<option value="1">🧤 На руках</option>';
   const objOpt = noObjOpt + objs.filter(x => x.id !== 1).map(x => `<option value="${x.id}">${x.name}</option>`).join('');
@@ -266,7 +267,7 @@ function openToolCard(id) {
   const isMine = Number(t.holder_id) === Number(user.id);
 
   let actions = '';
-    if (status === 'stock') {
+  if (status === 'stock') {
     actions = `<select id="tk-obj">${objOpt}</select><button type="button" onclick="toolTake(${id})" class="btn-green">Взять инструмент себе</button>
       <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;">
         <input id="rp-comm" placeholder="Опишите поломку для ремонта..." style="margin-bottom:6px;">
@@ -274,17 +275,17 @@ function openToolCard(id) {
       </div>`;
   } else if (status === 'work') {
     if (isStaff || isMine) {
-      actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть на склад</button>
-        <input id="rp-comm" placeholder="Опишите поломку..."><button onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
+      actions = `<button type="button" onclick="toolReturn(${id})" class="btn-green">✅ Вернуть на склад</button>
+        <input id="rp-comm" placeholder="Опишите поломку..."><button type="button" onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
     } else {
       actions = `<div style="background:#fef3c7;color:#92400e;padding:8px 10px;border-radius:10px;font-size:12px;margin-bottom:8px;">⚠️ Инструмент закреплён за сотрудником <strong>${h ? h.name : ''}</strong>. Чтобы взять его себе, текущий владелец должен сначала нажать «Вернуть на склад».</div>
-        <input id="rp-comm" placeholder="Опишите поломку..."><button onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
+        <input id="rp-comm" placeholder="Опишите поломку..."><button type="button" onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
     }
   } else if (canEdit) {
-    actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть из ремонта</button>`;
+    actions = `<button type="button" onclick="toolReturn(${id})" class="btn-green">✅ Вернуть из ремонта</button>`;
   }
 
-      openModal(`
+  openModal(`
     <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong style="color:#2563eb;">${code}</strong><button type="button" onclick="closeModal()" class="btn-sm btn-icon">✕</button></div>
     <h3 style="margin-bottom:6px;">${t.name}</h3>
     ${t.photo_url ? `<img src="${t.photo_url}" class="thumb">` : ''}

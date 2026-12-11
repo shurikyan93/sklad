@@ -280,7 +280,7 @@ function openToolCard(id) {
     actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть из ремонта</button>`;
   }
 
-    openModal(`
+      openModal(`
     <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong style="color:#2563eb;">${code}</strong><button type="button" onclick="closeModal()" class="btn-sm btn-icon">✕</button></div>
     <h3 style="margin-bottom:6px;">${t.name}</h3>
     ${t.photo_url ? `<img src="${t.photo_url}" class="thumb">` : ''}
@@ -289,9 +289,10 @@ function openToolCard(id) {
       Поступил: <strong>${dtText}</strong>${canEdit ? ` · Стоимость: <strong>${prText}</strong>` : ''}${t.serial_number ? '<br>S/N: ' + t.serial_number : ''}
     </p>
     ${actions}
-    ${canEdit ? `<div class="row" style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;gap:8px;">
-      <button type="button" onclick="editToolModal(${id})" class="btn-dark btn-sm" style="flex:1;padding:8px 10px;">✏️ Редактировать</button>
-      ${user.role === 'admin' ? `<button type="button" onclick="delTool(${id})" class="btn-red btn-sm" style="flex:1;padding:8px 10px;gap:6px;">${TRASH_SVG} Удалить</button>` : ''}
+    ${canEdit ? `<div class="row" style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;gap:6px;">
+      <button type="button" onclick="editToolModal(${id})" class="btn-dark btn-sm" style="flex:1;padding:8px 6px;">✏️ Изменить</button>
+      <button type="button" onclick="toolWriteOff(${id})" class="btn-amber btn-sm" style="flex:1;padding:8px 6px;">📋 Списать</button>
+      ${user.role === 'admin' ? `<button type="button" onclick="delTool(${id})" class="btn-red btn-sm" style="flex:1;padding:8px 6px;gap:4px;">${TRASH_SVG} Удалить</button>` : ''}
     </div>` : ''}
     ${canEdit ? `<div style="text-align:center;margin-top:12px;">
       <img src="${makeQR(code)}" style="width:110px;height:110px;border:1px solid #cbd5e1;padding:4px;border-radius:8px;">

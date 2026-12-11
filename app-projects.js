@@ -277,23 +277,22 @@ async function delObjDoc(id) {
 
 function openObj(oid) {
   curObjId = oid; stopReceiptCam();
+  const isWorker = user.role === 'worker';
   document.getElementById('p-view-list').classList.add('hidden');
   document.getElementById('p-view-stage-detail').classList.add('hidden');
   const fab = document.getElementById('fab-add-obj');
-if (fab) {
-  fab.classList.toggle('hidden', isWorker);
-  fab.setAttribute('onclick', 'openAddStageModal()');
-  fab.title = 'Добавить этап';
-}
+  if (fab) {
+    fab.classList.toggle('hidden', isWorker);
+    fab.setAttribute('onclick', 'openAddStageModal()');
+    fab.title = 'Добавить этап';
+  }
   const box = document.getElementById('p-view-stages');
   box.classList.remove('hidden');
   const o = objs.find(x => Number(x.id) === Number(oid));
   if (!o) return backToObjList();
   const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
   const docs = (typeof objDocs !== 'undefined' ? objDocs : []).filter(d => Number(d.object_id) === Number(oid) && !String(d.title || '').startsWith('[STAGE:'));
-  const isWorker = user.role === 'worker';
   const stNames = { work: 'В работе', wait_pay: 'Ждёт оплаты', done: 'Завершён' };
-  document.getElementById('fab-add-stage')?.classList.toggle('hidden', isWorker);
 
   const openDocItem = d => (!d.url || d.url.startsWith('data:image/'))
     ? `<span onclick="viewDocPhoto(${d.id})" style="color:#2563eb;font-weight:bold;font-size:13px;cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🖼️ ${d.title}</span>`

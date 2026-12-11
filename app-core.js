@@ -33,10 +33,10 @@ const CHECK_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" s
 const UNDO_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>`;
 
 function unifyUiIcons(root) {
-  (root || document).querySelectorAll('button.btn-sm').forEach(btn => {
+  (root || document).querySelectorAll('button, label.btn-sm').forEach(btn => {
     if (btn.dataset.svgDone) return;
     const txt = btn.textContent.trim();
-    const map = {
+    const iconOnly = {
       '✏️': { svg: EDIT_SVG, cls: 'btn-edit' },
       '🖼️': { svg: PHOTO_SVG, cls: '' },
       '📄': { svg: DOC_SVG, cls: '' },
@@ -45,14 +45,22 @@ function unifyUiIcons(root) {
       '✓': { svg: CHECK_SVG, cls: 'btn-green' },
       '↩️': { svg: UNDO_SVG, cls: 'btn-red' }
     };
-    if (map[txt]) {
-      btn.innerHTML = map[txt].svg;
+    if (iconOnly[txt]) {
+      btn.innerHTML = iconOnly[txt].svg;
       btn.classList.add('btn-icon');
-      if (map[txt].cls) btn.classList.add(map[txt].cls);
+      if (iconOnly[txt].cls) btn.classList.add(iconOnly[txt].cls);
       btn.dataset.svgDone = '1';
     } else if (txt === '✕' && btn.classList.contains('btn-red')) {
       btn.innerHTML = TRASH_SVG;
       btn.classList.add('btn-icon');
+      btn.dataset.svgDone = '1';
+    } else if (txt.startsWith('🗑️')) {
+      const label = txt.replace(/^🗑️\s*/, '');
+      btn.innerHTML = `${TRASH_SVG} <span>${label}</span>`;
+      btn.style.display = 'inline-flex';
+      btn.style.alignItems = 'center';
+      btn.style.justifyContent = 'center';
+      btn.style.gap = '6px';
       btn.dataset.svgDone = '1';
     }
   });

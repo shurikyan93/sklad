@@ -370,7 +370,7 @@ async function toolRepair(id) {
 async function toolWriteOff(id) {
   const t = tools.find(x => Number(x.id) === Number(id));
   if (!t) return;
-  const reason = prompt(`Причина списания «${t.name}» (например: неремонтоспособен, утерян, износ):`, 'Неремонтоспособен');
+  const reason = prompt(`Причина списания «${t.name}» (например: неремонтопригоден, утерян, износ):`, 'Неремонтопригоден');
   if (reason === null) return;
   if (!reason.trim()) return alert('Укажите причину списания');
   const code = t.inv_number ? `#${t.inv_number} ` : '';

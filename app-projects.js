@@ -17,6 +17,11 @@ function backToObjList() {
   document.getElementById('p-view-stages').classList.add('hidden');
   document.getElementById('p-view-stage-detail').classList.add('hidden');
   document.getElementById('fab-add-stage')?.classList.add('hidden');
+  const fab = document.getElementById('fab-add-obj');
+if (fab) {
+  fab.setAttribute('onclick', 'openAddObjModal()');
+  fab.title = 'Добавить объект';
+}
   renderProjList();
 }
 
@@ -274,7 +279,12 @@ function openObj(oid) {
   curObjId = oid; stopReceiptCam();
   document.getElementById('p-view-list').classList.add('hidden');
   document.getElementById('p-view-stage-detail').classList.add('hidden');
-  document.getElementById('fab-add-obj')?.classList.add('hidden');
+  const fab = document.getElementById('fab-add-obj');
+if (fab) {
+  fab.classList.toggle('hidden', isWorker);
+  fab.setAttribute('onclick', 'openAddStageModal()');
+  fab.title = 'Добавить этап';
+}
   const box = document.getElementById('p-view-stages');
   box.classList.remove('hidden');
   const o = objs.find(x => Number(x.id) === Number(oid));
@@ -1631,7 +1641,17 @@ function showSalTab(t) {
     document.getElementById('s-sec-' + x)?.classList.toggle('hidden', x !== t);
     document.getElementById('ns-' + x)?.classList.toggle('active', x === t);
   });
-  document.getElementById('fab-add-rec')?.classList.toggle('hidden', t !== 'receipts');
+  const fab = document.getElementById('fab-add-work');
+  if (fab) {
+    fab.classList.toggle('hidden', t === 'pays');
+    if (t === 'receipts') {
+      fab.setAttribute('onclick', 'openSubmitReceiptModal()');
+      fab.title = 'Подать чек';
+    } else {
+      fab.setAttribute('onclick', user.role === 'worker' ? 'openWorkerWorkModal()' : 'openQuickWorkModal()');
+      fab.title = 'Добавить работы или смену';
+    }
+  }
   if (t === 'receipts' && typeof renderReceiptsTab === 'function') renderReceiptsTab();
   else renderSalaryMod();
 }
@@ -2958,18 +2978,54 @@ function openItemsTrashModal() {
     const leftHrs = Math.max(1, Math.round((86400000 - (Date.now() - t.deletedAt)) / 3600000));
     const title = t.title || (t.item ? `${t.item.name} (${t.item.qty} ${t.item.unit || 'шт'})` : 'Запись');
     const sub = t.sub || [t.objName, t.stageName].filter(Boolean).join(' / ');
-    return `<div class="list-row" style="padding:7px 2px;gap:8px;">
+    return `<div class="list-row" style="padding:7px 2px;gap:6px;">
       <div style="flex:1;min-width:0;font-size:12px;">
         <strong>${title}</strong><br>
         <small style="color:#64748b;">${sub ? sub + ' · ' : ''}ещё ${leftHrs} ч.</small>
       </div>
       <button type="button" onclick="restoreTrashItem(${idx})" class="btn-sm btn-green" style="margin:0;">♻️ Вернуть</button>
+      <button type="button" onclick="purgeTrashItem(${idx})" class="btn-sm btn-red btn-icon" style="margin:0;" title="Удалить окончательно и вернуть материалы на склад">${TRASH_SVG}</button>
     </div>`;
   }).join('') || '<div style="text-align:center;color:#94a3b8;padding:16px;font-size:12px;">Корзина пуста (удалённые данные хранятся 24 часа)</div>';
 
-  openModal(`<h3>🗑️ Корзина (${trash.length})</h3>
+    openModal(`<h3 style="display:flex;align-items:center;gap:6px;">${TRASH_SVG} <span>Корзина (${trash.length})</span></h3>
     <div style="max-height:50vh;overflow-y:auto;margin-bottom:8px;">${rows}</div>
     <button type="button" onclick="closeModal()" class="btn-dark">Закрыть</button>`);
+}
+
+async function purgeTrashItem(idx) {
+  const trash = getDeletedItemsTrash();
+  const entry = trash[idx];
+  if (!entry) return;
+  if (!confirm('Удалить окончательно? Материалы из фактической сметы вернутся на склад.')) return;
+
+  const rawItems = entry.items ? entry.items : (entry.item ? [entry.item] : []);
+  const factMats = rawItems.filter(it => it.estimate_type === 'fact' && it.item_kind === 'mat' && Number(it.qty || 0) > 0);
+  const placeName = entry.title || [entry.objName, entry.stageName].filter(Boolean).join(' / ') || 'Удалённый этап';
+
+  for (const m of factMats) {
+    const qty = Number(m.qty || 0);
+    const existing = (cons || []).find(c => String(c.name || '').trim().toLowerCase() === String(m.name || '').trim().toLowerCase());
+    if (existing) {
+      const newQty = Number(existing.qty || 0) + qty;
+      await api('consumables?id=eq.' + existing.id, 'PATCH', { qty: newQty });
+      existing.qty = newQty;
+    } else {
+      await api('consumables', 'POST', { name: m.name, qty, unit: m.unit || 'шт', price: Number(m.cost_price || 0) });
+    }
+    await api('logs', 'POST', {
+      employee_id: user.id,
+      action: `Возврат на склад: ${m.name}`,
+      object_id: 1,
+      comment: `+${qty} ${m.unit || 'шт'} (при удалении: ${placeName})`,
+      created_at: new Date().toISOString()
+    });
+  }
+
+  trash.splice(idx, 1);
+  try { localStorage.setItem('portal_items_trash', JSON.stringify(trash)); } catch (e) {}
+  await refresh();
+  openItemsTrashModal();
 }
 
 async function restoreTrashItem(idx) {

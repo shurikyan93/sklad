@@ -54,6 +54,7 @@ function getObjLastTs(oid) {
 }
 
 function renderProjList() {
+  if (curObjId) return;
   const stNames = { work: 'В работе', wait_pay: 'Ждёт оплаты', done: 'Завершён' };
   const stOrder = { work: 1, wait_pay: 2, done: 3 };
   const q = (document.getElementById('p-search')?.value || '').trim().toLowerCase();
@@ -1642,10 +1643,14 @@ function showSalTab(t) {
   });
   const fab = document.getElementById('fab-add-work');
   if (fab) {
-    fab.classList.toggle('hidden', t === 'pays');
+    fab.classList.remove('hidden');
     if (t === 'receipts') {
       fab.setAttribute('onclick', 'openSubmitReceiptModal()');
       fab.title = 'Подать чек';
+    } else if (t === 'pays') {
+      fab.classList.toggle('hidden', user.role !== 'admin');
+      fab.setAttribute('onclick', `openPayModal(${emps[0]?.id || 0})`);
+      fab.title = 'Оформить выплату';
     } else {
       fab.setAttribute('onclick', user.role === 'worker' ? 'openWorkerWorkModal()' : 'openQuickWorkModal()');
       fab.title = 'Добавить работы или смену';
@@ -2070,7 +2075,9 @@ function renderSalaryMod() {
   document.getElementById('s-history-box').classList.remove('hidden');
 
   const fabWork = document.getElementById('fab-add-work');
-  if (fabWork) fabWork.setAttribute('onclick', isWorker ? 'openWorkerWorkModal()' : 'openQuickWorkModal()');
+  if (fabWork && curSalTab === 'journal') {
+    fabWork.setAttribute('onclick', isWorker ? 'openWorkerWorkModal()' : 'openQuickWorkModal()');
+  }
 
   if (isWorker) {
     const myLogs = wLogs.filter(w => Number(w.employee_id) === Number(user.id));

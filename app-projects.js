@@ -60,7 +60,11 @@ function renderProjList() {
   const q = (document.getElementById('p-search')?.value || '').trim().toLowerCase();
   const isStaff = user && (user.role === 'admin' || user.role === 'foreman');
   const fab = document.getElementById('fab-add-obj');
-  if (fab) fab.classList.toggle('hidden', !isStaff);
+  if (fab) {
+    fab.classList.toggle('hidden', !isStaff);
+    fab.setAttribute('onclick', 'openAddObjModal()');
+    fab.title = 'Добавить объект';
+  }
 
   ['all', 'work', 'done'].forEach(f => {
     const b = document.getElementById('pf-' + f);
@@ -88,6 +92,7 @@ function renderProjList() {
     const st = getObjStatus(o.id);
     const oStages = stages.filter(s => Number(s.object_id) === Number(o.id));
     const stIds = new Set(oStages.map(s => Number(s.id)));
+    const cleanAddr = typeof cleanObjAddress === 'function' ? cleanObjAddress(o.address) : (o.address || '');
     const badges = [];
     if (isStaff) {
       const paid = stagePays.filter(p => Number(p.object_id) === Number(o.id) || stIds.has(Number(p.stage_id))).reduce((s, p) => s + Number(p.amount || 0), 0);
@@ -101,7 +106,7 @@ function renderProjList() {
       if (st === 'done') badges.push(`<span class="badge ${profitObj >= 0 ? 'stock' : 'repair'}" style="font-size:10px;">💰 Прибыль: ${profitObj >= 0 ? '+' : ''}${profitObj.toLocaleString('ru-RU')} ₽</span>`);
     }
     const tagsHtml = badges.length ? `<div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap;">${badges.join('')}</div>` : '';
-    return `<div class="card" onclick="openObj(${o.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:flex-start;"><div><strong>${o.name}</strong><br><small style="color:#64748b;">Этапов: ${oStages.length}${o.address ? ' · ' + o.address : ''}</small>${tagsHtml}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
+    return `<div class="card" onclick="openObj(${o.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:flex-start;"><div><strong>${o.name}</strong><br><small style="color:#64748b;">Этапов: ${oStages.length}${cleanAddr ? ' · ' + cleanAddr : ''}</small>${tagsHtml}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Объектов не найдено</div>');
 }
 

@@ -102,7 +102,7 @@ hdrEl.innerHTML = makeHdr(showSupBtn ? '🧰 Склад и закупки' : '�
       const code = t.inv_number || ('TOOL-' + t.id);
       const status = t.status || 'stock';
       const place = status === 'work' ? (o && o.id !== 1 ? o.name : 'На руках') : (status === 'repair' ? 'В ремонте' : 'Склад');
-      return `<div class="list-row" onclick="openToolCard(${t.id})" style="cursor:pointer;">
+      return `<div class="list-row" onclick="(${t.id})" style="cursor:pointer;">
         <div style="padding-right:8px;">
           <strong>${code}</strong> · ${t.name}<br>
           <small style="color:#64748b;">📍 ${place}${h ? ' · 👷 ' + h.name : ''}</small>
@@ -266,8 +266,12 @@ function openToolCard(id) {
   const isMine = Number(t.holder_id) === Number(user.id);
 
   let actions = '';
-  if (status === 'stock') {
-    actions = `<select id="tk-obj">${objOpt}</select><button onclick="toolTake(${id})" class="btn-green">Взять инструмент себе</button>`;
+    if (status === 'stock') {
+    actions = `<select id="tk-obj">${objOpt}</select><button type="button" onclick="toolTake(${id})" class="btn-green">Взять инструмент себе</button>
+      <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;">
+        <input id="rp-comm" placeholder="Опишите поломку для ремонта..." style="margin-bottom:6px;">
+        <button type="button" onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт со склада</button>
+      </div>`;
   } else if (status === 'work') {
     if (isStaff || isMine) {
       actions = `<button onclick="toolReturn(${id})" class="btn-green">✅ Вернуть на склад</button>

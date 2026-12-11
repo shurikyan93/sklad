@@ -73,18 +73,21 @@ function renderToolsMod() {
   if (scBar) scBar.classList.toggle('hidden', !isStaff);
   if (scPrint) scPrint.classList.toggle('hidden', !isStaff);
   if (!isStaff && typeof setScanMode === 'function') setScanMode('single');
-const hdrEl = document.getElementById('t-hdr');
-if (hdrEl) {
-  const openReqs = (tLogs || []).filter(l => l.action === 'Заявка на закупку' && !String(l.comment || '').startsWith('[КУПЛЕНО]')).length;
-  const badgeReq = openReqs > 0 ? ` <span style="background:#f59e0b;color:#fff;padding:1px 6px;border-radius:999px;font-size:11px;">${openReqs}</span>` : '';
-  const showSupBtn = typeof canManageSupply === 'function' ? canManageSupply() : isStaff;
-hdrEl.innerHTML = makeHdr(showSupBtn ? '🧰 Склад и закупки' : '🧰 Склад') + (showSupBtn ? `<div style="margin-top:8px;"><button type="button" onclick="openSupplyModal()" class="btn-sm btn-amber" style="width:100%;margin:0;padding:8px;font-weight:bold;">🛒 Заявки на закупку${badgeReq}</button></div>` : '');
-}
+  const hdrEl = document.getElementById('t-hdr');
+  if (hdrEl) {
+    const openReqs = (tLogs || []).filter(l => l.action === 'Заявка на закупку' && !String(l.comment || '').startsWith('[КУПЛЕНО]')).length;
+    const badgeReq = openReqs > 0 ? ` <span style="background:#f59e0b;color:#fff;padding:1px 6px;border-radius:999px;font-size:11px;">${openReqs}</span>` : '';
+    const showSupBtn = typeof canManageSupply === 'function' ? canManageSupply() : isStaff;
+    hdrEl.innerHTML = makeHdr(showSupBtn ? '🧰 Склад и закупки' : '🧰 Склад') + (showSupBtn ? `<div style="margin-top:8px;"><button type="button" onclick="openSupplyModal()" class="btn-sm btn-amber" style="width:100%;margin:0;padding:8px;font-weight:bold;">🛒 Заявки на закупку${badgeReq}</button></div>` : '');
+  }
 
   if (curToolTab === 'tools') {
     ['all', 'stock', 'work', 'repair'].forEach(f => {
       const b = document.getElementById('tf-' + f);
-      if (b) b.style.opacity = toolFilter === f ? '1' : '0.6';
+      if (b) {
+        b.className = 'filter-pill' + (toolFilter === f ? ' active' : '');
+        b.style.opacity = '1';
+      }
     });
     const st = { stock: 'На складе', work: 'В работе', repair: 'В ремонте' };
     const q = (document.getElementById('t-search')?.value || '').trim().toLowerCase();
@@ -102,7 +105,7 @@ hdrEl.innerHTML = makeHdr(showSupBtn ? '🧰 Склад и закупки' : '�
       const code = t.inv_number || ('TOOL-' + t.id);
       const status = t.status || 'stock';
       const place = status === 'work' ? (o && o.id !== 1 ? o.name : 'На руках') : (status === 'repair' ? 'В ремонте' : 'Склад');
-      return `<div class="list-row" onclick="(${t.id})" style="cursor:pointer;">
+      return `<div class="list-row" onclick="openToolCard(${t.id})" style="cursor:pointer;">
         <div style="padding-right:8px;">
           <strong>${code}</strong> · ${t.name}<br>
           <small style="color:#64748b;">📍 ${place}${h ? ' · 👷 ' + h.name : ''}</small>
@@ -110,11 +113,11 @@ hdrEl.innerHTML = makeHdr(showSupBtn ? '🧰 Склад и закупки' : '�
         <span class="badge ${status}">${st[status] || 'На складе'}</span>
       </div>`;
     }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Ничего не найдено</div>';
-      } else if (curToolTab === 'cons') {
+  } else if (curToolTab === 'cons') {
     const q = (document.getElementById('c-search')?.value || '').trim().toLowerCase();
     const list = cons
-  .filter(c => Number(c.qty || 0) > 0 && (!q || c.name.toLowerCase().includes(q)))
-  .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+      .filter(c => Number(c.qty || 0) > 0 && (!q || c.name.toLowerCase().includes(q)))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
     const totalBox = document.getElementById('c-total-box');
     if (totalBox) totalBox.classList.toggle('hidden', !isStaff);
 
@@ -137,7 +140,7 @@ hdrEl.innerHTML = makeHdr(showSupBtn ? '🧰 Склад и закупки' : '�
         <span class="badge ${Number(c.qty) > 0 ? 'stock' : 'repair'}">${c.qty} ${c.unit || 'шт'}</span>
       </div>`;
     }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Материалы не найдены</div>';
-      } else if (curToolTab === 'logs') {
+  } else if (curToolTab === 'logs') {
     const logsBox = document.getElementById('t-logs-list');
     if (!logsBox) return;
     const q = (document.getElementById('t-log-search')?.value || '').trim().toLowerCase();
@@ -170,7 +173,7 @@ hdrEl.innerHTML = makeHdr(showSupBtn ? '🧰 Склад и закупки' : '�
         return `<div style="padding:10px 0;border-bottom:1px solid #f1f5f9;font-size:13px;"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;"><strong style="flex:1;min-width:0;line-height:1.25;color:#0f172a;">${title}</strong><span style="font-size:11px;color:#64748b;white-space:nowrap;flex-shrink:0;">${dt}</span></div><div style="font-size:12px;color:#475569;line-height:1.35;">${em ? `<strong>${em.name}</strong>` : ''}${tl ? ` · ${l.action}` : ''} <span class="badge stock" style="font-size:10px;padding:1px 7px;margin-left:4px;">${place}</span>${cleanComment ? `<div style="color:#0f172a;margin-top:4px;font-size:12px;">💬 ${cleanComment}</div>` : ''}</div></div>`;
       }).join('') : '';
       const moreBtn = (isOpen && arr.length > limit) ? `<button type="button" onclick="moreLogMonth('${ym}')" class="btn-sm" style="width:100%;margin:8px 0 10px;">Показать ещё (${arr.length - limit})</button>` : '';
-      return `<div class="card" style="padding:0;overflow:hidden;margin-bottom:10px;"><div onclick="toggleLogMonth('${ym}')" style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:#f8fafc;cursor:pointer;border-bottom:${isOpen ? '1px solid #e2e8f0' : 'none'};"><strong style="font-size:13px;color:#1e293b;">${isOpen ? '▾' : '▸'} ${fmtYm(ym)}</strong><span style="font-size:12px;color:#64748b;font-weight:600;">${arr.length} записей</span></div>${isOpen ? `<div style="padding:0 14px;">${rowsHtml}${moreBtn}</div>` : ''}</div>`;
+      return `<div class="card" style="padding:0;overflow:hidden;margin-bottom:10px;"><div onclick="toggleLogMonth('${ym}')" style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:#f8fafc;cursor:pointer;border-bottom:${isOpen ? '1px solid #e2e8f0' : 'none'};"><strong style="font-size:13px;color:#1e293b;">${isOpen ? '▾' : '▸'} ${fmtYm(ym)} <span style="color:#64748b;font-weight:normal;">(${arr.length})</span></strong><span style="font-size:12px;color:#64748b;">${arr.length} зап.</span></div><div style="padding:0 12px;">${rowsHtml}${moreBtn}</div></div>`;
     }).join('');
   }
 }

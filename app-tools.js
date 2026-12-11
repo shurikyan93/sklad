@@ -188,13 +188,65 @@ function printOneQR(id) {
   setTimeout(() => window.print(), 250);
 }
 
-function printAllQR() {
-  document.getElementById('print-area').innerHTML = tools.map(t => {
+async function printAllQR() {
+  if (!tools || !tools.length) return alert('Список инструмента пуст');
+  if (!window.jspdf || !window.jspdf.jsPDF) return alert('Модуль PDF ещё загружается, попробуйте через пару секунд');
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+  const loadImg = url => new Promise(res => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => res(img);
+    img.onerror = () => res(null);
+    img.src = url;
+  });
+
+  const makeLabelPng = txt => {
+    const c = document.createElement('canvas');
+    c.width = 240; c.height = 42;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 240, 42);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(txt || '').slice(0, 18), 120, 28);
+    return c.toDataURL('image/png');
+  };
+
+  const cols = 4, marginX = 12, marginY = 14, cellW = 46, cellH = 54;
+  let col = 0, row = 0;
+
+  for (let i = 0; i < tools.length; i++) {
+    const t = tools[i];
     const code = t.inv_number || ('TOOL-' + t.id);
-    return `<div class="qr-sticker"><img src="${makeQR(code)}" style="width:110px;height:110px;"><div style="font-weight:bold;">${code}</div><div style="font-size:11px;">${t.name}</div></div>`;
-  }).join('');
-  setTimeout(() => window.print(), 250);
+    if (row > 0 && marginY + (row + 1) * cellH > 285) {
+      doc.addPage();
+      col = 0; row = 0;
+    }
+    const x = marginX + col * cellW;
+    const y = marginY + row * cellH;
+
+    doc.setDrawColor(203, 213, 225);
+    doc.roundedRect(x + 1, y + 1, cellW - 2, cellH - 2, 2, 2);
+
+    const qrImg = await loadImg(makeQR(code));
+    if (qrImg) doc.addImage(qrImg, 'PNG', x + 7, y + 4, 32, 32);
+
+    doc.setFontSize(10);
+    doc.setTextColor(15, 23, 42);
+    doc.text(String(code), x + cellW / 2, y + 41, { align: 'center' });
+    doc.addImage(makeLabelPng(t.name), 'PNG', x + 3, y + 43, cellW - 6, 7);
+
+    col++;
+    if (col >= cols) { col = 0; row++; }
+  }
+
+  doc.save('QR-наклейки-склад.pdf');
 }
+
 function openToolCard(id) {
   const t = tools.find(x => x.id === id);
   if (!t) return;
@@ -314,6 +366,26 @@ async function toolRepair(id) {
   closeModal(); await refresh();
 }
 
+async function toolWriteOff(id) {
+  const t = tools.find(x => Number(x.id) === Number(id));
+  if (!t) return;
+  const reason = prompt(`Причина списания «${t.name}» (например: неремонтоспособен, утерян, износ):`, 'Неремонтоспособен');
+  if (reason === null) return;
+  if (!reason.trim()) return alert('Укажите причину списания');
+  const code = t.inv_number ? `#${t.inv_number} ` : '';
+  await api('logs', 'POST', {
+    tool_id: null,
+    employee_id: user.id,
+    action: 'Списание инструмента',
+    object_id: 1,
+    comment: `${code}${t.name} · Причина: ${reason.trim()}`,
+    created_at: new Date().toISOString()
+  });
+  await api('logs?tool_id=eq.' + id, 'DELETE');
+  await api('tools?id=eq.' + id, 'DELETE');
+  closeModal(); await refresh();
+}
+
 async function delTool(id) {
   if (!confirm('Удалить инструмент?')) return;
   await api('logs?tool_id=eq.' + id, 'DELETE');
@@ -372,7 +444,7 @@ function onConsObjChange() {
   const oStages = stages.filter(s => Number(s.object_id) === oid);
   stSel.innerHTML = oStages.length
     ? oStages.map(s => `<option value="${s.id}">${s.name}</option>`).join('')
-    : '<option value="0">Без привязки к этапу</option>';
+    : '<option value="0">⚠️ У объекта нет этапов (создайте этап)</option>';
 }
 
 function openConsCard(id) {
@@ -381,25 +453,25 @@ function openConsCard(id) {
   const objOpt = objs.filter(x => x.id !== 1).map(x => `<option value="${x.id}">${x.name}</option>`).join('') || '<option value="1">На объект</option>';
   const isStaff = user.role === 'admin' || user.role === 'foreman';
   openModal(`
-    <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong>${c.name}</strong><button onclick="closeModal()" class="btn-sm" style="background:#e2e8f0;color:#000;">✕</button></div>
+    <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong>${c.name}</strong><button type="button" onclick="closeModal()" class="btn-sm btn-icon">✕</button></div>
     <p style="font-size:13px;color:#64748b;margin-bottom:8px;">Остаток на складе: <strong>${c.qty} ${c.unit || 'шт'}</strong></p>
     <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-bottom:8px;">
       <strong style="font-size:12px;color:#1e293b;display:block;margin-bottom:4px;">📤 Списать на объект:</strong>
       <input id="cs-qty" type="number" step="any" value="1" placeholder="Сколько списать">
       <select id="cs-obj" onchange="onConsObjChange()">${objOpt}</select>
       <select id="cs-stage"></select>
-      <button onclick="consTake(${id})" class="btn-green" style="margin:0;">Списать на объект</button>
+      <button type="button" onclick="consTake(${id})" class="btn-green" style="margin:0;">Списать на объект</button>
     </div>
     ${isStaff ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px;margin-bottom:8px;">
       <strong style="font-size:12px;color:#92400e;display:block;margin-bottom:4px;">📥 Пополнить остаток на складе:</strong>
       <div class="row" style="gap:6px;">
         <input id="cs-add-qty" type="number" step="any" placeholder="+ Кол-во (${c.unit || 'шт'})" style="margin:0;flex:1;">
-        <button onclick="consAddQty(${id})" class="btn-amber" style="width:auto;margin:0;padding:10px 14px;">+ Пополнить</button>
+        <button type="button" onclick="consAddQty(${id})" class="btn-amber" style="width:auto;margin:0;padding:10px 14px;">+ Пополнить</button>
       </div>
     </div>
-    <div class="row">
-      <button onclick="editConsModal(${id})" class="btn-dark btn-sm" style="flex:1;">✏️ Редактировать</button>
-      <button onclick="consDel(${id})" class="btn-red btn-sm" style="flex:1;">🗑️ Удалить</button>
+    <div class="row" style="gap:8px;">
+      <button type="button" onclick="editConsModal(${id})" class="btn-dark btn-sm" style="flex:1;padding:8px 10px;">✏️ Редактировать</button>
+      <button type="button" onclick="consDel(${id})" class="btn-red btn-sm" style="flex:1;padding:8px 10px;gap:6px;">${TRASH_SVG} Удалить</button>
     </div>` : ''}
   `);
   onConsObjChange();
@@ -410,14 +482,25 @@ function editConsModal(id) {
   if (!c) return;
   openModal(`
     <h3>✏️ Редактировать материал</h3>
-    <input id="ed-c-name" value="${c.name}">
-    <div class="row" style="gap:6px;">
-      <input id="ed-c-qty" type="number" step="any" value="${c.qty}" placeholder="Кол-во" style="margin:0;flex:1;">
-      <select id="ed-c-unit" style="margin:0;width:95px;">${renderUnitOptions(c.unit || 'шт')}</select>
-      <button type="button" onclick="addNewUnitPrompt('ed-c-unit')" class="btn-sm btn-dark" style="margin:0;padding:10px 12px;" title="Добавить свою ед. изм.">+</button>
+    <label style="font-size:12px;color:#64748b;display:block;margin-bottom:3px;">Наименование материала:</label>
+    <input id="ed-c-name" value="${String(c.name || '').replace(/"/g, '&quot;')}">
+    <div class="row" style="gap:6px;margin-top:4px;align-items:flex-end;">
+      <div style="flex:1;">
+        <label style="font-size:12px;color:#64748b;display:block;margin-bottom:3px;">Остаток на складе:</label>
+        <input id="ed-c-qty" type="number" step="any" value="${c.qty}" placeholder="Кол-во" style="margin:0;">
+      </div>
+      <div style="width:95px;">
+        <label style="font-size:12px;color:#64748b;display:block;margin-bottom:3px;">Ед. изм.:</label>
+        <select id="ed-c-unit" style="margin:0;">${renderUnitOptions(c.unit || 'шт')}</select>
+      </div>
+      <button type="button" onclick="addNewUnitPrompt('ed-c-unit')" class="btn-sm btn-dark" style="margin:0;padding:10px 12px;height:42px;" title="Добавить свою ед. изм.">+</button>
     </div>
-    <input id="ed-c-price" type="number" step="any" value="${c.price || ''}" placeholder="Цена за 1 ед., ₽" style="margin-top:8px;">
-    <div class="row"><button onclick="saveCons(${id})" class="btn-green">Сохранить</button><button onclick="openConsCard(${id})" class="btn-red">Отмена</button></div>
+    <label style="font-size:12px;color:#64748b;display:block;margin-top:8px;margin-bottom:3px;">Цена за 1 единицу, ₽:</label>
+    <input id="ed-c-price" type="number" step="any" value="${c.price || ''}" placeholder="Цена за 1 ед., ₽">
+    <div class="row" style="gap:8px;margin-top:6px;">
+      <button type="button" onclick="saveCons(${id})" class="btn-green" style="flex:1.2;margin:0;">Сохранить</button>
+      <button type="button" onclick="openConsCard(${id})" class="btn-red" style="flex:1;margin:0;">Отмена</button>
+    </div>
   `);
 }
 
@@ -436,15 +519,14 @@ async function consTake(id) {
   const val = Number(document.getElementById('cs-qty').value);
   const oid = Number(document.getElementById('cs-obj').value) || 1;
   const sid = Number(document.getElementById('cs-stage')?.value || 0);
+  if (!sid) return alert('У выбранного объекта нет этапов. Сначала создайте этап и выберите его!');
   if (val <= 0 || val > Number(c.qty)) return alert('Недостаточно на складе!');
   await api('consumables?id=eq.' + id, 'PATCH', { qty: Number(c.qty) - val });
   const costP = Number(c.price || 0);
   const markup = typeof getMatMarkupPct === 'function' ? getMatMarkupPct() : 20;
   const clientP = costP ? Math.round(costP * (1 + markup / 100)) : 0;
   const stObj = stages.find(s => Number(s.id) === sid);
-  if (sid > 0) {
-    await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'mat', name: c.name, unit: c.unit || 'шт', qty: val, cost_price: costP, client_price: clientP });
-  }
+  await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'mat', name: c.name, unit: c.unit || 'шт', qty: val, cost_price: costP, client_price: clientP });
   await api('logs', 'POST', { employee_id: user.id, action: `Списал со склада: ${c.name}`, object_id: oid, comment: `${val} ${c.unit || 'шт'}${stObj ? ' · Этап: ' + stObj.name : ''}`, created_at: new Date().toISOString() });
   closeModal();
   await refresh();

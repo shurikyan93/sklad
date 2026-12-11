@@ -2734,88 +2734,37 @@ function renderOverheads() {
   if (openOhMonths[curMonth] === undefined) openOhMonths[curMonth] = true;
 
   const mNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-  const fmtYm = ym => {
-    const [y, m] = ym.split('-');
-    return `${mNames[Number(m) - 1] || m} ${y}`;
-  };
+  const fmtYm = ym => { const [y, m] = ym.split('-'); return `${mNames[Number(m) - 1] || m} ${y}`; };
 
-  // Фильтрация по выбранному периоду в календаре и по строке поиска
   let filtered = [...(overheads || [])];
-  if (typeof ohDateFrom !== 'undefined' && ohDateFrom) {
-    filtered = filtered.filter(o => String(o.expense_date || o.created_at || '').slice(0, 10) >= ohDateFrom);
-  }
-  if (typeof ohDateTo !== 'undefined' && ohDateTo) {
-    filtered = filtered.filter(o => String(o.expense_date || o.created_at || '').slice(0, 10) <= ohDateTo);
-  }
-  if (q) {
-    filtered = filtered.filter(o =>
-      String(o.category || '').toLowerCase().includes(q) ||
-      String(o.comment || '').toLowerCase().includes(q)
-    );
-  }
+  if (typeof ohDateFrom !== 'undefined' && ohDateFrom) filtered = filtered.filter(o => String(o.expense_date || o.created_at || '').slice(0, 10) >= ohDateFrom);
+  if (typeof ohDateTo !== 'undefined' && ohDateTo) filtered = filtered.filter(o => String(o.expense_date || o.created_at || '').slice(0, 10) <= ohDateTo);
+  if (q) filtered = filtered.filter(o => String(o.category || '').toLowerCase().includes(q) || String(o.comment || '').toLowerCase().includes(q));
 
-  // Структура расходов по категориям (за выбранный период или за все отфильтрованные)
   if (chartEl) {
     const totalSum = filtered.reduce((s, o) => s + Number(o.amount || 0), 0);
     const byCat = {};
-    filtered.forEach(o => {
-      const c = o.category || 'Прочее';
-      byCat[c] = (byCat[c] || 0) + Number(o.amount || 0);
-    });
-
+    filtered.forEach(o => { const c = o.category || 'Прочее'; byCat[c] = (byCat[c] || 0) + Number(o.amount || 0); });
     chartEl.innerHTML = `<div style="font-size:13px;margin-bottom:6px;">Итого за период: <strong>${totalSum.toLocaleString('ru-RU')} ₽</strong></div>` +
-      (Object.keys(byCat).length
-        ? Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => {
-            const pct = totalSum > 0 ? Math.round((v / totalSum) * 100) : 0;
-            return `<div style="margin-bottom:6px;">
-              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px;">
-                <span>${c} <small style="color:#64748b;">(${pct}%)</small></span>
-                <strong>${v.toLocaleString('ru-RU')} ₽</strong>
-              </div>
-              <div style="height:6px;background:#f1f5f9;border-radius:4px;overflow:hidden;">
-                <div style="height:100%;width:${pct}%;background:#7c3aed;"></div>
-              </div>
-            </div>`;
-          }).join('')
-        : '<div style="font-size:12px;color:#94a3b8;">За выбранный период расходов нет</div>');
+      (Object.keys(byCat).length ? Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => {
+        const pct = totalSum > 0 ? Math.round((v / totalSum) * 100) : 0;
+        return `<div style="margin-bottom:6px;"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px;"><span>${c} <small style="color:#64748b;">(${pct}%)</small></span><strong>${v.toLocaleString('ru-RU')} ₽</strong></div><div style="height:6px;background:#f1f5f9;border-radius:4px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:#7c3aed;"></div></div></div>`;
+      }).join('') : '<div style="font-size:12px;color:#94a3b8;">За выбранный период расходов нет</div>');
   }
 
-  if (!filtered.length) {
-    listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;">Список расходов пуст</div>';
-    return;
-  }
+  if (!filtered.length) { listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;">Список расходов пуст</div>'; return; }
 
-  // Группировка по месяцам
   const groups = {};
   filtered.sort((a, b) => String(b.expense_date || b.created_at || '').localeCompare(String(a.expense_date || a.created_at || ''))).forEach(o => {
     const ym = String(o.expense_date || o.created_at || '').slice(0, 7) || 'Без даты';
-    if (!groups[ym]) groups[ym] = [];
-    groups[ym].push(o);
+    (groups[ym] = groups[ym] || []).push(o);
   });
 
   listEl.innerHTML = Object.entries(groups).map(([ym, arr]) => {
     const mSum = arr.reduce((s, o) => s + Number(o.amount || 0), 0);
     const isOpen = !!openOhMonths[ym] || !!q;
-    const rowsHtml = isOpen ? arr.map(o => `
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9;">
-        <div style="padding-right:8px;">
-          <div style="font-weight:600;font-size:13px;color:#0f172a;">${o.category || 'Расход'} · <strong>${Number(o.amount || 0).toLocaleString('ru-RU')} ₽</strong></div>
-          <div style="font-size:11px;color:#64748b;">${fmtDate(o.expense_date || o.created_at)}${o.comment ? ' — ' + o.comment : ''}</div>
-        </div>
-        <div style="display:flex;gap:4px;flex-shrink:0;">
-          <button type="button" onclick="openEditOverheadModal(${o.id})" class="btn-sm" style="width:auto;margin:0;padding:5px 8px;">✏️</button>
-          <button type="button" onclick="delOverhead(${o.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>
-        </div>
-      </div>`).join('') : '';
-
-    return `
-      <div style="border:1px solid #e2e8f0;border-radius:10px;margin-bottom:8px;overflow:hidden;background:#fff;">
-        <div onclick="toggleOhMonth('${ym}')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f8fafc;cursor:pointer;">
-          <strong style="font-size:13px;color:#1e293b;">${isOpen ? '▾' : '▸'} ${fmtYm(ym)} <span style="color:#64748b;font-weight:normal;">(${arr.length})</span></strong>
-          <strong style="font-size:13px;color:#0f172a;">${mSum.toLocaleString('ru-RU')} ₽</strong>
-        </div>
-        ${isOpen ? `<div style="padding:0 12px;">${rowsHtml}</div>` : ''}
-      </div>`;
+    const rowsHtml = isOpen ? arr.map(o => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9;"><div style="padding-right:8px;"><div style="font-weight:600;font-size:13px;color:#0f172a;">${o.category || 'Расход'} · <strong>${Number(o.amount || 0).toLocaleString('ru-RU')} ₽</strong></div><div style="font-size:11px;color:#64748b;">${fmtDate(o.expense_date || o.created_at)}${o.comment ? ' — ' + o.comment : ''}</div></div><div style="display:flex;gap:4px;flex-shrink:0;"><button type="button" onclick="openEditOverheadModal(${o.id})" class="btn-sm btn-edit btn-icon" title="Редактировать">${EDIT_SVG}</button><button type="button" onclick="delOverhead(${o.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button></div></div>`).join('') : '';
+    return `<div style="border:1px solid #e2e8f0;border-radius:10px;margin-bottom:8px;overflow:hidden;background:#fff;"><div onclick="toggleOhMonth('${ym}')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f8fafc;cursor:pointer;"><strong style="font-size:13px;color:#1e293b;">${isOpen ? '▾' : '▸'} ${fmtYm(ym)} <span style="color:#64748b;font-weight:normal;">(${arr.length})</span></strong><strong style="font-size:13px;color:#0f172a;">${mSum.toLocaleString('ru-RU')} ₽</strong></div>${isOpen ? `<div style="padding:0 12px;">${rowsHtml}</div>` : ''}</div>`;
   }).join('');
 }
 

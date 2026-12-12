@@ -433,7 +433,7 @@
 <nav id="nav-tools" class="hidden">
   <button id="nt-tools" class="nb-green active" onclick="showToolTab('tools')"><span>🧰</span>Инструмент</button>
   <button id="nt-cons" class="nb-blue" onclick="showToolTab('cons')"><span>📦</span>Склад</button>
-  <button id="nt-scan" class="nb-amber" onclick="showToolTab('scan')"><span>📷</span>Сканер</button>
+  <button id="nt-scan" onclick="showToolTab('scan')" class="nb-purple hidden"><span>📷</span>Сканер</button>
   <button id="nt-logs" class="nb-purple" onclick="showToolTab('logs')"><span>📜</span>Журнал</button>
 </nav>
 
@@ -458,11 +458,11 @@
 <div id="print-area" class="hidden"></div>
 <div id="pdf-render-box" style="position:fixed;left:-9999px;top:0;width:720px;background:#fff;color:#000;padding:24px;"></div>
 
-<script src="app-core.js?v=20"></script>
-<script src="app-tools.js?v=20"></script>
-<script src="app-projects.js?v=20"></script>
+<script src="app-core.js?v=21"></script>
+<script src="app-tools.js?v=21"></script>
+<script src="app-projects.js?v=21"></script>
   <script>
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=20');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=21');
 </script>
 </body>
 </html>

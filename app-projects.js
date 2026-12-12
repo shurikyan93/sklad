@@ -110,49 +110,25 @@ function renderProjList() {
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Объектов не найдено</div>');
 }
 
-function getObjPriceTier(oid) {
-  const o = objs.find(x => Number(x.id) === Number(oid));
-  if (!o) return 'cash';
-  const m = String(o.address || '').match(/\[(cash|no_vat|vat)\]/);
-  return m ? m[1] : 'cash';
-}
-
 function cleanObjAddress(addr) {
-  return String(addr || '').replace(/\s*\[(cash|no_vat|vat)\]/g, '').trim();
+  return String(addr || '').replace(/\s*\[(cash|no_vat|vat)\]/gi, '').trim();
 }
 
-function getTierLabel(tier) {
-  return tier === 'vat' ? '🧾 Безнал с НДС' : tier === 'no_vat' ? '🏦 Безнал без НДС' : '💵 Наличный расчёт';
-}
-
-function getWorkPriceForObj(w, oid) {
-  if (!w) return 0;
-  const tier = getObjPriceTier(oid);
-  const ex = typeof getWorkExtraPrices === 'function' ? getWorkExtraPrices(w) : {};
-  if (tier === 'vat') return Number(ex.vat || w.client_rate || 0);
-  if (tier === 'no_vat') return Number(ex.no_vat || w.client_rate || 0);
-  return Number(w.client_rate || 0);
+function getWorkPriceForObj(w) {
+  return Number(w?.client_rate || 0);
 }
 
 function openAddObjModal() {
   openModal(`<h3>🏗️ Новый объект</h3>
     <input id="new-obj-name" placeholder="Название объекта (напр. ЖК Солнечный)">
     <input id="new-obj-addr" placeholder="Адрес объекта (улица, дом)">
-    <label style="font-size:12px;color:#64748b;">Форма расчёта с заказчиком (уровень цен):</label>
-    <select id="new-obj-tier">
-      <option value="cash">💵 Наличный расчёт</option>
-      <option value="no_vat">🏦 Безнал без НДС</option>
-      <option value="vat">🧾 Безнал с НДС</option>
-    </select>
-    <div class="row"><button onclick="createNewObj()" class="btn-green">Создать</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <div class="row"><button type="button" onclick="createNewObj()" class="btn-green">Создать</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
 async function createNewObj() {
   const name = document.getElementById('new-obj-name').value.trim();
-  const rawAddr = document.getElementById('new-obj-addr').value.trim();
-  const tier = document.getElementById('new-obj-tier')?.value || 'cash';
+  const address = document.getElementById('new-obj-addr').value.trim();
   if (!name) return alert('Укажите название объекта');
-  const address = tier !== 'cash' ? `${rawAddr} [${tier}]`.trim() : rawAddr;
   await api('objects', 'POST', { name, address, is_active: true });
   closeModal();
   await refresh();
@@ -161,27 +137,18 @@ async function createNewObj() {
 function editObjModal(id) {
   const o = objs.find(x => Number(x.id) === Number(id));
   if (!o) return;
-  const curTier = getObjPriceTier(id);
   const canDel = user && (user.role === 'admin' || user.role === 'foreman');
   openModal(`<h3>✏️ Редактировать объект</h3>
-    <input id="ed-o-name" value="${o.name}" placeholder="Название объекта">
-    <input id="ed-o-addr" value="${cleanObjAddress(o.address)}" placeholder="Адрес">
-    <label style="font-size:12px;color:#64748b;">Форма расчёта с заказчиком (уровень цен):</label>
-    <select id="ed-o-tier">
-      <option value="cash" ${curTier === 'cash' ? 'selected' : ''}>💵 Наличный расчёт</option>
-      <option value="no_vat" ${curTier === 'no_vat' ? 'selected' : ''}>🏦 Безнал без НДС</option>
-      <option value="vat" ${curTier === 'vat' ? 'selected' : ''}>🧾 Безнал с НДС</option>
-    </select>
-    <div class="row"><button onclick="saveObjEdit(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-dark">Отмена</button></div>
+    <input id="ed-o-name" value="${String(o.name || '').replace(/"/g, '&quot;')}" placeholder="Название объекта">
+    <input id="ed-o-addr" value="${cleanObjAddress(o.address).replace(/"/g, '&quot;')}" placeholder="Адрес">
+    <div class="row"><button type="button" onclick="saveObjEdit(${id})" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-dark">Отмена</button></div>
     ${canDel ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delObj(${id})" class="btn-red" style="width:100%;">🗑️ Удалить объект целиком</button></div>` : ''}`);
 }
 
 async function saveObjEdit(id) {
   const name = document.getElementById('ed-o-name').value.trim();
-  const rawAddr = document.getElementById('ed-o-addr').value.trim();
-  const tier = document.getElementById('ed-o-tier')?.value || 'cash';
+  const address = document.getElementById('ed-o-addr').value.trim();
   if (!name) return alert('Укажите название объекта');
-  const address = tier !== 'cash' ? `${rawAddr} [${tier}]`.trim() : rawAddr;
   await api(`objects?id=eq.${id}`, 'PATCH', { name, address });
   closeModal();
   await refresh();
@@ -327,7 +294,7 @@ function openObj(oid) {
   box.innerHTML = `<div class="card">
     <div style="margin-bottom:10px;">
       <h3 style="margin:0 0 3px;font-size:17px;line-height:1.25;">${o.name}</h3>
-      <small style="color:#64748b;display:block;">${cleanObjAddress(o.address) || 'Адрес не указан'} · <span class="badge stock" style="font-size:10px;">${getTierLabel(getObjPriceTier(o.id))}</span></small>
+      <small style="color:#64748b;display:block;">${cleanObjAddress(o.address) || 'Адрес не указан'}</small>
     </div>
     <div class="row" style="gap:6px;flex-wrap:nowrap;">
       ${!isWorker ? `<button type="button" onclick="copyClientLink(${o.id})" class="btn-sm btn-icon" title="Ссылка для заказчика">🔗</button>` : ''}
@@ -337,6 +304,7 @@ function openObj(oid) {
     </div>
   </div>${docsHtml}${stagesHtml}`;
 }
+
 function openAddStageModal() {
   openModal(`<h3>🏗️ Новый этап</h3>
     <input id="new-stage-name" placeholder="Название этапа (напр. Черновой электромонтаж)">
@@ -465,6 +433,7 @@ async function openClientPortal(oid) {
       wrap.innerHTML = '<div class="card" style="text-align:center;color:#e11d48;">Объект не найден или ссылка устарела.</div>';
       return;
     }
+    objDocs = docList || [];
 
     const oStages = stList || [];
     const stageIds = new Set(oStages.map(s => Number(s.id)));
@@ -473,10 +442,17 @@ async function openClientPortal(oid) {
     const paidTotal = (spList || []).reduce((a, b) => a + Number(b.amount || 0), 0);
     const rest = totalClient - paidTotal;
     const doneCnt = oStages.filter(s => s.status === 'done').length;
+    const cleanAddr = cleanObjAddress(o.address);
 
-    const docsBlock = (docList && docList.length) ? `<div class="card">
+    const generalDocs = (docList || []).filter(d => !String(d.title || '').startsWith('[STAGE:'));
+    const docsBlock = generalDocs.length ? `<div class="card">
       <h4>📁 Проекты, схемы и документы</h4>
-      ${docList.map(d => `<div class="list-row"><a href="${d.url}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:bold;text-decoration:none;">📄 ${d.title} ↗</a></div>`).join('')}
+      ${generalDocs.map(d => {
+        const isImg = !d.url || d.url.startsWith('data:image/');
+        return `<div class="list-row">${isImg
+          ? `<span onclick="viewDocPhoto(${d.id})" style="color:#2563eb;font-weight:bold;cursor:pointer;">🖼️ ${d.title}</span>`
+          : `<a href="${d.url}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:bold;text-decoration:none;">📄 ${d.title} ↗</a>`}</div>`;
+      }).join('')}
     </div>` : '';
 
     const stagesBlock = oStages.map(s => {
@@ -485,6 +461,20 @@ async function openClientPortal(oid) {
       const sMats = sItems.filter(i => i.item_kind === 'mat');
       const sSum = sItems.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
       const isDone = s.status === 'done';
+      const sPhotos = (docList || []).filter(d => String(d.title || '').startsWith(`[STAGE:${s.id}]`));
+      const photosHtml = sPhotos.length ? `<div style="margin-top:8px;">
+        <strong style="font-size:12px;display:block;margin-bottom:6px;">📸 Фотоотчёт по этапу (${sPhotos.length}):</strong>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
+          ${sPhotos.map(p => {
+            const cap = String(p.title || '').replace(/^\[STAGE:\d+\]\s*/, '');
+            return `<div onclick="viewDocPhoto(${p.id})" style="cursor:pointer;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#f8fafc;">
+              <img src="${p.url}" style="width:100%;height:110px;object-fit:cover;display:block;">
+              <div style="padding:5px 7px;font-size:11px;color:#334155;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${cap}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>` : '';
+
       return `<div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:6px;">
           <strong style="font-size:15px;">${s.name}</strong>
@@ -493,13 +483,14 @@ async function openClientPortal(oid) {
         <div style="font-size:13px;color:#059669;font-weight:bold;margin-bottom:6px;">Стоимость этапа: ${sSum.toLocaleString('ru-RU')} ₽</div>
         ${sWorks.length ? `<div style="font-size:12px;margin-top:6px;"><strong>🛠️ Выполненные работы:</strong>${sWorks.map(w => `<div class="list-row" style="padding:4px 0;"><span>${w.name} (${w.qty} ${w.unit || 'шт'})</span><strong>${(Number(w.qty) * Number(w.client_price || 0)).toLocaleString('ru-RU')} ₽</strong></div>`).join('')}</div>` : ''}
         ${sMats.length ? `<div style="font-size:12px;margin-top:6px;"><strong>🧱 Материалы и комплектующие:</strong>${sMats.map(m => `<div class="list-row" style="padding:4px 0;"><span>${m.name} (${m.qty} ${m.unit || 'шт'})</span><strong>${(Number(m.qty) * Number(m.client_price || 0)).toLocaleString('ru-RU')} ₽</strong></div>`).join('')}</div>` : ''}
+        ${photosHtml}
       </div>`;
     }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапы работ скоро появятся</div>';
 
     wrap.innerHTML = `<div class="card" style="background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff;">
       <small style="color:#94a3b8;">Кабинет заказчика · Ход выполнения работ</small>
       <h2 style="margin:4px 0;">${o.name}</h2>
-      <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">${o.address || ''} · Выполнено этапов: ${doneCnt} из ${oStages.length}</div>
+      <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">${cleanAddr ? cleanAddr + ' · ' : ''}Выполнено этапов: ${doneCnt} из ${oStages.length}</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
         <div style="background:rgba(255,255,255,.08);padding:8px;border-radius:10px;"><small style="color:#94a3b8;display:block;font-size:11px;">Сумма работ и мат.</small><strong>${totalClient.toLocaleString('ru-RU')} ₽</strong></div>
         <div style="background:rgba(255,255,255,.08);padding:8px;border-radius:10px;"><small style="color:#94a3b8;display:block;font-size:11px;">Оплачено</small><strong style="color:#34d399;">${paidTotal.toLocaleString('ru-RU')} ₽</strong></div>

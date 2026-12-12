@@ -2922,9 +2922,7 @@ function pushToItemsTrash(itemsList) {
 }
 
 async function delStageItem(id) {
-  if (!confirm('Удалить позицию в корзину (хранится 24 часа)?')) return;
-  const it = stageItems.find(x => Number(x.id) === Number(id));
-  if (it) pushToItemsTrash([it]);
+  if (!confirm('Удалить позицию из сметы?')) return;
   await api('stage_items?id=eq.' + id, 'DELETE');
   await refresh();
 }

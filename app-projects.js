@@ -530,7 +530,7 @@ function exportStagePDF(type) {
   const objAddr = typeof cleanObjAddress === 'function' ? cleanObjAddress(o.address) : cleanTag(o.address);
   const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === type);
   const works = items.filter(i => i.item_kind === 'work'), mats = items.filter(i => i.item_kind === 'mat');
-  const title = type === 'fact' ? 'ОТЧЁТ О ВЫПОЛНЕННЫХ РАБОТАХ И МАТЕРИАЛАХ' : 'КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ (ПРЕДВАРИТЕЛЬНАЯ СМЕТА)';
+  const title = type === 'fact' ? 'ОТЧЁТ О ВЫПОЛНЕННЫХ РАБОТАХ' : 'КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ (ПРЕДВАРИТЕЛЬНАЯ СМЕТА)';
   const prefix = type === 'fact' ? 'Отчет' : 'КП';
   const tableHead = '<tr style="background:#e2e8f0;"><th style="border:1px solid #94a3b8;padding:5px;width:30px;">№</th><th style="border:1px solid #94a3b8;padding:5px;text-align:left;">Наименование</th><th style="border:1px solid #94a3b8;padding:5px;width:55px;">Кол-во</th><th style="border:1px solid #94a3b8;padding:5px;width:45px;">Ед.</th><th style="border:1px solid #94a3b8;padding:5px;width:75px;">Цена, ₽</th><th style="border:1px solid #94a3b8;padding:5px;width:85px;">Сумма, ₽</th></tr>';
   const makeRows = list => list.map((it, idx) => {
@@ -725,6 +725,7 @@ function onStageMatModeChange() {
   const mode = document.getElementById('st-m-mode')?.value || 'stock';
   document.getElementById('st-m-stock-box')?.classList.toggle('hidden', mode !== 'stock');
   document.getElementById('st-m-manual-box')?.classList.toggle('hidden', mode !== 'manual');
+  document.getElementById('st-m-unit-wrap')?.classList.toggle('hidden', mode !== 'manual');
   if (mode === 'stock') onStageStockMatChange();
 }
 
@@ -1053,16 +1054,28 @@ function openStageMatsModal() {
     <div id="st-m-stock-box" class="${!hasTools ? 'hidden' : ''}"><select id="st-m-sel" onchange="onStageStockMatChange()">${availCons.length ? availCons.map(c => `<option value="${c.id}">${c.name} (ост: ${c.qty} ${c.unit || 'шт'})</option>`).join('') : '<option value="">На складе нет материалов в наличии</option>'}</select></div>
     <div id="st-m-manual-box" class="${hasTools ? 'hidden' : ''}">
       <input id="st-m-name" placeholder="Название материала">
-      <div class="row" style="gap:6px;"><select id="st-m-unit" style="margin:0;flex:1;">${unitOpts}</select><button type="button" onclick="addNewUnitPrompt('st-m-unit')" class="btn-sm btn-dark" style="margin:0;padding:10px 12px;" title="Добавить свою ед. изм.">+</button></div>
     </div>
-    <div class="row" style="align-items:flex-end;margin-top:6px;">
-      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Количество:</small><input id="st-m-qty" type="number" step="any" placeholder="0" style="margin:2px 0 0;"></div>
-      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Закупка за ед., ₽:</small><input id="st-m-price" type="number" step="any" value="${firstP || ''}" placeholder="0" oninput="if(document.getElementById('st-m-cprice')) document.getElementById('st-m-cprice').value = this.value ? Math.round(Number(this.value)*(1+getMatMarkupPct()/100)) : ''" style="margin:2px 0 0;"></div>
+    <div class="row" style="gap:4px;align-items:flex-end;margin-top:6px;">
+      <div id="st-m-unit-wrap" class="${hasTools ? 'hidden' : ''}" style="width:74px;flex-shrink:0;">
+        <small style="color:#64748b;font-size:10px;display:block;">Ед.:</small>
+        <select id="st-m-unit" style="margin:2px 0 0;padding:9px 4px;font-size:13px;">${unitOpts}</select>
+      </div>
+      <div style="flex:1;min-width:0;">
+        <small style="color:#64748b;font-size:10px;display:block;">Кол-во:</small>
+        <input id="st-m-qty" type="number" step="any" placeholder="0" style="margin:2px 0 0;padding:9px 6px;font-size:13px;">
+      </div>
+      <div style="flex:1;min-width:0;">
+        <small style="color:#64748b;font-size:10px;display:block;">Закуп, ₽:</small>
+        <input id="st-m-price" type="number" step="any" value="${firstP || ''}" placeholder="0" oninput="if(document.getElementById('st-m-cprice')) document.getElementById('st-m-cprice').value = this.value ? Math.round(Number(this.value)*(1+getMatMarkupPct()/100)) : ''" style="margin:2px 0 0;padding:9px 6px;font-size:13px;">
+      </div>
+      ${!isWorker ? `<div style="flex:1;min-width:0;">
+        <small style="color:#64748b;font-size:10px;display:block;">Клиент, ₽:</small>
+        <input id="st-m-cprice" type="number" step="any" value="${firstCP || ''}" placeholder="0" style="margin:2px 0 0;padding:9px 6px;font-size:13px;">
+      </div>` : ''}
     </div>
-    ${!isWorker ? `<div style="margin-top:6px;"><small style="color:#64748b;font-size:11px;">Цена для заказчика за ед., ₽:</small><input id="st-m-cprice" type="number" step="any" value="${firstCP || ''}" placeholder="0" style="margin:2px 0 6px;"></div>` : ''}
-    <button type="button" onclick="addStageMatToCart()" class="btn-sm btn-amber" style="width:100%;margin-bottom:8px;">➕ В список материалов</button>
+    <button type="button" onclick="addStageMatToCart()" class="btn-sm btn-amber" style="width:100%;margin:8px 0;">➕ В список материалов</button>
     <div id="st-m-cart" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;max-height:140px;overflow-y:auto;"></div>
-    <div class="row"><button id="st-m-submit" onclick="saveStageMatsFromModal()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <div class="row"><button type="button" id="st-m-submit" onclick="saveStageMatsFromModal()" class="btn-green">Добавить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   renderStageMatCart();
 }
 

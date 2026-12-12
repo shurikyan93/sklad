@@ -17,11 +17,13 @@ function backToObjList() {
   document.getElementById('p-view-stages').classList.add('hidden');
   document.getElementById('p-view-stage-detail').classList.add('hidden');
   document.getElementById('fab-add-stage')?.classList.add('hidden');
+  const isStaff = user && (user.role === 'admin' || user.role === 'foreman');
   const fab = document.getElementById('fab-add-obj');
-if (fab) {
-  fab.setAttribute('onclick', 'openAddObjModal()');
-  fab.title = 'Добавить объект';
-}
+  if (fab) {
+    fab.classList.toggle('hidden', !isStaff);
+    fab.setAttribute('onclick', 'openAddObjModal()');
+    fab.title = 'Добавить объект';
+  }
   renderProjList();
 }
 
@@ -2509,6 +2511,10 @@ async function confirmRejectBatch(key) {
 async function compressAndSaveStagePhoto(oid, sid, fileInputId) {
   const inp = document.getElementById(fileInputId);
   if (!inp || !inp.files || !inp.files.length) return;
+  const customTitle = (document.getElementById('st-photo-title')?.value || '').trim();
+  const dt = new Date().toLocaleDateString('ru-RU');
+  const label = customTitle || `Фотоотчёт от ${dt}`;
+
   for (const file of Array.from(inp.files)) {
     const dataUrl = await new Promise(resolve => {
       const img = new Image();
@@ -2524,8 +2530,7 @@ async function compressAndSaveStagePhoto(oid, sid, fileInputId) {
       img.src = URL.createObjectURL(file);
     });
     if (dataUrl) {
-      const dt = new Date().toLocaleDateString('ru-RU');
-      await api('object_docs', 'POST', { object_id: oid, title: `[STAGE:${sid}] Фотоотчёт от ${dt}`, url: dataUrl });
+      await api('object_docs', 'POST', { object_id: oid, title: `[STAGE:${sid}] ${label}`, url: dataUrl });
     }
   }
   await refresh();
@@ -2548,17 +2553,22 @@ async function openStagePhotoModal(oid, sid) {
     photos = (objDocs || []).filter(d => Number(d.object_id) === Number(oid) && String(d.title || '').startsWith(`[STAGE:${sid}]`));
   }
 
-  const grid = photos.map(p => `<div style="position:relative;">
-    <img src="${p.url}" style="width:100%;height:110px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;">
-    <button type="button" onclick="delStagePhoto(${p.id}, ${oid}, ${sid})" class="btn-sm btn-red" style="position:absolute;top:4px;right:4px;padding:2px 6px;">✕</button>
-  </div>`).join('');
+  const grid = photos.map(p => {
+    const cap = String(p.title || '').replace(/^\[STAGE:\d+\]\s*/, '');
+    return `<div style="position:relative;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#f8fafc;">
+      <img src="${p.url}" onclick="viewDocPhoto(${p.id})" style="width:100%;height:105px;object-fit:cover;display:block;cursor:pointer;">
+      <div style="padding:4px 6px;font-size:11px;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${cap}</div>
+      <button type="button" onclick="delStagePhoto(${p.id}, ${oid}, ${sid})" class="btn-sm btn-red btn-icon" style="position:absolute;top:4px;right:4px;width:26px;height:26px;">${TRASH_SVG}</button>
+    </div>`;
+  }).join('');
 
   openModal(`<h3>📸 Фотоотчёт по этапу (${photos.length})</h3>
-    <div class="row" style="margin-bottom:10px;">
-      <label class="btn-green" style="flex:1;text-align:center;padding:10px;border-radius:12px;font-weight:bold;cursor:pointer;margin:0;color:#fff;">📷 Сфоткать<input id="st-cam-inp" type="file" accept="image/*" capture="environment" class="hidden" onchange="compressAndSaveStagePhoto(${oid}, ${sid}, 'st-cam-inp')"></label>
-      <label class="btn-purple" style="flex:1;text-align:center;padding:10px;border-radius:12px;font-weight:bold;cursor:pointer;margin:0;color:#fff;">🖼️ Из галереи<input id="st-gal-inp" type="file" accept="image/*" multiple class="hidden" onchange="compressAndSaveStagePhoto(${oid}, ${sid}, 'st-gal-inp')"></label>
+    <input id="st-photo-title" placeholder="Название фото (напр. Щит в сборе, Трасса 2 этаж)" style="margin-bottom:8px;">
+    <div class="row" style="margin-bottom:10px;gap:6px;">
+      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 8px !important;">📷 Сделать фото<input id="st-cam-inp" type="file" accept="image/*" capture="environment" class="hidden" onchange="compressAndSaveStagePhoto(${oid}, ${sid}, 'st-cam-inp')"></label>
+      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 8px !important;">🖼️ Из галереи<input id="st-gal-inp" type="file" accept="image/*" multiple class="hidden" onchange="compressAndSaveStagePhoto(${oid}, ${sid}, 'st-gal-inp')"></label>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:48vh;overflow-y:auto;">${grid || '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:16px;font-size:12px;">Фотографий пока нет</div>'}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:46vh;overflow-y:auto;">${grid || '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:16px;font-size:12px;">Фотографий пока нет</div>'}</div>
     <button type="button" onclick="closeModal()" class="btn-dark" style="margin-top:10px;">Готово</button>`);
 }
 
@@ -3161,7 +3171,7 @@ function openSubmitReceiptModal() {
       <input id="rec-sum" type="number" step="any" placeholder="Сумма чека, ₽" style="margin:0;flex:1.3;">
     </div>
     <div class="row" style="gap:6px;margin:8px 0 6px;">
-      <label class="btn-sm btn-dark" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">📷 Сфоткать чек<input id="rec-cam" type="file" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('rec-ph-st').textContent='✅ Фото чека выбрано'"></label>
+      <label class="btn-sm btn-dark" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">📷 Сделать фото<input id="rec-cam" type="file" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('rec-ph-st').textContent='✅ Фото чека выбрано'"></label>
       <label class="btn-sm btn-purple" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">🖼️ Из галереи<input id="rec-gal" type="file" accept="image/*" class="hidden" onchange="document.getElementById('rec-ph-st').textContent='✅ Фото чека выбрано'"></label>
     </div>
     <div id="rec-ph-st" style="font-size:11px;color:#059669;margin-bottom:6px;"></div>

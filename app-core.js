@@ -172,6 +172,49 @@ function logout() {
   document.getElementById('login-screen').classList.remove('hidden');
   renderLoginUsers();
 }
+function updateAppBadges() {
+  if (!user) return;
+  const isAdmin = user.role === 'admin', isForeman = user.role === 'foreman', isWorker = user.role === 'worker';
+  const canApprove = typeof getEmpPerms === 'function' ? !!getEmpPerms(user).approve : (isAdmin || isForeman);
+  const canBuy = typeof canManageSupply === 'function' ? canManageSupply() : (isAdmin || isForeman);
+
+  const pendWorks = canApprove ? (wLogs || []).filter(w => w.status === 'pending').length : 0;
+  const pendReceipts = canApprove ? (tLogs || []).filter(l => l.action === 'Подотчётный чек' && String(l.comment || '').startsWith('[ОЖИДАЕТ]')).length : 0;
+  const rejWorks = isWorker ? (wLogs || []).filter(w => Number(w.employee_id) === Number(user.id) && w.status === 'rejected').length : 0;
+  const openSupply = canBuy ? (tLogs || []).filter(l => l.action === 'Заявка на закупку' && !String(l.comment || '').startsWith('[КУПЛЕНО]')).length : 0;
+
+  const salBadgeCnt = pendWorks + pendReceipts + rejWorks;
+  const totalCnt = salBadgeCnt + openSupply;
+
+  try {
+    if ('setAppBadge' in navigator) {
+      if (totalCnt > 0) navigator.setAppBadge(totalCnt).catch(() => {});
+      else navigator.clearAppBadge().catch(() => {});
+    }
+  } catch (e) {}
+
+  const applyHubBadge = (btnId, cnt) => {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    btn.style.position = 'relative';
+    let b = btn.querySelector('.hub-act-badge');
+    if (cnt > 0) {
+      if (!b) {
+        b = document.createElement('span');
+        b.className = 'hub-act-badge';
+        b.style.cssText = 'position:absolute;top:10px;right:10px;background:#e11d48;color:#fff;font-size:11px;font-weight:700;min-width:20px;height:20px;padding:0 6px;border-radius:999px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(225,29,72,.35);';
+        btn.appendChild(b);
+      }
+      b.textContent = cnt;
+    } else if (b) {
+      b.remove();
+    }
+  };
+
+  applyHubBadge('hub-salary-btn', salBadgeCnt);
+  applyHubBadge('hub-tools-btn', openSupply);
+}
+
 async function refresh() {
   const [e, o, wt, st] = await Promise.all([
     api('employees?order=name.asc'),
@@ -200,6 +243,7 @@ async function refresh() {
     const fresh = emps.find(x => x.id === user.id);
     if (fresh) saveSession(fresh);
   }
+  updateAppBadges();
   renderActiveView();
 }
 
@@ -495,29 +539,7 @@ function saveWorkCategories(list) {
   try { localStorage.setItem('portal_work_cats', JSON.stringify(Array.from(new Set(list)))); } catch (e) {}
 }
 
-function getPriceCfg() {
-  try {
-    return { cash: true, no_vat: false, vat: false, ...JSON.parse(localStorage.getItem('portal_price_cfg') || '{}') };
-  } catch (e) { return { cash: true, no_vat: false, vat: false }; }
-}
-
-function togglePriceTier(key, val) {
-  const cfg = getPriceCfg();
-  cfg[key] = !!val;
-  if (!cfg.cash && !cfg.no_vat && !cfg.vat) cfg.cash = true;
-  localStorage.setItem('portal_price_cfg', JSON.stringify(cfg));
-  renderRefPriceList();
-}
-
-function getWorkExtraPrices(w) {
-  if (w && w.description && String(w.description).startsWith('{')) {
-    try { return JSON.parse(w.description); } catch (e) {}
-  }
-  return { no_vat: Number(w?.client_rate || 0), vat: Number(w?.client_rate || 0) };
-}
-
 function openPriceSettingsModal() {
-  const cfg = getPriceCfg();
   const cats = getWorkCategories();
   const rows = cats.map((c, idx) => `
     <div class="list-row" style="padding:5px 0;">
@@ -529,18 +551,12 @@ function openPriceSettingsModal() {
     </div>`).join('');
 
   openModal(`<h3>⚙️ Настройки прайс-листа</h3>
-    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-bottom:10px;font-size:12px;">
-      <strong style="display:block;margin-bottom:6px;color:#334155;">💰 Отображаемые уровни цен для заказчика:</strong>
-      <label style="display:block;margin:4px 0;"><input type="checkbox" ${cfg.cash ? 'checked' : ''} onchange="togglePriceTier('cash', this.checked)" style="width:auto;margin-right:6px;">💵 Наличный расчёт</label>
-      <label style="display:block;margin:4px 0;"><input type="checkbox" ${cfg.no_vat ? 'checked' : ''} onchange="togglePriceTier('no_vat', this.checked)" style="width:auto;margin-right:6px;">🏦 Безнал без НДС</label>
-      <label style="display:block;margin:4px 0;"><input type="checkbox" ${cfg.vat ? 'checked' : ''} onchange="togglePriceTier('vat', this.checked)" style="width:auto;margin-right:6px;">🧾 Безнал с НДС</label>
-    </div>
     <strong style="font-size:12px;color:#334155;display:block;margin-bottom:4px;">📁 Категории прайс-листа:</strong>
     <div class="row" style="margin-bottom:6px;">
       <input id="new-cat-name" placeholder="Новая категория" style="margin:0;">
       <button type="button" onclick="addWorkCategory()" class="btn-sm btn-green" style="width:auto;padding:10px 14px;margin:0;">+</button>
     </div>
-    <div style="max-height:32vh;overflow-y:auto;margin-bottom:8px;">${rows}</div>
+    <div style="max-height:42vh;overflow-y:auto;margin-bottom:8px;">${rows}</div>
     <button type="button" onclick="closeModal()" class="btn-dark">Готово</button>`);
 }
 
@@ -564,7 +580,7 @@ async function renameWorkCategory(idx) {
   saveWorkCategories(cats);
   const affected = wTypes.filter(w => (w.category || 'Общие работы') === oldName);
   for (const w of affected) {
-    await api('work_types?id=eq.' + w.id, 'PATCH', { category: newName });
+    await api('work_types?id=eq.' + w.id, 'PATCH', { category: newName }).catch(() => {});
   }
   await refresh();
   openPriceSettingsModal();
@@ -578,7 +594,7 @@ async function deleteWorkCategory(idx) {
   saveWorkCategories(cats.filter((_, i) => i !== idx));
   const affected = wTypes.filter(w => w.category === catName);
   for (const w of affected) {
-    await api('work_types?id=eq.' + w.id, 'PATCH', { category: 'Общие работы' });
+    await api('work_types?id=eq.' + w.id, 'PATCH', { category: 'Общие работы' }).catch(() => {});
   }
   await refresh();
   openPriceSettingsModal();
@@ -603,7 +619,6 @@ function toggleRefCat(cat) {
 
 function renderRefPriceList() {
   const q = (document.getElementById('ref-wt-search')?.value || '').trim().toLowerCase();
-  const cfg = getPriceCfg();
   const list = sortWorkTypes(wTypes).filter(w => {
     const wCat = w.category || 'Общие работы';
     return !q || w.name.toLowerCase().includes(q) || wCat.toLowerCase().includes(q) || (w.unit || '').toLowerCase().includes(q);
@@ -620,24 +635,18 @@ function renderRefPriceList() {
     const items = groups[c];
     const isOpen = q.length > 0 || openRefCats.has(c);
     const safeCat = c.replace(/'/g, "\\'");
-    const body = isOpen ? items.map(w => {
-      const ex = getWorkExtraPrices(w);
-      const pLines = [];
-      if (cfg.cash) pLines.push(`Нал: <strong>${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong>`);
-      if (cfg.no_vat) pLines.push(`Б/НДС: <strong>${Number(ex.no_vat || w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong>`);
-      if (cfg.vat) pLines.push(`С НДС: <strong>${Number(ex.vat || w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong>`);
-      return `<div class="list-row" style="padding:7px 4px;gap:8px;border-bottom:1px solid #f1f5f9;">
+    const body = isOpen ? items.map(w => `
+      <div class="list-row" style="padding:7px 4px;gap:8px;border-bottom:1px solid #f1f5f9;">
         <div style="flex:1;min-width:0;font-size:13px;"><strong>${w.name}</strong> <small style="color:#94a3b8;">(${w.unit || 'шт'})</small></div>
         <div style="text-align:right;line-height:1.25;font-size:12px;">
-          ${pLines.join('<br>')}
+          <div>Клиент: <strong>${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong></div>
           <div style="color:#059669;font-size:11px;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽</div>
         </div>
         <div class="row" style="gap:4px;">
-          <button onclick="editWorkTypeModal(${w.id})" class="btn-sm" style="padding:4px 7px;">✏️</button>
-          <button onclick="delWorkType(${w.id})" class="btn-sm btn-red" style="padding:4px 7px;">✕</button>
+          <button type="button" onclick="editWorkTypeModal(${w.id})" class="btn-sm" style="padding:4px 7px;">✏️</button>
+          <button type="button" onclick="delWorkType(${w.id})" class="btn-sm btn-red" style="padding:4px 7px;">✕</button>
         </div>
-      </div>`;
-    }).join('') : '';
+      </div>`).join('') : '';
 
     return `<div style="margin-top:6px;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff;">
       <div onclick="toggleRefCat('${safeCat}')" style="cursor:pointer;background:#f8fafc;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:bold;color:#1e293b;">
@@ -787,7 +796,6 @@ async function delEmp(id) { if (confirm('Удалить сотрудника?'))
 
 function openAddWorkTypeModal() {
   const cats = getWorkCategories();
-  const cfg = getPriceCfg();
   openModal(`<h3>📑 Новая работа в прайсе</h3>
     <label style="font-size:12px;color:#64748b;">Категория работ:</label>
     <select id="ref-wt-cat">${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
@@ -796,53 +804,51 @@ function openAddWorkTypeModal() {
     <div class="row" style="gap:6px;align-items:flex-end;">
       <div style="flex:1;"><label style="font-size:11px;color:#64748b;">Ед. изм.:</label><select id="ref-wt-unit" style="margin:2px 0 0;">${renderUnitOptions('шт')}</select></div>
       <button type="button" onclick="addNewUnitPrompt('ref-wt-unit')" class="btn-sm btn-dark" style="margin:0;padding:10px 12px;" title="Добавить новую единицу">+</button>
+    </div>
+    <div class="row" style="gap:6px;margin-top:6px;">
       <div style="flex:1;"><label style="font-size:11px;color:#64748b;">ЗП работнику, ₽:</label><input id="ref-wt-rate" type="number" step="any" placeholder="0" style="margin:2px 0 0;"></div>
+      <div style="flex:1;"><label style="font-size:11px;color:#64748b;">Цена клиенту, ₽:</label><input id="ref-wt-client" type="number" step="any" placeholder="0" style="margin:2px 0 0;"></div>
     </div>
-    <div class="row" style="margin-top:6px;">
-      ${cfg.cash ? `<div style="flex:1;"><label style="font-size:11px;color:#64748b;">Цена Нал, ₽:</label><input id="ref-wt-client" type="number" step="any" placeholder="0" style="margin:2px 0 0;"></div>` : `<input id="ref-wt-client" type="hidden" value="0">`}
-      ${cfg.no_vat ? `<div style="flex:1;"><label style="font-size:11px;color:#64748b;">Без НДС, ₽:</label><input id="ref-wt-novat" type="number" step="any" placeholder="0" style="margin:2px 0 0;"></div>` : ''}
-      ${cfg.vat ? `<div style="flex:1;"><label style="font-size:11px;color:#64748b;">С НДС, ₽:</label><input id="ref-wt-vat" type="number" step="any" placeholder="0" style="margin:2px 0 0;"></div>` : ''}
-    </div>
-    <div class="row" style="margin-top:8px;"><button onclick="addWorkType()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <div class="row" style="margin-top:8px;"><button type="button" onclick="addWorkType()" class="btn-green">Добавить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
 async function addWorkType() {
-  const category = document.getElementById('ref-wt-cat').value || 'Общие работы';
-  const name = document.getElementById('ref-wt-name').value.trim();
-  const unit = document.getElementById('ref-wt-unit').value;
-  const rate = Number(document.getElementById('ref-wt-rate').value) || 0;
-  const client_rate = Number(document.getElementById('ref-wt-client')?.value) || 0;
-  const no_vat = Number(document.getElementById('ref-wt-novat')?.value) || client_rate;
-  const vat = Number(document.getElementById('ref-wt-vat')?.value) || client_rate;
+  const category = document.getElementById('ref-wt-cat')?.value || 'Общие работы';
+  const name = (document.getElementById('ref-wt-name')?.value || '').trim();
+  const unit = document.getElementById('ref-wt-unit')?.value || 'шт';
+  const rate = Number(document.getElementById('ref-wt-rate')?.value || 0);
+  const client_rate = Number(document.getElementById('ref-wt-client')?.value || 0);
   if (!name) return alert('Укажите название работы');
-  await api('work_types', 'POST', { category, name, unit, rate, client_rate, description: JSON.stringify({ no_vat, vat }) });
+  const payload = { category, name, unit, rate, client_rate };
+  try {
+    await api('work_types', 'POST', payload);
+  } catch (e) {
+    delete payload.category;
+    await api('work_types', 'POST', payload);
+  }
   closeModal();
   await refresh();
 }
 
 function editWorkTypeModal(id) {
-  const w = wTypes.find(x => x.id === id);
+  const w = wTypes.find(x => Number(x.id) === Number(id));
   if (!w) return;
   const cats = getWorkCategories();
   const curCat = w.category || 'Общие работы';
-  const cfg = getPriceCfg();
-  const ex = getWorkExtraPrices(w);
   openModal(`<h3>✏️ Редактировать позицию прайса</h3>
     <label style="font-size:12px;color:#64748b;">Категория работ:</label>
     <select id="ed-wt-cat">${cats.map(c => `<option value="${c}" ${c === curCat ? 'selected' : ''}>${c}</option>`).join('')}</select>
     <label style="font-size:12px;color:#64748b;">Наименование работы:</label>
-    <input id="ed-wt-name" value="${w.name}">
+    <input id="ed-wt-name" value="${String(w.name || '').replace(/"/g, '&quot;')}">
     <div class="row" style="gap:6px;align-items:flex-end;">
       <div style="flex:1;"><label style="font-size:11px;color:#64748b;">Ед. изм.:</label><select id="ed-wt-unit" style="margin:2px 0 0;">${renderUnitOptions(w.unit || 'шт')}</select></div>
       <button type="button" onclick="addNewUnitPrompt('ed-wt-unit')" class="btn-sm btn-dark" style="margin:0;padding:10px 12px;" title="Добавить новую единицу">+</button>
+    </div>
+    <div class="row" style="gap:6px;margin-top:6px;">
       <div style="flex:1;"><label style="font-size:11px;color:#64748b;">ЗП работнику, ₽:</label><input id="ed-wt-rate" type="number" step="any" value="${Number(w.rate || 0)}" style="margin:2px 0 0;"></div>
+      <div style="flex:1;"><label style="font-size:11px;color:#64748b;">Цена клиенту, ₽:</label><input id="ed-wt-client" type="number" step="any" value="${Number(w.client_rate || 0)}" style="margin:2px 0 0;"></div>
     </div>
-    <div class="row" style="margin-top:6px;">
-      ${cfg.cash ? `<div style="flex:1;"><label style="font-size:11px;color:#64748b;">Цена Нал, ₽:</label><input id="ed-wt-client" type="number" step="any" value="${Number(w.client_rate || 0)}" style="margin:2px 0 0;"></div>` : `<input id="ed-wt-client" type="hidden" value="${Number(w.client_rate || 0)}">`}
-      ${cfg.no_vat ? `<div style="flex:1;"><label style="font-size:11px;color:#64748b;">Без НДС, ₽:</label><input id="ed-wt-novat" type="number" step="any" value="${Number(ex.no_vat || 0)}" style="margin:2px 0 0;"></div>` : `<input id="ed-wt-novat" type="hidden" value="${Number(ex.no_vat || 0)}">`}
-      ${cfg.vat ? `<div style="flex:1;"><label style="font-size:11px;color:#64748b;">С НДС, ₽:</label><input id="ed-wt-vat" type="number" step="any" value="${Number(ex.vat || 0)}" style="margin:2px 0 0;"></div>` : `<input id="ed-wt-vat" type="hidden" value="${Number(ex.vat || 0)}">`}
-    </div>
-    <div class="row" style="margin-top:8px;"><button onclick="saveWorkType(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <div class="row" style="margin-top:8px;"><button type="button" onclick="saveWorkType(${id})" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
 async function saveWorkType(id) {
@@ -852,22 +858,11 @@ async function saveWorkType(id) {
   const unit = document.getElementById('ed-wt-unit')?.value || 'шт';
   const rate = Number(document.getElementById('ed-wt-rate')?.value || 0);
   const client_rate = Number(document.getElementById('ed-wt-client')?.value || 0);
-  const no_vat = Number(document.getElementById('ed-wt-novat')?.value || 0);
-  const vat = Number(document.getElementById('ed-wt-vat')?.value || 0);
-
-  const payload = {
-    category,
-    name,
-    unit,
-    rate,
-    client_rate,
-    description: JSON.stringify({ no_vat, vat })
-  };
-
+  const payload = { category, name, unit, rate, client_rate };
   try {
     await api('work_types?id=eq.' + id, 'PATCH', payload);
   } catch (e) {
-    delete payload.description;
+    delete payload.category;
     await api('work_types?id=eq.' + id, 'PATCH', payload);
   }
   closeModal();
@@ -878,7 +873,7 @@ async function delWorkType(id) { if (confirm('Удалить позицию из
 
 function downloadPriceTemplate() {
   if (typeof XLSX === 'undefined') return alert('Excel библиотека не загружена');
-  const ws = XLSX.utils.aoa_to_sheet([['Категория', 'Наименование', 'Ед. изм.', 'ЗП работнику', 'Цена Нал', 'Без НДС', 'С НДС'], ['Щитовое оборудование', 'Монтаж щита', 'шт', 2500, 4500, 5000, 6000]]);
+  const ws = XLSX.utils.aoa_to_sheet([['Категория', 'Наименование', 'Ед. изм.', 'ЗП работнику', 'Цена клиенту'], ['Щитовое оборудование', 'Монтаж щита', 'шт', 2500, 4500]]);
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Прайс'); XLSX.writeFile(wb, 'Шаблон_прайс_листа.xlsx');
 }
 
@@ -892,10 +887,15 @@ async function importPriceExcel(input) {
     if (!r || !r.at(1)) continue;
     const cat = String(r.at(0) || 'Общие работы').trim() || 'Общие работы';
     if (!cats.includes(cat)) cats.push(cat);
-    const cash = Number(r.at(4)) || 0;
-    const no_vat = Number(r.at(5)) || cash;
-    const vat = Number(r.at(6)) || cash;
-    await api('work_types', 'POST', { category: cat, name: String(r.at(1)).trim(), unit: String(r.at(2) || 'шт').trim(), rate: Number(r.at(3)) || 0, client_rate: cash, description: JSON.stringify({ no_vat, vat }) });
+    const rate = Number(r.at(3)) || 0;
+    const client_rate = Number(r.at(4)) || 0;
+    const payload = { category: cat, name: String(r.at(1)).trim(), unit: String(r.at(2) || 'шт').trim(), rate, client_rate };
+    try {
+      await api('work_types', 'POST', payload);
+    } catch (e) {
+      delete payload.category;
+      await api('work_types', 'POST', payload);
+    }
   }
   saveWorkCategories(cats);
   input.value = ''; alert('Прайс-лист загружен!'); await refresh();

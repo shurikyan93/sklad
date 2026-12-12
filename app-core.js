@@ -846,21 +846,34 @@ function editWorkTypeModal(id) {
 }
 
 async function saveWorkType(id) {
-  const category = document.getElementById('ed-wt-cat').value || 'Общие работы';
-  const client_rate = Number(document.getElementById('ed-wt-client')?.value) || 0;
-  const no_vat = Number(document.getElementById('ed-wt-novat')?.value) || 0;
-  const vat = Number(document.getElementById('ed-wt-vat')?.value) || 0;
-  await api('work_types?id=eq.' + id, 'PATCH', {
+  const name = (document.getElementById('ed-wt-name')?.value || '').trim();
+  if (!name) return alert('Укажите название работы');
+  const category = document.getElementById('ed-wt-cat')?.value || 'Общие работы';
+  const unit = document.getElementById('ed-wt-unit')?.value || 'шт';
+  const rate = Number(document.getElementById('ed-wt-rate')?.value || 0);
+  const client_rate = Number(document.getElementById('ed-wt-client')?.value || 0);
+  const no_vat = Number(document.getElementById('ed-wt-novat')?.value || 0);
+  const vat = Number(document.getElementById('ed-wt-vat')?.value || 0);
+
+  const payload = {
     category,
-    name: document.getElementById('ed-wt-name').value.trim(),
-    unit: document.getElementById('ed-wt-unit').value,
-    rate: Number(document.getElementById('ed-wt-rate').value) || 0,
+    name,
+    unit,
+    rate,
     client_rate,
     description: JSON.stringify({ no_vat, vat })
-  });
+  };
+
+  try {
+    await api('work_types?id=eq.' + id, 'PATCH', payload);
+  } catch (e) {
+    delete payload.description;
+    await api('work_types?id=eq.' + id, 'PATCH', payload);
+  }
   closeModal();
   await refresh();
 }
+
 async function delWorkType(id) { if (confirm('Удалить позицию из прайса?')) { await api('work_types?id=eq.' + id, 'DELETE'); await refresh(); } }
 
 function downloadPriceTemplate() {

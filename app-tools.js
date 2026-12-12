@@ -305,7 +305,7 @@ function openToolCard(id) {
     </p>
     ${actions}
     ${canEdit ? `<div class="row" style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;gap:6px;">
-      <button type="button" onclick="editToolModal(${id})" class="btn-dark btn-sm" style="flex:1;padding:8px 6px;">✏️ Изменить</button>
+      <button type="button" onclick="(${id})" class="btn-dark btn-sm" style="flex:1;padding:8px 6px;">✏️ Изменить</button>
       <button type="button" onclick="toolWriteOff(${id})" class="btn-amber btn-sm" style="flex:1;padding:8px 6px;">📋 Списать</button>
       ${user.role === 'admin' ? `<button type="button" onclick="delTool(${id})" class="btn-red btn-sm" style="flex:1;padding:8px 6px;gap:4px;">${TRASH_SVG} Удалить</button>` : ''}
     </div>` : ''}
@@ -329,8 +329,8 @@ function editToolModal(id) {
     <div class="row" style="margin-top:6px;"><input id="ed-t-date" type="date" value="${t.purchase_date || ''}"><input id="ed-t-price" type="number" value="${t.price || ''}" placeholder="Стоимость, ₽"></div>
     <label style="font-size:12px;color:#64748b;margin-top:6px;display:block;">Новое фото (если нужно заменить):</label>
     <div class="row" style="gap:6px;margin-bottom:4px;">
-      <label class="btn-sm btn-dark" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">📷 Сфоткать<input type="file" id="ed-t-cam" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('ed-t-ph-st').textContent='✅ Снимок с камеры выбран'"></label>
-      <label class="btn-sm btn-purple" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">🖼️ Из галереи<input type="file" id="ed-t-photo" accept="image/*" class="hidden" onchange="document.getElementById('ed-t-ph-st').textContent='✅ Фото из галереи выбрано'"></label>
+      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">📷 Сделать фото<input type="file" id="ed-t-cam" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('ed-t-ph-st').textContent='✅ Снимок с камеры выбран'"></label>
+      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">🖼️ Из галереи<input type="file" id="ed-t-photo" accept="image/*" class="hidden" onchange="document.getElementById('ed-t-ph-st').textContent='✅ Фото из галереи выбрано'"></label>
     </div>
     <div id="ed-t-ph-st" style="font-size:11px;color:#059669;margin-bottom:6px;"></div>
     <div class="row"><button id="btn-save-tool" onclick="saveTool(${id})" class="btn-green">Сохранить</button><button onclick="openToolCard(${id})" class="btn-red">Отмена</button></div>
@@ -423,7 +423,7 @@ function openAddToolModal() {
     </div>
     <label style="font-size:12px;color:#64748b;margin-top:8px;display:block;">Фото инструмента:</label>
     <div class="row" style="gap:6px;margin-top:4px;margin-bottom:6px;">
-      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">📷 Сфоткать<input type="file" id="t-cam" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('t-ph-st').textContent='✅ Снимок с камеры выбран'"></label>
+      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">📷 Сделать фото<input type="file" id="t-cam" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('t-ph-st').textContent='✅ Снимок с камеры выбран'"></label>
       <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">🖼️ Из галереи<input type="file" id="t-photo" accept="image/*" class="hidden" onchange="document.getElementById('t-ph-st').textContent='✅ Фото из галереи выбрано'"></label>
     </div>
     <div id="t-ph-st" style="font-size:11px;color:#059669;margin-bottom:6px;"></div>

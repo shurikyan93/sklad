@@ -140,7 +140,7 @@ function renderToolsMod() {
         <span class="badge ${Number(c.qty) > 0 ? 'stock' : 'repair'}">${c.qty} ${c.unit || 'шт'}</span>
       </div>`;
     }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Материалы не найдены</div>';
-  } else if (curToolTab === 'logs') {
+    } else if (curToolTab === 'logs') {
     const logsBox = document.getElementById('t-logs-list');
     if (!logsBox) return;
     const q = (document.getElementById('t-log-search')?.value || '').trim().toLowerCase();
@@ -148,11 +148,18 @@ function renderToolsMod() {
     if (openLogMonths[curMonth] === undefined) openLogMonths[curMonth] = true;
     const mNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
     const fmtYm = ym => { const [y, m] = ym.split('-'); return `${mNames[Number(m) - 1] || m} ${y}`; };
+    const getLogPlace = l => {
+      const ob = objs.find(x => Number(x.id) === Number(l.object_id));
+      if (ob && ob.id !== 1) return ob.name;
+      const act = String(l.action || '').toLowerCase();
+      if (act.includes('списание')) return 'Списано со склада';
+      if (act.includes('склад') || act.includes('возврат') || act.includes('пополнил') || act.includes('добавил') || act.includes('ремонт')) return 'Склад';
+      return 'На руках';
+    };
     const list = (tLogs || []).filter(l => {
       if (!q) return true;
-      const tl = tools.find(x => x.id === l.tool_id), em = emps.find(x => x.id === l.employee_id), ob = objs.find(x => x.id === l.object_id);
-      const place = ob && ob.id !== 1 ? ob.name : 'Склад / на руках';
-      return [tl?.inv_number, tl?.name, l.action, em?.name, place, formatCleanLogComment(l)].filter(Boolean).join(' ').toLowerCase().includes(q);
+      const tl = tools.find(x => x.id === l.tool_id), em = emps.find(x => x.id === l.employee_id);
+      return [tl?.inv_number, tl?.name, l.action, em?.name, getLogPlace(l), formatCleanLogComment(l)].filter(Boolean).join(' ').toLowerCase().includes(q);
     });
     if (!list.length) { logsBox.innerHTML = '<div class="card" style="text-align:center;color:#94a3b8;">Записей не найдено</div>'; return; }
     const groups = {};
@@ -164,13 +171,13 @@ function renderToolsMod() {
       const isOpen = !!openLogMonths[ym] || !!q;
       const limit = logMonthLimits[ym] || 40;
       const rowsHtml = isOpen ? arr.slice(0, limit).map(l => {
-        const tl = tools.find(x => x.id === l.tool_id), em = emps.find(x => x.id === l.employee_id), ob = objs.find(x => x.id === l.object_id);
+        const tl = tools.find(x => x.id === l.tool_id), em = emps.find(x => x.id === l.employee_id);
         const rawDate = l.created_at || l.date || l.log_date;
         const dt = rawDate ? new Date(rawDate).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-        const place = ob && ob.id !== 1 ? ob.name : (/склад/i.test(l.action || '') ? 'Склад' : 'На руках');
+        const place = getLogPlace(l);
         const title = tl ? `${tl.inv_number ? '#' + tl.inv_number + ' ' : ''}${tl.name}` : l.action;
         const cleanComment = formatCleanLogComment(l);
-        return `<div style="padding:10px 0;border-bottom:1px solid #f1f5f9;font-size:13px;"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;"><strong style="flex:1;min-width:0;line-height:1.25;color:#0f172a;">${title}</strong><span style="font-size:11px;color:#64748b;white-space:nowrap;flex-shrink:0;">${dt}</span></div><div style="font-size:12px;color:#475569;line-height:1.35;">${em ? `<strong>${em.name}</strong>` : ''}${tl ? ` · ${l.action}` : ''} <span class="badge stock" style="font-size:10px;padding:1px 7px;margin-left:4px;">${place}</span>${cleanComment ? `<div style="color:#0f172a;margin-top:4px;font-size:12px;">💬 ${cleanComment}</div>` : ''}</div></div>`;
+        return `<div style="padding:10px 0;border-bottom:1px solid #f1f5f9;font-size:13px;"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;"><strong style="flex:1;min-width:0;line-height:1.25;color:#0f172a;">${title}</strong><span style="font-size:11px;color:#64748b;white-space:nowrap;flex-shrink:0;">${dt}</span></div><div style="font-size:12px;color:#475569;line-height:1.35;">${em ? `<strong>${em.name}</strong>` : ''}${tl ? ` · ${l.action}` : ''} <span class="badge ${place.includes('Списано') ? 'repair' : 'stock'}" style="font-size:10px;padding:1px 7px;margin-left:4px;">${place}</span>${cleanComment ? `<div style="color:#0f172a;margin-top:4px;font-size:12px;">💬 ${cleanComment}</div>` : ''}</div></div>`;
       }).join('') : '';
       const moreBtn = (isOpen && arr.length > limit) ? `<button type="button" onclick="moreLogMonth('${ym}')" class="btn-sm" style="width:100%;margin:8px 0 10px;">Показать ещё (${arr.length - limit})</button>` : '';
       return `<div class="card" style="padding:0;overflow:hidden;margin-bottom:10px;"><div onclick="toggleLogMonth('${ym}')" style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:#f8fafc;cursor:pointer;border-bottom:${isOpen ? '1px solid #e2e8f0' : 'none'};"><strong style="font-size:13px;color:#1e293b;">${isOpen ? '▾' : '▸'} ${fmtYm(ym)} <span style="color:#64748b;font-weight:normal;">(${arr.length})</span></strong><span style="font-size:12px;color:#64748b;">${arr.length} зап.</span></div><div style="padding:0 12px;">${rowsHtml}${moreBtn}</div></div>`;
@@ -951,7 +958,11 @@ function openSupplyModal() {
   const createHtml = isCreator ? `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-bottom:10px;">
     <strong style="font-size:12px;color:#1e293b;display:block;margin-bottom:4px;">➕ Новая заявка снабженцу:</strong>
     <select id="sup-target" style="margin-bottom:6px;">${objOpts}</select>
-    <input id="sup-text" placeholder="Что купить и сколько (напр. Перфоратор или Кабель 3х2.5 — 200 м)" style="margin-bottom:6px;">
+    <input id="sup-text" placeholder="Наименование (напр. Кабель ВВГнг 3х2.5 или Перфоратор)" style="margin-bottom:6px;">
+    <div class="row" style="gap:6px;margin-bottom:6px;">
+      <input id="sup-qty" type="number" step="any" value="1" placeholder="Кол-во" style="margin:0;flex:1;">
+      <select id="sup-unit" style="margin:0;width:100px;">${typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option><option value="м">м</option><option value="уп">уп</option>'}</select>
+    </div>
     <button type="button" onclick="addSupplyReq()" class="btn-green" style="margin:0;">Отправить заявку</button>
   </div>` : '';
 
@@ -979,47 +990,57 @@ function openSupplyModal() {
 async function addSupplyReq() {
   const rawTarget = Number(document.getElementById('sup-target')?.value ?? 1);
   const txt = document.getElementById('sup-text')?.value.trim();
-  if (!txt) return alert('Напишите, что нужно закупить');
+  const qty = Number(document.getElementById('sup-qty')?.value || 1);
+  const unit = document.getElementById('sup-unit')?.value || 'шт';
+  if (!txt) return alert('Напишите наименование позиции');
+  if (qty <= 0) return alert('Укажите количество больше нуля');
   const isTool = rawTarget === 0;
+  const fullComment = `${txt} — ${qty} ${unit}`;
   await api('logs', 'POST', {
     employee_id: user.id,
     action: 'Заявка на закупку',
     object_id: isTool ? 1 : rawTarget,
-    comment: isTool ? `[ИНСТРУМЕНТ] ${txt}` : txt,
+    comment: isTool ? `[ИНСТРУМЕНТ] ${fullComment}` : fullComment,
     created_at: new Date().toISOString()
   });
   await refresh();
   openSupplyModal();
 }
+
 function openSupplyBuyModal(id) {
   const r = (tLogs || []).find(x => Number(x.id) === Number(id));
   if (!r) return;
   const isTool = String(r.comment || '').startsWith('[ИНСТРУМЕНТ]');
-  const cleanName = String(r.comment || '').replace('[ИНСТРУМЕНТ] ', '');
-  const unitOpts = typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option><option value="м">м</option><option value="уп">уп</option><option value="компл">компл</option>';
+  const rawText = String(r.comment || '').replace('[ИНСТРУМЕНТ] ', '');
+  const m = rawText.match(/^(.*?)\s+—\s+([\d.,]+)\s+([^\s]+)$/);
+  const parsedName = m ? m[1].trim() : rawText;
+  const parsedQty = m ? Number(m[2].replace(',', '.')) || 1 : 1;
+  const parsedUnit = m ? m[3].trim() : 'шт';
+
+  const unitOpts = typeof renderUnitOptions === 'function' ? renderUnitOptions(parsedUnit) : `<option value="${parsedUnit}">${parsedUnit}</option>`;
   const oStages = !isTool && Number(r.object_id) > 1 ? stages.filter(s => Number(s.object_id) === Number(r.object_id)) : [];
-  const stageSel = oStages.length ? `<label style="font-size:11px;color:#64748b;">Сразу списать в этап объекта:</label><select id="sb-stage"><option value="0">Оставить на складе</option>${oStages.map(s => `<option value="${s.id}" selected>🏗️ В этап: ${s.name}</option>`).join('')}</select>` : '';
+  const stageSel = oStages.length ? `<label style="font-size:11px;color:#64748b;display:block;margin-top:6px;">Сразу списать в этап объекта:</label><select id="sb-stage"><option value="0">Оставить на складе</option>${oStages.map(s => `<option value="${s.id}" selected>🏗️ В этап: ${s.name}</option>`).join('')}</select>` : '';
 
   openModal(`<h3>✅ Оприходовать закупку</h3>
-    <p style="font-size:12px;color:#64748b;margin-bottom:6px;">Заявка: <strong>${cleanName}</strong></p>
-    <input id="sb-name" value="${cleanName}" placeholder="Точное наименование по чеку">
+    <p style="font-size:12px;color:#64748b;margin-bottom:6px;">Заявка: <strong>${rawText}</strong></p>
+    <input id="sb-name" value="${parsedName.replace(/"/g, '&quot;')}" placeholder="Точное наименование по чеку">
     <div class="row" style="gap:6px;">
-      <input id="sb-qty" type="number" step="any" value="1" placeholder="Кол-во" style="margin:0;flex:1;">
-      ${!isTool ? `<select id="sb-unit" style="margin:0;width:85px;">${renderUnitOptions('шт')}</select><button type="button" onclick="addNewUnitPrompt('sb-unit')" class="btn-sm btn-dark" style="margin:0;padding:10px 10px;" title="Добавить ед. изм.">+</button>` : ''}
+      <input id="sb-qty" type="number" step="any" value="${parsedQty}" placeholder="Кол-во" style="margin:0;flex:1;">
+      ${!isTool ? `<select id="sb-unit" style="margin:0;width:85px;">${unitOpts}</select><button type="button" onclick="addNewUnitPrompt('sb-unit')" class="btn-sm btn-dark" style="margin:0;padding:10px 10px;" title="Добавить ед. изм.">+</button>` : ''}
       <input id="sb-price" type="number" step="any" placeholder="Цена за 1 ед., ₽" style="margin:0;flex:1;">
     </div>
     ${stageSel}
     <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-top:8px;">
       <label style="font-size:12px;color:#334155;font-weight:bold;display:block;margin-bottom:4px;">🧾 Чек (фото или QR):</label>
       <div class="row" style="gap:6px;">
-        <label class="btn-sm btn-dark" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">📷 Фото чека<input id="sb-receipt" type="file" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('sb-rc-st').textContent='✅ Фото чека прикреплено'"></label>
-        <button type="button" onclick="scanSupplyReceiptQR()" class="btn-sm btn-purple" style="flex:1;padding:8px;">🔍 QR чека</button>
+        <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;padding:8px !important;">📷 Фото чека<input id="sb-receipt" type="file" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('sb-rc-st').textContent='✅ Фото чека прикреплено'"></label>
+        <button type="button" onclick="scanSupplyReceiptQR()" class="filter-pill" style="padding:8px !important;">🔍 QR чека</button>
       </div>
       <div id="sb-rc-st" style="font-size:11px;color:#059669;margin-top:4px;"></div>
     </div>
-    <div class="row" style="margin-top:10px;">
-      <button id="btn-sb-ok" onclick="confirmSupplyBuy(${id}, ${isTool})" class="btn-green">Провести закупку</button>
-      <button onclick="openSupplyModal()" class="btn-red">Назад</button>
+    <div class="row" style="margin-top:10px;gap:8px;">
+      <button type="button" id="btn-sb-ok" onclick="confirmSupplyBuy(${id}, ${isTool})" class="btn-green" style="flex:1.4;margin:0;">Провести закупку</button>
+      <button type="button" onclick="openSupplyModal()" class="btn-red" style="flex:1;margin:0;">Назад</button>
     </div>`);
 }
 

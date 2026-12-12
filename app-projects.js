@@ -508,6 +508,7 @@ async function addStage() {
   const name = document.getElementById('new-stage-name').value.trim();
   if (!name) return;
   await api('object_stages', 'POST', { object_id: curObjId, name, status: 'work' });
+  closeModal();
   await refresh();
 }
 
@@ -516,6 +517,7 @@ function openStage(sid) {
   curEstType = 'fact';
   document.getElementById('p-view-stages').classList.add('hidden');
   document.getElementById('p-view-stage-detail').classList.remove('hidden');
+  document.getElementById('fab-add-obj')?.classList.add('hidden');
   renderStageDetail();
 }
 

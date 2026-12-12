@@ -82,6 +82,29 @@ function renderToolsMod() {
   }
 
   if (curToolTab === 'tools') {
+        const searchInp = document.getElementById('t-search');
+    if (searchInp) {
+      searchInp.placeholder = '🔍 Поиск инструмента...';
+      const searchBox = searchInp.closest('.card') || searchInp.parentElement;
+      if (searchBox && !document.getElementById('btn-quick-qr-scan')) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.style.cssText = 'gap:6px;margin-bottom:8px;align-items:center;';
+        const targetEl = searchInp.parentElement && searchInp.parentElement !== searchBox ? searchInp.parentElement : searchInp;
+        targetEl.style.marginBottom = '0';
+        targetEl.style.flex = '1';
+        targetEl.parentNode.insertBefore(row, targetEl);
+        row.appendChild(targetEl);
+        const qrBtn = document.createElement('button');
+        qrBtn.id = 'btn-quick-qr-scan';
+        qrBtn.type = 'button';
+        qrBtn.className = 'btn-sm btn-dark';
+        qrBtn.style.cssText = 'width:auto;margin:0;padding:10px 12px;white-space:nowrap;flex-shrink:0;';
+        qrBtn.innerHTML = '📷 Сканер';
+        qrBtn.onclick = () => { showToolTab('scan'); if (typeof startCam === 'function') startCam(); };
+        row.appendChild(qrBtn);
+      }
+    }
     ['all', 'stock', 'work', 'repair'].forEach(f => {
       const b = document.getElementById('tf-' + f);
       if (b) {

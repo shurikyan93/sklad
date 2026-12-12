@@ -532,6 +532,9 @@ function exportStagePDF(type) {
   if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');
   const s = stages.find(x => Number(x.id) === Number(curStageId)), o = objs.find(x => Number(x.id) === Number(curObjId));
   if (!s || !o) return;
+  const cleanTag = str => String(str || '').replace(/\s*\[(cash|no_vat|vat)\]/gi, '').trim();
+  const objName = cleanTag(o.name);
+  const objAddr = typeof cleanObjAddress === 'function' ? cleanObjAddress(o.address) : cleanTag(o.address);
   const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === type);
   const works = items.filter(i => i.item_kind === 'work'), mats = items.filter(i => i.item_kind === 'mat');
   const title = type === 'fact' ? 'ОТЧЁТ О ВЫПОЛНЕННЫХ РАБОТАХ И МАТЕРИАЛАХ' : 'КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ (ПРЕДВАРИТЕЛЬНАЯ СМЕТА)';
@@ -543,10 +546,11 @@ function exportStagePDF(type) {
   }).join('');
   const wSum = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const mSum = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
-  const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;"><h2 style="margin:0 0 6px;font-size:17px;">${title}</h2><p style="font-size:12px;color:#334155;margin:0 0 12px;">Объект: <strong>${o.name}</strong> · Этап: <strong>${s.name}</strong> · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>${works.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">1. Работы</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(works)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по работам: <strong>${wSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}${mats.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">2. Материалы и комплектующие</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(mats)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по материалам: <strong>${mSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}<div style="margin-top:12px;padding:10px;background:#f8fafc;border:1px solid #94a3b8;text-align:right;font-size:15px;">Итого по смете: <strong>${(wSum + mSum).toLocaleString('ru-RU')} ₽</strong></div></div>`;
-  const cleanName = `${prefix}_${o.name}_${s.name}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
+  const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;"><h2 style="margin:0 0 6px;font-size:17px;">${title}</h2><p style="font-size:12px;color:#334155;margin:0 0 12px;">Объект: <strong>${objName}</strong>${objAddr ? ` (${objAddr})` : ''} · Этап: <strong>${s.name}</strong> · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>${works.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">1. Работы</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(works)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по работам: <strong>${wSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}${mats.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">2. Материалы и комплектующие</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(mats)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по материалам: <strong>${mSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}<div style="margin-top:12px;padding:10px;background:#f8fafc;border:1px solid #94a3b8;text-align:right;font-size:15px;">Итого по смете: <strong>${(wSum + mSum).toLocaleString('ru-RU')} ₽</strong></div></div>`;
+  const cleanName = `${prefix}_${objName}_${s.name}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
   html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).save();
 }
+
 function exportObjectActPDF(oid) {
   if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');
   const o = objs.find(x => Number(x.id) === Number(oid));

@@ -85,7 +85,7 @@ function renderProjList() {
       return getObjLastTs(b.id) - getObjLastTs(a.id);
     });
 
-    const trashCnt = typeof getDeletedItemsTrash === 'function' ? getDeletedItemsTrash().length : 0;
+  const trashCnt = typeof getDeletedItemsTrash === 'function' ? getDeletedItemsTrash().length : 0;
   const trashTopBar = (isStaff && trashCnt > 0)
     ? `<div style="margin-bottom:8px;text-align:right;"><button type="button" onclick="openItemsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:6px 12px;">${TRASH_SVG} <span>Корзина (${trashCnt})</span></button></div>`
     : '';
@@ -94,14 +94,12 @@ function renderProjList() {
     const st = getObjStatus(o.id);
     const oStages = stages.filter(s => Number(s.object_id) === Number(o.id));
     const stIds = new Set(oStages.map(s => Number(s.id)));
-    const cleanAddr = typeof cleanObjAddress === 'function' ? cleanObjAddress(o.address) : (o.address || '');
+    const cleanAddr = cleanObjAddress(o.address);
     const badges = [];
     if (isStaff) {
       const paid = stagePays.filter(p => Number(p.object_id) === Number(o.id) || stIds.has(Number(p.stage_id))).reduce((s, p) => s + Number(p.amount || 0), 0);
       const matCost = stageItems.filter(i => i.estimate_type === 'fact' && i.item_kind === 'mat' && stIds.has(Number(i.stage_id))).reduce((s, i) => s + Number(i.qty || 0) * Number(i.cost_price || 0), 0);
       const wCost = wLogs.filter(w => w.status === 'approved' && (Number(w.object_id) === Number(o.id) || stIds.has(Number(w.stage_id)))).reduce((s, w) => s + Number(w.total || 0), 0);
-      const diff = (matCost + wCost) - paid;
-      if (diff > 0 && st !== 'done') badges.push(`<span class="badge repair" style="font-size:10px;">💸 Минус −${diff.toLocaleString('ru-RU')} ₽</span>`);
       const stuckCnt = tools.filter(t => Number(t.object_id) === Number(o.id)).length;
       if (st === 'done' && stuckCnt > 0) badges.push(`<span class="badge work" style="font-size:10px;">🔧 Инструмент: ${stuckCnt} шт.</span>`);
       const profitObj = paid - (matCost + wCost);
@@ -273,9 +271,9 @@ function openObj(oid) {
     ? `<span onclick="viewDocPhoto(${d.id})" style="color:#2563eb;font-weight:bold;font-size:13px;cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🖼️ ${d.title}</span>`
     : `<a href="${d.url}" download="${d.title}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:bold;font-size:13px;text-decoration:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📄 ${d.title} ↗</a>`;
 
-  const docsHtml = `<div class="card">
+  const docsHtml = `<div class="card" style="background:#f8fafc;border:1px dashed #cbd5e1;box-shadow:none;">
     <div class="row" style="justify-content:space-between;margin-bottom:${docs.length ? '6px' : '0'};">
-      <h4 style="margin:0;">📁 Документы и схемы (${docs.length})</h4>
+      <h4 style="margin:0;color:#334155;">📁 Документы и схемы (${docs.length})</h4>
       ${!isWorker ? `<button type="button" onclick="openAddDocModal(${o.id})" class="btn-sm btn-green">+ Добавить</button>` : ''}
     </div>
     ${docs.map(d => `<div class="list-row" style="padding:5px 0;">
@@ -284,14 +282,16 @@ function openObj(oid) {
     </div>`).join('') || '<div style="font-size:12px;color:#94a3b8;margin-top:4px;">Проекты, схемы щитов и чертежи ещё не прикреплены</div>'}
   </div>`;
 
-  const stagesHtml = isWorker ? '' : (oStages.map(s => {
+  const stagesList = oStages.map(s => {
     const st = getStageStatus(s);
     const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
     const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
     const paidSum = stagePays.filter(p => Number(p.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.amount || 0), 0);
     const sub = `<br><small style="color:#64748b;">Смета: ${totalClient.toLocaleString('ru-RU')} ₽ · Оплачено: ${paidSum.toLocaleString('ru-RU')} ₽</small>`;
     return `<div class="card" onclick="openStage(${s.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;"><div style="flex:1;min-width:0;"><strong>${s.name}</strong>${sub}</div><span class="badge ${st}" style="flex-shrink:0;">${stNames[st]}</span></div></div>`;
-  }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапов пока нет</div>');
+  }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапов пока нет</div>';
+
+  const stagesHtml = isWorker ? '' : `<div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin:14px 4px 8px;">Этапы работ (${oStages.length})</div>${stagesList}`;
 
   box.innerHTML = `<div class="card">
     <div style="margin-bottom:10px;">
@@ -2834,11 +2834,41 @@ async function saveOverhead(id) { await api('overhead_expenses?id=eq.' + id, 'PA
 async function delOverhead(id) { if (confirm('Удалить запись о расходе?')) { await api('overhead_expenses?id=eq.' + id, 'DELETE'); await refresh(); } }
 let repCalYear = new Date().getFullYear(), repCalMonth = new Date().getMonth(), repDateFrom = '', repDateTo = '';
 function initReports() {
-  document.getElementById('rep-obj').innerHTML = '<option value="all">Все объекты</option>' + objs.filter(o => o.id !== 1).map(o => `<option value="${o.id}">${o.name}</option>`).join('');
-  const empSel = document.getElementById('rep-emp');
-  if (empSel) empSel.classList.add('hidden');
-  updateRepDateLabel();
-  onReportObjChange();
+  const objSel = document.getElementById('r-obj-filter');
+  if (objSel) {
+    objSel.innerHTML = '<option value="all">Все объекты</option>' + objs.filter(o => o.id !== 1).map(o => `<option value="${o.id}">${o.name}</option>`).join('');
+    if (!document.getElementById('r-stage-filter')) {
+      const stSel = document.createElement('select');
+      stSel.id = 'r-stage-filter';
+      stSel.className = 'hidden';
+      stSel.style.cssText = 'margin-top:6px;';
+      stSel.onchange = () => renderReports();
+      objSel.parentNode.insertBefore(stSel, objSel.nextSibling);
+    }
+    objSel.onchange = () => {
+      const oid = objSel.value;
+      const stSel = document.getElementById('r-stage-filter');
+      if (stSel) {
+        if (oid === 'all') {
+          stSel.classList.add('hidden');
+          stSel.innerHTML = '';
+        } else {
+          const oSt = stages.filter(s => Number(s.object_id) === Number(oid));
+          stSel.innerHTML = '<option value="all">Все этапы объекта</option>' + oSt.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+          stSel.classList.remove('hidden');
+        }
+      }
+      renderReports();
+    };
+  }
+  const perBtn = document.getElementById('r-period-btn') || document.querySelector('#mod-reports button[onclick*="r-cal"]');
+  if (perBtn && perBtn.parentElement) {
+    Array.from(perBtn.parentElement.children).forEach(el => {
+      if (el !== perBtn && (el.textContent.includes('Весь период') || el.id === 'r-period-lbl')) el.style.display = 'none';
+    });
+    perBtn.style.width = '100%';
+  }
+  renderReports();
 }
 function onReportObjChange() { const oid = document.getElementById('rep-obj').value, stSel = document.getElementById('rep-stage'); if (!stSel) return; if (oid === 'all') { stSel.classList.add('hidden'); stSel.innerHTML = '<option value="all">Все этапы</option>'; } else { const list = stages.filter(s => Number(s.object_id) === Number(oid)); stSel.innerHTML = '<option value="all">Все этапы</option>' + list.map(s => `<option value="${s.id}">${s.name}</option>`).join(''); stSel.classList.remove('hidden'); } renderReports(); }
 function updateRepDateLabel() { const lbl = document.getElementById('rep-date-lbl'); if (!lbl) return; lbl.textContent = (!repDateFrom && !repDateTo) ? '📅 Весь период' : (repDateFrom && (!repDateTo || repDateFrom === repDateTo)) ? `📅 ${repDateFrom}` : `📅 ${repDateFrom || '...'} — ${repDateTo || '...'}`; }
@@ -2881,21 +2911,65 @@ function getFilteredReportData() {
 }
 
 function renderReports() {
-  const { pays, works, mats, estWorks, oh, offSum, isFiltered } = getFilteredReportData();
-  const inc = pays.reduce((s, p) => s + Number(p.amount || 0), 0), wSum = works.reduce((s, w) => s + Number(w.total || 0), 0), mSum = mats.reduce((s, m) => s + Number(m.qty || 0) * Number(m.cost_price || 0), 0), ohSum = oh.reduce((s, o) => s + Number(o.amount || 0), 0);
-  const premFund = estWorks.reduce((s, w) => s + Number(w.qty || 0) * Number(w.cost_price || 0), 0) - works.filter(w => w.unit === 'смена').reduce((s, w) => s + Number(w.total || 0), 0);
-  const bal = inc - wSum - mSum - ohSum - offSum;
-  document.getElementById('rep-summary').innerHTML = `<h3>📈 Финансовая сводка</h3>
-    <div class="list-row"><span>Поступило от заказчиков:</span><strong style="color:#0f172a;white-space:nowrap;">${inc.toLocaleString('ru-RU')} ₽</strong></div>
-    <div class="list-row"><span>Закупка материалов (факт):</span><strong style="color:#0f172a;white-space:nowrap;">${mSum.toLocaleString('ru-RU')} ₽</strong></div>
-    <div class="list-row"><span>Подтверждённая ЗП на объектах:</span><strong style="color:#0f172a;white-space:nowrap;">${wSum.toLocaleString('ru-RU')} ₽</strong></div>
-    ${offSum > 0 ? `<div class="list-row"><span>Оклады АУП / офиса:</span><strong style="color:#0f172a;white-space:nowrap;">${offSum.toLocaleString('ru-RU')} ₽</strong></div>` : ''}
-    ${!isFiltered ? `<div class="list-row"><span>Накладные расходы компании:</span><strong style="color:#0f172a;white-space:nowrap;">${ohSum.toLocaleString('ru-RU')} ₽</strong></div>` : ''}
-    <div class="list-row" style="gap:8px;">
-      <div style="flex:1;min-width:0;line-height:1.25;">Резерв премии<br><small style="color:#64748b;font-size:11px;">(Сметная ЗП − Оклад по сменам)</small></div>
-      <strong style="color:#0f172a;white-space:nowrap;flex-shrink:0;">${premFund >= 0 ? '+' : ''}${premFund.toLocaleString('ru-RU')} ₽</strong>
+  const oid = document.getElementById('r-obj-filter')?.value || 'all';
+  const sid = document.getElementById('r-stage-filter')?.value || 'all';
+  const isAllObj = oid === 'all';
+  const isAllSt = sid === 'all';
+  const stIds = new Set(
+    stages
+      .filter(s => (isAllObj || Number(s.object_id) === Number(oid)) && (isAllSt || Number(s.id) === Number(sid)))
+      .map(s => Number(s.id))
+  );
+
+  const inRepPeriod = d => {
+    const dt = String(d || '').slice(0, 10);
+    if (typeof rDateFrom !== 'undefined' && rDateFrom && dt < rDateFrom) return false;
+    if (typeof rDateTo !== 'undefined' && rDateTo && dt > rDateTo) return false;
+    return true;
+  };
+
+  const inc = stagePays
+    .filter(p => (isAllObj ? true : (isAllSt ? (Number(p.object_id) === Number(oid) || stIds.has(Number(p.stage_id))) : Number(p.stage_id) === Number(sid))) && inRepPeriod(p.pay_date || p.created_at))
+    .reduce((a, b) => a + Number(b.amount || 0), 0);
+
+  const mat = stageItems
+    .filter(i => i.estimate_type === 'fact' && i.item_kind === 'mat' && stIds.has(Number(i.stage_id)) && inRepPeriod(i.created_at))
+    .reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
+
+  const workLogs = wLogs
+    .filter(w => w.status === 'approved' && (isAllObj ? true : (isAllSt ? (Number(w.object_id) === Number(oid) || stIds.has(Number(w.stage_id))) : Number(w.stage_id) === Number(sid))) && inRepPeriod(w.created_at));
+  const work = workLogs.reduce((a, b) => a + Number(b.total || 0), 0);
+
+  const estWorkCost = stageItems
+    .filter(i => i.estimate_type === 'fact' && i.item_kind === 'work' && stIds.has(Number(i.stage_id)) && inRepPeriod(i.created_at))
+    .reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
+  const shiftLogsCost = workLogs.filter(w => w.unit === 'смена').reduce((a, b) => a + Number(b.total || 0), 0);
+  const bonusReserve = estWorkCost - shiftLogsCost;
+
+  const oh = (isAllObj && isAllSt) ? overheads.filter(o => inRepPeriod(o.expense_date || o.created_at)).reduce((a, b) => a + Number(b.amount || 0), 0) : 0;
+  const officeSal = (isAllObj && isAllSt) ? salPays.filter(p => {
+    const emp = emps.find(e => Number(e.id) === Number(p.employee_id));
+    return emp && emp.role === 'office' && inRepPeriod(p.pay_date || p.created_at);
+  }).reduce((a, b) => a + Number(b.amount || 0), 0) : 0;
+
+  const profit = inc - mat - work - oh - officeSal;
+
+  const box = document.getElementById('r-summary');
+  if (!box) return;
+  box.innerHTML = `
+    <div class="list-row"><span>Поступило от заказчиков:</span><strong>${inc.toLocaleString('ru-RU')} ₽</strong></div>
+    <div class="list-row"><span>Закупка материалов (факт):</span><strong>${mat.toLocaleString('ru-RU')} ₽</strong></div>
+    <div class="list-row"><span>Подтверждённая ЗП на объектах:</span><strong>${work.toLocaleString('ru-RU')} ₽</strong></div>
+    ${(isAllObj && isAllSt) ? `<div class="list-row"><span>Оклады АУП / офиса:</span><strong>${officeSal.toLocaleString('ru-RU')} ₽</strong></div>
+    <div class="list-row"><span>Накладные расходы компании:</span><strong>${oh.toLocaleString('ru-RU')} ₽</strong></div>` : ''}
+    <div class="list-row" style="background:#f8fafc;padding:8px;border-radius:8px;margin-top:4px;">
+      <span>Резерв премии<br><small style="color:#64748b;">(Сметная ЗП − Оклад по сменам)</small></span>
+      <strong style="color:${bonusReserve >= 0 ? '#059669' : '#e11d48'};">${bonusReserve >= 0 ? '+' : ''}${bonusReserve.toLocaleString('ru-RU')} ₽</strong>
     </div>
-    <div class="list-row" style="border-top:2px solid #e2e8f0;margin-top:6px;padding-top:10px;"><strong>${isFiltered ? 'Прибыль по выбранному фильтру:' : 'Итоговый баланс за период:'}</strong><strong style="color:${bal >= 0 ? '#059669' : '#e11d48'};font-size:15px;white-space:nowrap;">${bal.toLocaleString('ru-RU')} ₽</strong></div>`;
+    <div class="list-row" style="border-top:2px solid #cbd5e1;margin-top:6px;padding-top:8px;">
+      <strong>Итоговый баланс за период:</strong>
+      <strong style="font-size:16px;color:${profit >= 0 ? '#059669' : '#e11d48'};">${profit.toLocaleString('ru-RU')} ₽</strong>
+    </div>`;
 }
 
 function exportReportExcel() {
@@ -3165,32 +3239,40 @@ async function closeSingleBossReceipt(id) {
 }
 
 function openSubmitReceiptModal() {
-  const allObjs = objs.filter(o => o.id !== 1);
+  const activeObjs = objs.filter(o => o.id !== 1);
+  const firstObjId = activeObjs[0]?.id || 0;
+  const oStages = stages.filter(s => Number(s.object_id) === Number(firstObjId));
+
   openModal(`<h3>🧾 Подать чек на возмещение</h3>
-    <select id="rec-tgt" onchange="onRecTargetChange()">
-      <option value="stage">🏗️ Материалы на объект (этап)</option>
-      <option value="overhead">⛽ Бензин / авто / накладные</option>
-      <option value="stock">📦 Расходники на склад</option>
-      <option value="tool">🧰 Инструмент</option>
+    <select id="rc-type" onchange="onReceiptTypeChange()">
+      <option value="stage">Материалы на объект (этап)</option>
+      <option value="overhead">Накладные расходы</option>
+      <option value="stock">Расходники на склад</option>
+      <option value="tool">Инструмент</option>
     </select>
-    <div id="rec-obj-box">
-      <select id="rec-obj" onchange="onRecTargetChange()">${allObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}</select>
-      <select id="rec-stage"></select>
+    <div id="rc-obj-box">
+      <select id="rc-obj" onchange="onReceiptObjChange()">${activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('') || '<option value="0">Нет объектов</option>'}</select>
+      <select id="rc-stage">${oStages.map(s => `<option value="${s.id}">${s.name}</option>`).join('') || '<option value="0">Без этапа</option>'}</select>
     </div>
-    <input id="rec-desc" placeholder="Наименование (напр. Кабель ВВГнг 3х2.5)">
+    <input id="rc-name" placeholder="Что куплено (напр. Кабель ВВГ 3х2.5 или Бензин)">
     <div class="row" style="gap:6px;">
-      <input id="rec-qty" type="number" step="any" value="1" placeholder="Кол-во" style="margin:0;flex:1;">
-      <select id="rec-unit" style="margin:0;width:85px;">${typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option>'}</select>
-      <input id="rec-sum" type="number" step="any" placeholder="Сумма чека, ₽" style="margin:0;flex:1.3;">
+      <input id="rc-qty" type="number" step="any" value="1" placeholder="Кол-во" style="margin:0;flex:1;">
+      <select id="rc-unit" style="margin:0;width:85px;">${typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option><option value="м">м</option><option value="л">л</option>'}</select>
+      <input id="rc-sum" type="number" step="any" placeholder="Сумма чека, ₽" style="margin:0;flex:1.2;">
     </div>
-    <div class="row" style="gap:6px;margin:8px 0 6px;">
-      <label class="btn-sm btn-dark" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">📷 Сделать фото<input id="rec-cam" type="file" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('rec-ph-st').textContent='✅ Фото чека выбрано'"></label>
-      <label class="btn-sm btn-purple" style="color:#fff;flex:1;text-align:center;cursor:pointer;padding:8px;">🖼️ Из галереи<input id="rec-gal" type="file" accept="image/*" class="hidden" onchange="document.getElementById('rec-ph-st').textContent='✅ Фото чека выбрано'"></label>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-top:8px;">
+      <div class="row" style="gap:6px;">
+        <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">📷 Сделать фото<input id="rc-photo" type="file" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('rc-ph-st').textContent='✅ Фото чека прикреплено'"></label>
+        <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">🖼️ Из галереи<input id="rc-gal" type="file" accept="image/*" class="hidden" onchange="document.getElementById('rc-ph-st').textContent='✅ Фото из галереи выбрано'"></label>
+      </div>
+      <div id="rc-ph-st" style="font-size:11px;color:#059669;margin-top:4px;"></div>
     </div>
-    <div id="rec-ph-st" style="font-size:11px;color:#059669;margin-bottom:6px;"></div>
-    <div class="row"><button type="button" id="btn-rec-send" onclick="submitReceiptLog()" class="btn-green">Отправить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
-  onRecTargetChange();
+    <div class="row" style="margin-top:10px;gap:8px;">
+      <button type="button" id="btn-rc-send" onclick="submitReceiptClaim()" class="btn-green" style="flex:1.4;margin:0;">Отправить</button>
+      <button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;">Отмена</button>
+    </div>`);
 }
+
 function onRecTargetChange() {
   const tgt = document.getElementById('rec-tgt')?.value;
   const objBox = document.getElementById('rec-obj-box');

@@ -2911,6 +2911,7 @@ function renderReports() {
   const isAllObj = oid === 'all';
   const isAllSt = sid === 'all';
   const isAllEmp = eid === 'all';
+  const showBonusReserve = typeof getFeatures === 'function' && !!getFeatures().bonus_reserve;
 
   const stIds = new Set(
     stages
@@ -2963,11 +2964,11 @@ function renderReports() {
     <div class="list-row"><span>Подтверждённая ЗП на объектах:</span><strong>${work.toLocaleString('ru-RU')} ₽</strong></div>
     ${(isAllObj && isAllSt) ? `<div class="list-row"><span>Оклады АУП / офиса:</span><strong>${officeSal.toLocaleString('ru-RU')} ₽</strong></div>
     ${isAllEmp ? `<div class="list-row"><span>Накладные расходы компании:</span><strong>${oh.toLocaleString('ru-RU')} ₽</strong></div>` : ''}` : ''}
-    ${isAllEmp ? `<div class="list-row" style="background:#f8fafc;padding:8px;border-radius:8px;margin-top:4px;">
+    ${(isAllEmp && showBonusReserve) ? `<div class="list-row" style="background:#f8fafc;padding:8px;border-radius:8px;margin-top:4px;">
       <span>Резерв премии<br><small style="color:#64748b;">(Сметная ЗП − Оклад по сменам)</small></span>
       <strong style="color:${bonusReserve >= 0 ? '#059669' : '#e11d48'};">${bonusReserve >= 0 ? '+' : ''}${bonusReserve.toLocaleString('ru-RU')} ₽</strong>
-    </div>
-    <div class="list-row" style="border-top:2px solid #cbd5e1;margin-top:6px;padding-top:8px;">
+    </div>` : ''}
+    ${isAllEmp ? `<div class="list-row" style="border-top:2px solid #cbd5e1;margin-top:6px;padding-top:8px;">
       <strong>Итоговый баланс за период:</strong>
       <strong style="font-size:16px;color:${profit >= 0 ? '#059669' : '#e11d48'};">${profit.toLocaleString('ru-RU')} ₽</strong>
     </div>` : ''}`;

@@ -86,7 +86,7 @@ function unifyUiIcons(root) {
   });
 
   scope.querySelectorAll('button, label.btn-sm, label.filter-pill').forEach(btn => {
-    if (btn.dataset.svgDone || btn.closest('nav') || btn.id?.startsWith('hub-')) return;
+    if (btn.dataset.svgDone || btn.closest('nav') || btn.id?.startsWith('hub-') || btn.id === 'rep-date-btn') return;
     const txt = btn.textContent.replace(/\uFE0F/g, '').trim();
     const iconOnly = {
       '✏': { svg: EDIT_SVG, cls: 'btn-edit' },
@@ -165,6 +165,7 @@ function unifyUiIcons(root) {
     }
   });
 }
+
 if (typeof window !== 'undefined' && !window._uiIconObserver) {
   window._uiIconObserver = new MutationObserver(() => unifyUiIcons(document));
   const startIconObserver = () => {

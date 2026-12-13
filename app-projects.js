@@ -85,9 +85,9 @@ function renderProjList() {
       return getObjLastTs(b.id) - getObjLastTs(a.id);
     });
 
-  const trashCnt = typeof getDeletedItemsTrash === 'function' ? getDeletedItemsTrash().length : 0;
-  const trashTopBar = isStaff
-    ? `<div style="margin-bottom:8px;text-align:right;"><button type="button" onclick="openItemsTrashModal()" class="btn-sm ${trashCnt > 0 ? 'btn-amber' : ''}" style="width:auto;margin:0;padding:6px 12px;${trashCnt === 0 ? 'background:#e2e8f0;color:#475569;' : ''}">🗑️ Корзина (${trashCnt})</button></div>`
+    const trashCnt = typeof getDeletedItemsTrash === 'function' ? getDeletedItemsTrash().length : 0;
+  const trashTopBar = (isStaff && trashCnt > 0)
+    ? `<div style="margin-bottom:8px;text-align:right;"><button type="button" onclick="openItemsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:6px 12px;">${TRASH_SVG} <span>Корзина (${trashCnt})</span></button></div>`
     : '';
 
   document.getElementById('p-list').innerHTML = trashTopBar + (list.map(o => {

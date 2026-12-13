@@ -531,12 +531,13 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
 }
 
 function makeHdr(title, sub) {
+  const homeSvg = svgBox(UI_SVG_PATHS['🏠'], 15);
   return `<div class="row" style="justify-content:space-between;align-items:center;gap:10px;">
     <div style="min-width:0;flex:1;">
       <div style="font-size:17px;font-weight:700;color:#ffffff;line-height:1.25;">${title}</div>
       <div style="font-size:12px;color:#94a3b8;margin-top:2px;">${sub || user.name + ' · ' + (user.job_title || roleName(user.role))}</div>
     </div>
-    <button type="button" onclick="openHub()" class="hdr-btn">🏠 Меню</button>
+    <button type="button" onclick="openHub()" class="hdr-btn" style="display:inline-flex;align-items:center;gap:6px;">${homeSvg} <span>Меню</span></button>
   </div>`;
 }
 

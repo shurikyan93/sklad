@@ -157,35 +157,29 @@
 
  <div id="hub-worker-alert"></div>
 
- <div class="hub-grid">
-   <button id="hub-tools-btn" onclick="openModule('tools')" class="hub-btn btn-green">
-        <span>🧰</span>
+    <div class="hub-grid">
+      <button id="hub-tools-btn" onclick="openModule('tools')" class="hub-card">
+        <div class="hub-ico" style="background:#dbeafe;color:#2563eb;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div>
         <strong>Инструмент и расходники</strong>
       </button>
-
-      <button id="hub-proj-btn" onclick="openModule('projects')" class="hub-btn" style="background:#2563eb;color:#fff;">
-        <span>🏗️</span>
+      <button id="hub-proj-btn" onclick="openModule('projects')" class="hub-card">
+        <div class="hub-ico" style="background:#d1fae5;color:#059669;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M8 10h.01M16 10h.01M8 14h.01M16 14h.01"/></svg></div>
         <strong>Объекты и этапы</strong>
-        <small id="hub-proj-sub"></small>
       </button>
-
-      <button id="hub-salary-btn" onclick="openModule('salary')" class="hub-btn btn-amber">
-        <span>💰</span>
+      <button id="hub-salary-btn" onclick="openModule('salary')" class="hub-card">
+        <div class="hub-ico" style="background:#fef3c7;color:#d97706;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></div>
         <strong>Работы и зарплаты</strong>
       </button>
-
-      <button id="hub-overhead-btn" onclick="openModule('overhead')" class="hub-btn btn-purple hidden">
-        <span>🧾</span>
+      <button id="hub-overhead-btn" onclick="openModule('overhead')" class="hub-card">
+        <div class="hub-ico" style="background:#ede9fe;color:#7c3aed;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg></div>
         <strong>Накладные расходы</strong>
       </button>
-
-      <button id="hub-reports-btn" onclick="openModule('reports')" class="hub-btn btn-dark hidden">
-        <span>📊</span>
-        <strong>Отчеты</strong>
+      <button id="hub-reports-btn" onclick="openModule('reports')" class="hub-card">
+        <div class="hub-ico" style="background:#ffe4e6;color:#e11d48;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+        <strong>Отчёты</strong>
       </button>
-
-      <button id="hub-ref-btn" onclick="openModule('references')" class="hub-btn hidden" style="background:#0f766e;color:#fff;">
-        <span>📚</span>
+      <button id="hub-ref-btn" onclick="openModule('references')" class="hub-card">
+        <div class="hub-ico" style="background:#e2e8f0;color:#334155;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
         <strong>Справочники</strong>
       </button>
     </div>
@@ -439,14 +433,14 @@
 
 <!-- НИЖНЯЯ ПАНЕЛЬ СПРАВОЧНИКОВ -->
 <nav id="nav-references" class="hidden">
-  <button id="nr-emps" class="nb-green active" onclick="showRefTab('emps')"><span>👷</span>Сотрудники</button>
-  <button id="nr-price" class="nb-blue" onclick="showRefTab('price')"><span>📑</span>Прайс-лист</button>
+  <button id="nr-emps" onclick="showRefTab('emps')" class="nb-blue active"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Сотрудники</button>
+  <button id="nr-price" onclick="showRefTab('price')" class="nb-green"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>Прайс-лист</button>
 </nav>
   <!-- НИЖНЯЯ ПАНЕЛЬ ЗАРПЛАТЫ -->
 <nav id="nav-salary" class="hidden">
-  <button id="ns-journal" class="nb-green active" onclick="showSalTab('journal')"><span>📋</span>Табель и работы</button>
-  <button id="ns-pays" class="nb-amber" onclick="showSalTab('pays')"><span>💳</span>Выплаты и долг</button>
-  <button id="ns-receipts" class="nb-purple hidden" onclick="showSalTab('receipts')"><span>🧾</span>Чеки</button>
+  <button id="ns-journal" onclick="showSalTab('journal')" class="nb-green active"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>Табель и работы</button>
+  <button id="ns-pays" onclick="showSalTab('pays')" class="nb-amber"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>Выплаты и долг</button>
+  <button id="ns-receipts" onclick="showSalTab('receipts')" class="nb-purple"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg></span>Чеки</button>
 </nav>
   
 <!-- МОДАЛЬНОЕ ОКНО -->
@@ -458,11 +452,11 @@
 <div id="print-area" class="hidden"></div>
 <div id="pdf-render-box" style="position:fixed;left:-9999px;top:0;width:720px;background:#fff;color:#000;padding:24px;"></div>
 
-<script src="app-core.js?v=23"></script>
-<script src="app-tools.js?v=23"></script>
-<script src="app-projects.js?v=23"></script>
+<script src="app-core.js?v=24"></script>
+<script src="app-tools.js?v=24"></script>
+<script src="app-projects.js?v=24"></script>
   <script>
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=23');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=24');
 </script>
 </body>
 </html>

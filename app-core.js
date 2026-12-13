@@ -274,19 +274,16 @@ function updateAppBadges() {
   if (!user) return;
   const isAdmin = user.role === 'admin', isForeman = user.role === 'foreman', isWorker = user.role === 'worker';
   const canApprove = typeof getEmpPerms === 'function' ? !!getEmpPerms(user).approve : (isAdmin || isForeman);
-  const canBuy = typeof canManageSupply === 'function' ? canManageSupply() : (isAdmin || isForeman);
 
   const pendWorks = canApprove ? (wLogs || []).filter(w => w.status === 'pending').length : 0;
   const pendReceipts = canApprove ? (tLogs || []).filter(l => l.action === 'Подотчётный чек' && String(l.comment || '').startsWith('[ОЖИДАЕТ]')).length : 0;
   const rejWorks = isWorker ? (wLogs || []).filter(w => Number(w.employee_id) === Number(user.id) && w.status === 'rejected').length : 0;
-  const openSupply = canBuy ? (tLogs || []).filter(l => l.action === 'Заявка на закупку' && !String(l.comment || '').startsWith('[КУПЛЕНО]')).length : 0;
 
   const salBadgeCnt = pendWorks + pendReceipts + rejWorks;
-  const totalCnt = salBadgeCnt + openSupply;
 
   try {
     if ('setAppBadge' in navigator) {
-      if (totalCnt > 0) navigator.setAppBadge(totalCnt).catch(() => {});
+      if (salBadgeCnt > 0) navigator.setAppBadge(salBadgeCnt).catch(() => {});
       else navigator.clearAppBadge().catch(() => {});
     }
   } catch (e) {}
@@ -310,7 +307,7 @@ function updateAppBadges() {
   };
 
   applyHubBadge('hub-salary-btn', salBadgeCnt);
-  applyHubBadge('hub-tools-btn', openSupply);
+  applyHubBadge('hub-tools-btn', 0);
 }
 
 async function refresh() {
@@ -382,31 +379,35 @@ async function setFeaturePreset(isFull) {
 
 async function toggleFeature(key, val) {
   const cfg = getFeatures();
-  cfg[key] = !!val;
+  if (key === 'finance_all') {
+    cfg.kpi = !!val;
+    cfg.overhead = !!val;
+    cfg.reports = !!val;
+  } else {
+    cfg[key] = !!val;
+  }
   await saveFeatures(cfg);
 }
 
 function openFeaturesModal() {
   const f = getFeatures();
-  const row = (key, icon, title, desc) => `<label class="list-row" style="cursor:pointer;gap:10px;padding:9px 2px;">
-    <div style="flex:1;min-width:0;"><strong>${icon} ${title}</strong><br><small style="color:#64748b;">${desc}</small></div>
-    <input type="checkbox" ${f[key] ? 'checked' : ''} onchange="toggleFeature('${key}', this.checked)" style="width:20px;height:20px;margin:0;accent-color:#059669;">
+  const finChecked = !!(f.kpi || f.overhead || f.reports);
+  const row = (key, title, desc, checked) => `<label class="list-row" style="cursor:pointer;gap:10px;padding:10px 2px;">
+    <div style="flex:1;min-width:0;"><strong>${title}</strong><br><small style="color:#64748b;">${desc}</small></div>
+    <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleFeature('${key}', this.checked)" style="width:20px;height:20px;margin:0;accent-color:#059669;">
   </label>`;
 
   openModal(`<h3>⚙️ Настройка разделов</h3>
-    <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Оставьте только то, чем пользуетесь — лишнее скроется везде:</p>
+    <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Оставьте только нужные модули — лишнее скроется в меню:</p>
     <div class="row" style="margin-bottom:8px;">
-      <button type="button" onclick="setFeaturePreset(false)" class="btn-sm btn-green" style="flex:1;">🟢 Работаю один (минимум)</button>
-      <button type="button" onclick="setFeaturePreset(true)" class="btn-sm btn-dark" style="flex:1;">🚀 Полный режим</button>
+      <button type="button" onclick="setFeaturePreset(false)" class="btn-sm btn-green" style="flex:1;">Работаю один</button>
+      <button type="button" onclick="setFeaturePreset(true)" class="btn-sm btn-dark" style="flex:1;">Полный режим</button>
     </div>
     <div style="border-top:1px solid #e2e8f0;margin-bottom:8px;">
-      ${row('tools', '🧰', 'Склад и инструмент', 'Учёт остатков, инструмента, QR-сканер и закупки')}
-      ${row('salary', '💰', 'Бригада и расчёт ЗП', 'Сотрудники, табель смен, приёмка работ и выплаты')}
-      ${row('price', '📑', 'Прайс-лист работ', 'Справочник расценок (без него работы пишутся вручную)')}
-      ${row('kpi', '📊', 'Финансовый пульс и цель', 'Подробная сводка прибыли и плана на главном экране')}
-      ${row('overhead', '🧾', 'Накладные расходы', 'Учёт бензина, аренды и общих затрат')}
-      ${row('reports', '📈', 'Отчёты и аналитика', 'Графики и сводные ведомости по месяцам')}
-      ${row('receipts', '🧾', 'Подотчёт и возмещение чеков', 'Учёт покупок сотрудников за свои деньги и возврат средств')}
+      ${row('tools', 'Склад и инструмент', 'Учёт остатков, инструмента и QR-сканер', f.tools)}
+      ${row('salary', 'Бригада, табель и ЗП', 'Сотрудники, смены, чеки и выплаты', f.salary)}
+      ${row('price', 'Прайс-лист работ', 'Справочник расценок для сметы', f.price)}
+      ${row('finance_all', 'Финансы, накладные и отчёты', 'Прибыль, план месяца, накладные и аналитика', finChecked)}
     </div>
     <button type="button" onclick="closeModal()" class="btn-dark">Готово</button>`);
 }
@@ -531,7 +532,7 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
   return `<div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг по ЗП ➔</small><strong style="font-size:14px;color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong>${subRec}</div>`;
 })()}
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">В работе ➔</small><strong style="font-size:14px;">${activeObjsList.length} об.</strong></div>
-      <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад${openSupplyCnt ? ` · 🛒 ${openSupplyCnt}` : ''} ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>
+      <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;"><div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>` : ''} ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="${!feat.kpi ? 'hidden' : ''}" style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:7px 9px;border-radius:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
           <span style="font-size:11px;color:#cbd5e1;font-weight:bold;">📅 ${periodTitle}</span>
@@ -813,17 +814,14 @@ function renderEmpPermForm(prefix, e = null) {
   const salType = e ? e.salary_type : 'month';
   const salVal = e ? Number(e.base_salary || 0) : '';
 
-  return `<label style="font-size:12px;color:#64748b;">ФИО сотрудника:</label>
+    return `<label style="font-size:12px;color:#64748b;">ФИО сотрудника:</label>
     <input id="${prefix}-name" value="${e ? e.name : ''}" placeholder="Иванов Иван">
     <label style="font-size:12px;color:#64748b;">Быстрый шаблон роли:</label>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:4px 0 8px;">
-      <button type="button" onclick="applyEmpPreset('${prefix}','worker')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">👷 Монтажник</button>
-      <button type="button" onclick="applyEmpPreset('${prefix}','helper')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">🧱 Разнорабочий</button>
-      <button type="button" onclick="applyEmpPreset('${prefix}','solo')" class="btn-sm btn-purple" style="margin:0;padding:6px 4px;font-size:11px;">⚡ Самозанятый</button>
-         <button type="button" onclick="applyEmpPreset('${prefix}','supply')" class="btn-sm btn-amber" style="margin:0;padding:6px 4px;font-size:11px;">🚚 Снабженец</button>
-   <button type="button" onclick="applyEmpPreset('${prefix}','foreman')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">📋 Начальник</button>
-   <button type="button" onclick="applyEmpPreset('${prefix}','admin')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">👑 Руководитель</button>
-   <button type="button" onclick="applyEmpPreset('${prefix}','office')" class="btn-sm btn-dark" style="margin:0;padding:6px 4px;font-size:11px;">🏢 Офис/АУП</button>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:4px 0 8px;">
+      <button type="button" onclick="applyEmpPreset('${prefix}','worker')" class="btn-sm btn-dark" style="margin:0;padding:7px 6px;font-size:12px;">Монтажник</button>
+      <button type="button" onclick="applyEmpPreset('${prefix}','foreman')" class="btn-sm btn-dark" style="margin:0;padding:7px 6px;font-size:12px;">Прораб</button>
+      <button type="button" onclick="applyEmpPreset('${prefix}','admin')" class="btn-sm btn-dark" style="margin:0;padding:7px 6px;font-size:12px;">Руководитель</button>
+      <button type="button" onclick="applyEmpPreset('${prefix}','office')" class="btn-sm btn-dark" style="margin:0;padding:7px 6px;font-size:12px;">Офис / АУП</button>
     </div>
     <div class="row">
       <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Должность (любая):</small><input id="${prefix}-title" value="${titleVal}" oninput="this.dataset.custom='1'" style="margin:2px 0 0;"></div>

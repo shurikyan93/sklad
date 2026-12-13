@@ -457,6 +457,27 @@ async function openClientPortal(oid) {
       }).join('')}
     </div>` : '';
 
+    const buildClientTable = list => `
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;">
+        <thead>
+          <tr style="background:#f8fafc;color:#64748b;border-bottom:1px solid #cbd5e1;">
+            <th style="text-align:left;padding:6px 4px;font-weight:600;">Наименование</th>
+            <th style="text-align:right;padding:6px 4px;font-weight:600;white-space:nowrap;">Кол-во</th>
+            <th style="text-align:right;padding:6px 4px;font-weight:600;white-space:nowrap;">Сумма</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map(it => {
+            const sum = Number(it.qty || 0) * Number(it.client_price || 0);
+            return `<tr style="border-bottom:1px solid #f1f5f9;">
+              <td style="padding:7px 4px;line-height:1.3;color:#0f172a;">${it.name}</td>
+              <td style="padding:7px 4px;text-align:right;white-space:nowrap;color:#475569;vertical-align:top;">${Number(it.qty)} ${it.unit || 'шт'}</td>
+              <td style="padding:7px 4px;text-align:right;white-space:nowrap;font-weight:700;color:#0f172a;vertical-align:top;">${sum.toLocaleString('ru-RU')} ₽</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+
     const stagesBlock = oStages.map(s => {
       const sItems = factItems.filter(i => Number(i.stage_id) === Number(s.id));
       const sWorks = sItems.filter(i => i.item_kind === 'work');
@@ -464,8 +485,8 @@ async function openClientPortal(oid) {
       const sSum = sItems.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
       const isDone = s.status === 'done';
       const sPhotos = (docList || []).filter(d => String(d.title || '').startsWith(`[STAGE:${s.id}]`));
-      const photosHtml = sPhotos.length ? `<div style="margin-top:8px;">
-        <strong style="font-size:12px;display:block;margin-bottom:6px;">📸 Фотоотчёт по этапу (${sPhotos.length}):</strong>
+      const photosHtml = sPhotos.length ? `<div style="margin-top:10px;">
+        <strong style="font-size:12px;display:block;margin-bottom:6px;color:#334155;">📸 Фотоотчёт по этапу (${sPhotos.length}):</strong>
         <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
           ${sPhotos.map(p => {
             const cap = String(p.title || '').replace(/^\[STAGE:\d+\]\s*/, '');
@@ -482,9 +503,9 @@ async function openClientPortal(oid) {
           <strong style="font-size:15px;">${s.name}</strong>
           <span class="badge ${isDone ? 'done' : 'work'}">${isDone ? '✅ Завершён' : '🔨 В работе'}</span>
         </div>
-        <div style="font-size:13px;color:#059669;font-weight:bold;margin-bottom:6px;">Стоимость этапа: ${sSum.toLocaleString('ru-RU')} ₽</div>
-        ${sWorks.length ? `<div style="font-size:12px;margin-top:6px;"><strong>🛠️ Выполненные работы:</strong>${sWorks.map(w => `<div class="list-row" style="padding:4px 0;"><span>${w.name} (${w.qty} ${w.unit || 'шт'})</span><strong>${(Number(w.qty) * Number(w.client_price || 0)).toLocaleString('ru-RU')} ₽</strong></div>`).join('')}</div>` : ''}
-        ${sMats.length ? `<div style="font-size:12px;margin-top:6px;"><strong>🧱 Материалы и комплектующие:</strong>${sMats.map(m => `<div class="list-row" style="padding:4px 0;"><span>${m.name} (${m.qty} ${m.unit || 'шт'})</span><strong>${(Number(m.qty) * Number(m.client_price || 0)).toLocaleString('ru-RU')} ₽</strong></div>`).join('')}</div>` : ''}
+        <div style="font-size:13px;color:#059669;font-weight:bold;margin-bottom:8px;">Стоимость этапа: ${sSum.toLocaleString('ru-RU')} ₽</div>
+        ${sWorks.length ? `<div style="margin-top:8px;"><strong style="font-size:12px;color:#334155;display:inline-flex;align-items:center;gap:5px;">${typeof svgBox === 'function' ? svgBox(UI_SVG_PATHS['🛠️'], 14) : ''} Выполненные работы</strong>${buildClientTable(sWorks)}</div>` : ''}
+        ${sMats.length ? `<div style="margin-top:10px;"><strong style="font-size:12px;color:#334155;display:inline-flex;align-items:center;gap:5px;">${typeof svgBox === 'function' ? svgBox(UI_SVG_PATHS['🧱'], 14) : ''} Материалы и комплектующие</strong>${buildClientTable(sMats)}</div>` : ''}
         ${photosHtml}
       </div>`;
     }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапы работ скоро появятся</div>';
@@ -494,9 +515,9 @@ async function openClientPortal(oid) {
       <h2 style="margin:4px 0;">${o.name}</h2>
       <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">${cleanAddr ? cleanAddr + ' · ' : ''}Выполнено этапов: ${doneCnt} из ${oStages.length}</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-        <div style="background:rgba(255,255,255,.08);padding:8px;border-radius:10px;"><small style="color:#94a3b8;display:block;font-size:11px;">Сумма работ и мат.</small><strong>${totalClient.toLocaleString('ru-RU')} ₽</strong></div>
-        <div style="background:rgba(255,255,255,.08);padding:8px;border-radius:10px;"><small style="color:#94a3b8;display:block;font-size:11px;">Оплачено</small><strong style="color:#34d399;">${paidTotal.toLocaleString('ru-RU')} ₽</strong></div>
-        <div style="background:rgba(255,255,255,.08);padding:8px;border-radius:10px;"><small style="color:#94a3b8;display:block;font-size:11px;">Остаток</small><strong style="color:${rest > 0 ? '#fbbf24' : '#34d399'};">${Math.max(0, rest).toLocaleString('ru-RU')} ₽</strong></div>
+        <div style="background:rgba(255,255,255,.08);padding:8px;border-radius:10px;"><small style="color:#94a3b8;display:block;font-size:11px;">Сумма работ и мат.</small><strong style="white-space:nowrap;">${totalClient.toLocaleString('ru-RU')} ₽</strong></div>
+        <div style="background:rgba(255,255,255,.08);padding:8px;border-radius:10px;"><small style="color:#94a3b8;display:block;font-size:11px;">Оплачено</small><strong style="color:#34d399;white-space:nowrap;">${paidTotal.toLocaleString('ru-RU')} ₽</strong></div>
+        <div style="background:rgba(255,255,255,.08);padding:8px;border-radius:10px;"><small style="color:#94a3b8;display:block;font-size:11px;">Остаток</small><strong style="color:${rest > 0 ? '#fbbf24' : '#34d399'};white-space:nowrap;">${Math.max(0, rest).toLocaleString('ru-RU')} ₽</strong></div>
       </div>
     </div>${docsBlock}${stagesBlock}`;
   } catch (e) {

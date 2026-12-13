@@ -431,7 +431,7 @@ function openHub() {
   if (typeof stopCam === 'function') stopCam();
   if (typeof stopReceiptCam === 'function') stopReceiptCam();
   document.querySelectorAll('[id^="mod-"], nav').forEach(el => el.classList.add('hidden'));
-     document.getElementById('hub-screen').classList.remove('hidden');
+  document.getElementById('hub-screen').classList.remove('hidden');
   const uPerms = typeof getEmpPerms === 'function' ? getEmpPerms(user) : {};
   const feat = getFeatures();
   const isAdmin = user.role === 'admin', isForeman = user.role === 'foreman', isWorker = user.role === 'worker';
@@ -447,36 +447,31 @@ function openHub() {
           <div id="hub-role" style="font-size:12px;color:#94a3b8;margin-top:2px;">${user.job_title || roleName(user.role)}</div>
         </div>
         <div class="row" style="gap:6px;flex-shrink:0;">
-          ${isAdmin ? `<button type="button" onclick="openFeaturesModal()" class="hdr-btn" title="Настройки модулей">⚙️</button>` : ''}
-          <button type="button" onclick="forceAppUpdate()" class="hdr-btn" title="Обновить приложение">🔄</button>
-          <button type="button" onclick="logout()" class="hdr-btn hdr-btn-danger">Выйти</button>
-        </div>`;
-              <div class="row" style="gap:6px;flex-shrink:0;">
           <button type="button" onclick="openHelpModal('hub')" class="hdr-btn" style="padding:7px 10px;font-weight:700;" title="Быстрый старт">?</button>
           ${isAdmin ? `<button type="button" onclick="openFeaturesModal()" class="hdr-btn" title="Настройки модулей">⚙️</button>` : ''}
           <button type="button" onclick="forceAppUpdate()" class="hdr-btn" title="Обновить приложение">🔄</button>
           <button type="button" onclick="logout()" class="hdr-btn hdr-btn-danger">Выйти</button>
-        </div>
+        </div>`;
     }
   }
 
-document.getElementById('hub-tools-btn')?.classList.toggle('hidden', uPerms.tools === false || !feat.tools);
+  document.getElementById('hub-tools-btn')?.classList.toggle('hidden', uPerms.tools === false || !feat.tools);
   const alertEl = document.getElementById('hub-worker-alert');
-if (alertEl) {
-  const rejCnt = isWorker ? wLogs.filter(w => Number(w.employee_id) === Number(user.id) && w.status === 'rejected').length : 0;
-  alertEl.innerHTML = rejCnt > 0
-    ? `<div onclick="openModule('salary');showSalTab('journal')" class="card" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:10px 12px;cursor:pointer;margin-bottom:8px;">
-        <strong>⚠️ Отчёт возвращён на корректировку (${rejCnt} поз.)</strong><br>
-        <small style="color:#991b1b;">Нажмите сюда, чтобы открыть журнал и исправить ➔</small>
-      </div>`
-    : '';
-}
+  if (alertEl) {
+    const rejCnt = isWorker ? wLogs.filter(w => Number(w.employee_id) === Number(user.id) && w.status === 'rejected').length : 0;
+    alertEl.innerHTML = rejCnt > 0
+      ? `<div onclick="openModule('salary');showSalTab('journal')" class="card" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:10px 12px;cursor:pointer;margin-bottom:8px;">
+          <strong>⚠️ Отчёт возвращён на корректировку (${rejCnt} поз.)</strong><br>
+          <small style="color:#991b1b;">Нажмите сюда, чтобы открыть журнал и исправить ➔</small>
+        </div>`
+      : '';
+  }
 
-document.getElementById('hub-proj-btn')?.classList.toggle('hidden', isWorker && !uPerms.docs);
-document.getElementById('hub-salary-btn')?.classList.toggle('hidden', !feat.salary);
-document.getElementById('hub-overhead-btn')?.classList.toggle('hidden', !isAdmin || !feat.overhead);
-document.getElementById('hub-reports-btn')?.classList.toggle('hidden', !isAdmin || !feat.reports);
-document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (!feat.salary && !feat.price));
+  document.getElementById('hub-proj-btn')?.classList.toggle('hidden', isWorker && !uPerms.docs);
+  document.getElementById('hub-salary-btn')?.classList.toggle('hidden', !feat.salary);
+  document.getElementById('hub-overhead-btn')?.classList.toggle('hidden', !isAdmin || !feat.overhead);
+  document.getElementById('hub-reports-btn')?.classList.toggle('hidden', !isAdmin || !feat.reports);
+  document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (!feat.salary && !feat.price));
 
   const statsEl = document.getElementById('admin-hub-stats');
   if (isAdmin) {

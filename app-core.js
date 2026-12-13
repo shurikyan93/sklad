@@ -162,6 +162,15 @@ function unifyUiIcons(root) {
     }
   });
 }
+if (typeof window !== 'undefined' && !window._uiIconObserver) {
+  window._uiIconObserver = new MutationObserver(() => unifyUiIcons(document));
+  const startIconObserver = () => {
+    unifyUiIcons(document);
+    window._uiIconObserver.observe(document.body, { childList: true, subtree: true });
+  };
+  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', startIconObserver);
+  else startIconObserver();
+}
 
 function getEmpInitials(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);

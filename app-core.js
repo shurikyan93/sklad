@@ -396,7 +396,7 @@ async function toggleFeature(key, val) {
 function openFeaturesModal() {
   const f = getFeatures();
   const finChecked = !!(f.kpi || f.overhead || f.reports);
-  const row = (key, title, desc, checked) => `<label class="list-row" style="cursor:pointer;gap:10px;padding:10px 2px;">
+  const row = (key, title, desc, checked) => `<label class="list-row" style="cursor:pointer;gap:10px;padding:9px 2px;">
     <div style="flex:1;min-width:0;"><strong>${title}</strong><br><small style="color:#64748b;">${desc}</small></div>
     <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleFeature('${key}', this.checked)" style="width:20px;height:20px;margin:0;accent-color:#059669;">
   </label>`;
@@ -411,7 +411,8 @@ function openFeaturesModal() {
       ${row('tools', 'Склад и инструмент', 'Учёт остатков, инструмента и QR-сканер', f.tools)}
       ${row('salary', 'Бригада, табель и ЗП', 'Сотрудники, смены, чеки и выплаты', f.salary)}
       ${row('price', 'Прайс-лист работ', 'Справочник расценок для сметы', f.price)}
-      ${row('finance_all', 'Финансы, накладные и отчёты', 'Прибыль, план месяца, накладные и аналитика', finChecked)}
+      ${row('finance_all', 'Финансы, накладные и отчёты', 'Накладные расходы и сводная аналитика', finChecked)}
+      ${row('bonus_reserve', 'Резерв премии в отчётах', 'Сравнение сметной ЗП с выплаченными окладами', !!f.bonus_reserve)}
     </div>
     <button type="button" onclick="closeModal()" class="btn-dark">Готово</button>`);
 }
@@ -495,25 +496,29 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
       return sum + Math.max(0, earned - paid);
     }, 0);
 
-    const inPeriod = d => String(d || '').startsWith(periodPrefix);
+       const inPeriod = d => String(d || '').startsWith(periodPrefix);
     const pInc = stagePays.filter(p => inPeriod(p.pay_date || p.created_at)).reduce((s, p) => s + Number(p.amount || 0), 0);
     const pOh = overheads.filter(o => inPeriod(o.expense_date || o.created_at)).reduce((s, o) => s + Number(o.amount || 0), 0);
     const pWork = wLogs.filter(w => w.status === 'approved' && inPeriod(w.created_at)).reduce((s, w) => s + Number(w.total || 0), 0);
     const pMat = stageItems.filter(i => i.estimate_type === 'fact' && i.item_kind === 'mat' && inPeriod(i.created_at)).reduce((s, i) => s + Number(i.qty || 0) * Number(i.cost_price || 0), 0);
-    const pProfit = pInc - pWork - pMat - pOh;
+    const pOffice = salPays.filter(p => {
+      const emp = emps.find(e => Number(e.id) === Number(p.employee_id));
+      return emp && emp.role === 'office' && inPeriod(p.pay_date || p.created_at);
+    }).reduce((s, p) => s + Number(p.amount || 0), 0);
+    const pProfit = pInc - pWork - pMat - pOh - pOffice;
 
     const monthPlan = Number(localStorage.getItem('portal_month_plan') || 500000);
     const monthsPassed = now.getMonth() + 1;
     const targetPlan = hubPeriod === 'month' ? monthPlan : monthPlan * monthsPassed;
-    const planLabel = hubPeriod === 'month' ? '🎯 План месяца' : `🎯 План за ${monthsPassed} мес.`;
-     const pct = targetPlan > 0 ? Math.min(100, Math.max(0, Math.round((pProfit / targetPlan) * 100))) : 0;
- const barColor = pProfit >= targetPlan ? '#10b981' : '#f59e0b';
+    const planLabel = hubPeriod === 'month' ? 'План месяца' : `План за ${monthsPassed} мес.`;
+    const pct = targetPlan > 0 ? Math.min(100, Math.max(0, Math.round((pProfit / targetPlan) * 100))) : 0;
+    const barColor = pProfit >= targetPlan ? '#10b981' : '#f59e0b';
 
-           const pendCount = wLogs.filter(w => w.status === 'pending').length;
+    const pendCount = wLogs.filter(w => w.status === 'pending').length;
     const doneObjIds = new Set(objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) === 'done' : x.status === 'done')).map(x => Number(x.id)));
     const stuckTools = tools.filter(t => doneObjIds.has(Number(t.object_id))).length;
-
     const stockTotal = cons.reduce((s, c) => s + (Number(c.qty) || 0) * (Number(c.price) || 0), 0);
+
     const alerts = [];
     if (pendCount > 0) alerts.push(`<div onclick="openModule('salary')" style="cursor:pointer;padding:4px 0;display:flex;align-items:center;gap:6px;">${svgBox(UI_SVG_PATHS['⏳'], 14)} <span>Работ/смен на проверке: <strong>${pendCount}</strong> ➔</span></div>`);
     if (stuckTools > 0) alerts.push(`<div onclick="openModule('tools')" style="cursor:pointer;padding:4px 0;display:flex;align-items:center;gap:6px;">${svgBox(UI_SVG_PATHS['🔧'], 14)} <span>Инструмент на закрытых объектах: <strong>${stuckTools} шт.</strong> ➔</span></div>`);
@@ -528,25 +533,20 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
       })()}
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">В работе ➔</small><strong style="font-size:14px;">${activeObjsList.length} об.</strong></div>
       <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>
-      <div class="${!feat.kpi ? 'hidden' : ''}" style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:7px 9px;border-radius:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <span style="font-size:11px;color:#cbd5e1;font-weight:bold;">📅 ${periodTitle}</span>
+      <div style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:9px 10px;border-radius:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
+          <span style="font-size:11px;color:#cbd5e1;font-weight:bold;display:inline-flex;align-items:center;gap:5px;">${svgBox(UI_SVG_PATHS['📅'], 13)} ${periodTitle}</span>
           <div style="display:flex;gap:4px;">
             <button type="button" onclick="setHubPeriod('month')" style="margin:0;padding:3px 8px;font-size:10px;border-radius:6px;width:auto;background:${hubPeriod === 'month' ? '#059669' : 'rgba(255,255,255,.12)'};color:#fff;">Месяц</button>
             <button type="button" onclick="setHubPeriod('year')" style="margin:0;padding:3px 8px;font-size:10px;border-radius:6px;width:auto;background:${hubPeriod === 'year' ? '#059669' : 'rgba(255,255,255,.12)'};color:#fff;">С начала года</button>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px;text-align:center;">
-          <div style="background:rgba(0,0,0,.18);padding:4px;border-radius:7px;"><small style="font-size:9px;color:#94a3b8;display:block;">Поступления</small><strong style="font-size:12px;color:#34d399;">${pInc.toLocaleString('ru-RU')} ₽</strong></div>
-          <div style="background:rgba(0,0,0,.18);padding:4px;border-radius:7px;"><small style="font-size:9px;color:#94a3b8;display:block;">Накладные</small><strong style="font-size:12px;">${pOh.toLocaleString('ru-RU')} ₽</strong></div>
-          <div style="background:rgba(0,0,0,.18);padding:4px;border-radius:7px;"><small style="font-size:9px;color:#94a3b8;display:block;">Прибыль</small><strong style="font-size:12px;color:${pProfit >= 0 ? '#34d399' : '#fb7185'};">${pProfit.toLocaleString('ru-RU')} ₽</strong></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:5px;">
+          <span style="color:#e2e8f0;">${planLabel} (прибыль): <strong style="color:${pProfit >= 0 ? '#34d399' : '#fb7185'};">${pProfit.toLocaleString('ru-RU')}</strong> / ${targetPlan.toLocaleString('ru-RU')} ₽ (${pct}%)</span>
+          <button type="button" onclick="editHubPlanModal()" style="margin:0;padding:2px 7px;font-size:10px;width:auto;background:rgba(255,255,255,.15);color:#fff;display:inline-flex;align-items:center;gap:4px;">${svgBox(UI_SVG_PATHS['✏️'], 11)} Цель</button>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;margin-bottom:3px;">
-          <span style="color:#e2e8f0;">${planLabel} (прибыль): <strong>${pProfit.toLocaleString('ru-RU')}</strong> / ${targetPlan.toLocaleString('ru-RU')} ₽ (${pct}%)</span>
-          <button type="button" onclick="editHubPlanModal()" style="margin:0;padding:1px 6px;font-size:10px;width:auto;background:rgba(255,255,255,.15);color:#fff;">✏️ Цель</button>
-        </div>
-        <div style="height:5px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden;">
-          <div style="height:100%;width:${pct}%;background:${barColor};transition:width .3s;"></div>
+        <div style="height:10px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden;">
+          <div style="height:100%;width:${pct}%;background:${barColor};border-radius:999px;transition:width .3s;"></div>
         </div>
       </div>`;
   } else if (isForeman) {

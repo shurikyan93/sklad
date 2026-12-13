@@ -98,7 +98,7 @@ function renderToolsMod() {
         qrBtn.className = 'btn-sm btn-dark';
         qrBtn.style.cssText = 'width:auto;margin:0;padding:10px 12px;white-space:nowrap;flex-shrink:0;';
         qrBtn.innerHTML = '📷 Сканер';
-        qrBtn.onclick = () => { showToolTab('scan'); if (typeof startCam === 'function') startCam(); };
+        qrBtn.onclick = () => { showToolTab('scan'); };
         row.appendChild(qrBtn);
       }
     }
@@ -444,10 +444,10 @@ function openAddToolModal() {
     <label style="font-size:12px;color:#64748b;margin-top:8px;display:block;">Фото инструмента:</label>
     <div class="row" style="gap:6px;margin-top:4px;margin-bottom:6px;">
       <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">📷 Сделать фото<input type="file" id="t-cam" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('t-ph-st').textContent='✅ Снимок с камеры выбран'"></label>
-      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">🖼️ Из галереи<input type="file" id="t-photo" accept="image/*" class="hidden" onchange="document.getElementById('t-ph-st').textContent='✅ Фото из галереи выбрано'"></label>
+      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">${PHOTO_SVG} <span>Из галереи</span><input type="file" id="t-photo" accept="image/*" class="hidden" onchange="document.getElementById('t-ph-st').textContent='✅ Фото из галереи выбрано'"></label>
     </div>
     <div id="t-ph-st" style="font-size:11px;color:#059669;margin-bottom:6px;"></div>
-    <div class="row" style="gap:8px;margin-top:8px;"><button type="button" id="btn-add-tool" onclick="addTool()" class="btn-green" style="flex:1.4;margin:0;white-space:nowrap;">Сохранить и QR</button><button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;white-space:nowrap;">Отмена</button></div>`);
+    <div class="row" style="gap:8px;margin-top:8px;"><button type="button" id="btn-add-tool" onclick="addTool()" class="btn-green" style="flex:1;margin:0;">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;">Отмена</button></div>`);
 }
 
 async function addTool() {
@@ -639,7 +639,7 @@ async function startCam() {
   try {
     camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
     vid.srcObject = camStream; vid.setAttribute('playsinline', true); vid.classList.remove('hidden'); await vid.play();
-    if (st) st.innerHTML = `<button type="button" onclick="stopCam()" class="btn-red" style="margin:6px 0 8px;">⏹ Выключить камеру</button>`;
+    if (st) st.innerHTML = `<button type="button" onclick="stopCam()" class="btn-red" style="margin:6px 0 8px;">Выключить камеру</button>`;
     const cvs = document.createElement('canvas'), ctx = cvs.getContext('2d');
     scanTimer = setInterval(() => {
       if (vid.readyState === vid.HAVE_ENOUGH_DATA) {
@@ -654,7 +654,7 @@ async function startCam() {
         }
       }
     }, 300);
-  } catch (e) { if (st) st.innerHTML = `<div style="color:#dc2626;margin-bottom:6px;">Нет доступа к камере</div><button type="button" onclick="startCam()" class="btn-green">📷 Включить камеру</button>`; }
+  } catch (e) { if (st) st.innerHTML = `<div style="color:#dc2626;margin-bottom:6px;">Нет доступа к камере</div><button type="button" onclick="startCam()" class="btn-green">Включить камеру</button>`; }
 }
 
 function stopCam() {
@@ -663,7 +663,7 @@ function stopCam() {
   const vid = document.getElementById('qr-video');
   if (vid) vid.classList.add('hidden');
   const st = document.getElementById('scan-status');
-  if (st) st.innerHTML = `<button type="button" onclick="startCam()" class="btn-green" style="margin:6px 0 8px;">📷 Включить камеру сканера</button>`;
+  if (st) st.innerHTML = `<button type="button" onclick="startCam()" class="btn-green" style="margin:6px 0 8px;">Включить камеру сканера</button>`;
 }
 function downloadConsTemplate() {
   if (typeof XLSX === 'undefined') return alert('Excel библиотека не загружена');

@@ -2834,43 +2834,37 @@ async function saveOverhead(id) { await api('overhead_expenses?id=eq.' + id, 'PA
 async function delOverhead(id) { if (confirm('Удалить запись о расходе?')) { await api('overhead_expenses?id=eq.' + id, 'DELETE'); await refresh(); } }
 let repCalYear = new Date().getFullYear(), repCalMonth = new Date().getMonth(), repDateFrom = '', repDateTo = '';
 function initReports() {
-  const objSel = document.getElementById('r-obj-filter');
+  const objSel = document.getElementById('rep-obj');
+  const stSel = document.getElementById('rep-stage');
+  const empSel = document.getElementById('rep-emp');
   if (objSel) {
     objSel.innerHTML = '<option value="all">Все объекты</option>' + objs.filter(o => o.id !== 1).map(o => `<option value="${o.id}">${o.name}</option>`).join('');
-    if (!document.getElementById('r-stage-filter')) {
-      const stSel = document.createElement('select');
-      stSel.id = 'r-stage-filter';
-      stSel.className = 'hidden';
-      stSel.style.cssText = 'margin-top:6px;';
-      stSel.onchange = () => renderReports();
-      objSel.parentNode.insertBefore(stSel, objSel.nextSibling);
-    }
-    objSel.onchange = () => {
-      const oid = objSel.value;
-      const stSel = document.getElementById('r-stage-filter');
-      if (stSel) {
-        if (oid === 'all') {
-          stSel.classList.add('hidden');
-          stSel.innerHTML = '';
-        } else {
-          const oSt = stages.filter(s => Number(s.object_id) === Number(oid));
-          stSel.innerHTML = '<option value="all">Все этапы объекта</option>' + oSt.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
-          stSel.classList.remove('hidden');
-        }
-      }
-      renderReports();
-    };
   }
-  const perBtn = document.getElementById('r-period-btn') || document.querySelector('#mod-reports button[onclick*="r-cal"]');
-  if (perBtn && perBtn.parentElement) {
-    Array.from(perBtn.parentElement.children).forEach(el => {
-      if (el !== perBtn && (el.textContent.includes('Весь период') || el.id === 'r-period-lbl')) el.style.display = 'none';
-    });
-    perBtn.style.width = '100%';
+  if (stSel) {
+    stSel.classList.add('hidden');
+    stSel.innerHTML = '<option value="all">Все этапы объекта</option>';
+  }
+  if (empSel) {
+    empSel.innerHTML = '<option value="all">Все сотрудники</option>' + emps.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+  }
+  if (typeof updateRepDateLabel === 'function') updateRepDateLabel();
+  renderReports();
+}
+function onReportObjChange() {
+  const oid = document.getElementById('rep-obj')?.value || 'all';
+  const stSel = document.getElementById('rep-stage');
+  if (stSel) {
+    if (oid === 'all') {
+      stSel.classList.add('hidden');
+      stSel.innerHTML = '<option value="all">Все этапы объекта</option>';
+    } else {
+      const oSt = stages.filter(s => Number(s.object_id) === Number(oid));
+      stSel.innerHTML = '<option value="all">Все этапы объекта</option>' + oSt.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      stSel.classList.remove('hidden');
+    }
   }
   renderReports();
 }
-function onReportObjChange() { const oid = document.getElementById('rep-obj').value, stSel = document.getElementById('rep-stage'); if (!stSel) return; if (oid === 'all') { stSel.classList.add('hidden'); stSel.innerHTML = '<option value="all">Все этапы</option>'; } else { const list = stages.filter(s => Number(s.object_id) === Number(oid)); stSel.innerHTML = '<option value="all">Все этапы</option>' + list.map(s => `<option value="${s.id}">${s.name}</option>`).join(''); stSel.classList.remove('hidden'); } renderReports(); }
 function updateRepDateLabel() { const lbl = document.getElementById('rep-date-lbl'); if (!lbl) return; lbl.textContent = (!repDateFrom && !repDateTo) ? '📅 Весь период' : (repDateFrom && (!repDateTo || repDateFrom === repDateTo)) ? `📅 ${repDateFrom}` : `📅 ${repDateFrom || '...'} — ${repDateTo || '...'}`; }
 function toggleRepCal() { const box = document.getElementById('rep-cal-box'); if (!box) return; box.classList.toggle('hidden'); if (!box.classList.contains('hidden')) renderRepCal(); }
 function changeRepCalMonth(d) { repCalMonth += d; if (repCalMonth < 0) { repCalMonth = 11; repCalYear--; } if (repCalMonth > 11) { repCalMonth = 0; repCalYear++; } renderRepCal(); }
@@ -2911,10 +2905,13 @@ function getFilteredReportData() {
 }
 
 function renderReports() {
-  const oid = document.getElementById('r-obj-filter')?.value || 'all';
-  const sid = document.getElementById('r-stage-filter')?.value || 'all';
+  const oid = document.getElementById('rep-obj')?.value || 'all';
+  const sid = document.getElementById('rep-stage')?.value || 'all';
+  const eid = document.getElementById('rep-emp')?.value || 'all';
   const isAllObj = oid === 'all';
   const isAllSt = sid === 'all';
+  const isAllEmp = eid === 'all';
+
   const stIds = new Set(
     stages
       .filter(s => (isAllObj || Number(s.object_id) === Number(oid)) && (isAllSt || Number(s.id) === Number(sid)))
@@ -2923,53 +2920,57 @@ function renderReports() {
 
   const inRepPeriod = d => {
     const dt = String(d || '').slice(0, 10);
-    if (typeof rDateFrom !== 'undefined' && rDateFrom && dt < rDateFrom) return false;
-    if (typeof rDateTo !== 'undefined' && rDateTo && dt > rDateTo) return false;
+    if (typeof repDateFrom !== 'undefined' && repDateFrom && dt < repDateFrom) return false;
+    if (typeof repDateTo !== 'undefined' && repDateTo && dt > repDateTo) return false;
     return true;
   };
 
-  const inc = stagePays
+  const inc = isAllEmp ? stagePays
     .filter(p => (isAllObj ? true : (isAllSt ? (Number(p.object_id) === Number(oid) || stIds.has(Number(p.stage_id))) : Number(p.stage_id) === Number(sid))) && inRepPeriod(p.pay_date || p.created_at))
-    .reduce((a, b) => a + Number(b.amount || 0), 0);
+    .reduce((a, b) => a + Number(b.amount || 0), 0) : 0;
 
-  const mat = stageItems
+  const mat = isAllEmp ? stageItems
     .filter(i => i.estimate_type === 'fact' && i.item_kind === 'mat' && stIds.has(Number(i.stage_id)) && inRepPeriod(i.created_at))
-    .reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
+    .reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0) : 0;
 
-  const workLogs = wLogs
-    .filter(w => w.status === 'approved' && (isAllObj ? true : (isAllSt ? (Number(w.object_id) === Number(oid) || stIds.has(Number(w.stage_id))) : Number(w.stage_id) === Number(sid))) && inRepPeriod(w.created_at));
+  const workLogs = wLogs.filter(w =>
+    w.status === 'approved' &&
+    (isAllObj ? true : (isAllSt ? (Number(w.object_id) === Number(oid) || stIds.has(Number(w.stage_id))) : Number(w.stage_id) === Number(sid))) &&
+    (isAllEmp || Number(w.employee_id) === Number(eid)) &&
+    inRepPeriod(w.created_at)
+  );
   const work = workLogs.reduce((a, b) => a + Number(b.total || 0), 0);
 
-  const estWorkCost = stageItems
+  const estWorkCost = isAllEmp ? stageItems
     .filter(i => i.estimate_type === 'fact' && i.item_kind === 'work' && stIds.has(Number(i.stage_id)) && inRepPeriod(i.created_at))
-    .reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
+    .reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0) : 0;
   const shiftLogsCost = workLogs.filter(w => w.unit === 'смена').reduce((a, b) => a + Number(b.total || 0), 0);
   const bonusReserve = estWorkCost - shiftLogsCost;
 
-  const oh = (isAllObj && isAllSt) ? overheads.filter(o => inRepPeriod(o.expense_date || o.created_at)).reduce((a, b) => a + Number(b.amount || 0), 0) : 0;
+  const oh = (isAllObj && isAllSt && isAllEmp) ? overheads.filter(o => inRepPeriod(o.expense_date || o.created_at)).reduce((a, b) => a + Number(b.amount || 0), 0) : 0;
   const officeSal = (isAllObj && isAllSt) ? salPays.filter(p => {
     const emp = emps.find(e => Number(e.id) === Number(p.employee_id));
-    return emp && emp.role === 'office' && inRepPeriod(p.pay_date || p.created_at);
+    return emp && emp.role === 'office' && (isAllEmp || Number(p.employee_id) === Number(eid)) && inRepPeriod(p.pay_date || p.created_at);
   }).reduce((a, b) => a + Number(b.amount || 0), 0) : 0;
 
   const profit = inc - mat - work - oh - officeSal;
 
-  const box = document.getElementById('r-summary');
+  const box = document.getElementById('rep-summary');
   if (!box) return;
   box.innerHTML = `
-    <div class="list-row"><span>Поступило от заказчиков:</span><strong>${inc.toLocaleString('ru-RU')} ₽</strong></div>
-    <div class="list-row"><span>Закупка материалов (факт):</span><strong>${mat.toLocaleString('ru-RU')} ₽</strong></div>
+    ${isAllEmp ? `<div class="list-row"><span>Поступило от заказчиков:</span><strong>${inc.toLocaleString('ru-RU')} ₽</strong></div>
+    <div class="list-row"><span>Закупка материалов (факт):</span><strong>${mat.toLocaleString('ru-RU')} ₽</strong></div>` : ''}
     <div class="list-row"><span>Подтверждённая ЗП на объектах:</span><strong>${work.toLocaleString('ru-RU')} ₽</strong></div>
     ${(isAllObj && isAllSt) ? `<div class="list-row"><span>Оклады АУП / офиса:</span><strong>${officeSal.toLocaleString('ru-RU')} ₽</strong></div>
-    <div class="list-row"><span>Накладные расходы компании:</span><strong>${oh.toLocaleString('ru-RU')} ₽</strong></div>` : ''}
-    <div class="list-row" style="background:#f8fafc;padding:8px;border-radius:8px;margin-top:4px;">
+    ${isAllEmp ? `<div class="list-row"><span>Накладные расходы компании:</span><strong>${oh.toLocaleString('ru-RU')} ₽</strong></div>` : ''}` : ''}
+    ${isAllEmp ? `<div class="list-row" style="background:#f8fafc;padding:8px;border-radius:8px;margin-top:4px;">
       <span>Резерв премии<br><small style="color:#64748b;">(Сметная ЗП − Оклад по сменам)</small></span>
       <strong style="color:${bonusReserve >= 0 ? '#059669' : '#e11d48'};">${bonusReserve >= 0 ? '+' : ''}${bonusReserve.toLocaleString('ru-RU')} ₽</strong>
     </div>
     <div class="list-row" style="border-top:2px solid #cbd5e1;margin-top:6px;padding-top:8px;">
       <strong>Итоговый баланс за период:</strong>
       <strong style="font-size:16px;color:${profit >= 0 ? '#059669' : '#e11d48'};">${profit.toLocaleString('ru-RU')} ₽</strong>
-    </div>`;
+    </div>` : ''}`;
 }
 
 function exportReportExcel() {

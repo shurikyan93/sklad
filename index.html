@@ -59,7 +59,7 @@
     [id^="fab-"]::before { width: 20px; height: 2.6px; }
     [id^="fab-"]::after { width: 2.6px; height: 20px; }
     .row { display: flex; gap: 8px; align-items: center; }
-    .hub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .login-box { max-width: 380px; margin: 24px auto; background: #ffffff; border-radius: 20px; padding: 28px 20px 20px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12); border: 1px solid #e2e8f0; text-align: center; }
     .login-logo { width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 18px; background: #0f172a; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22); }
 
@@ -157,29 +157,29 @@
 
  <div id="hub-worker-alert"></div>
 
-    <div class="hub-grid">
-      <button id="hub-tools-btn" onclick="openModule('tools')" class="hub-card">
-        <div class="hub-ico" style="background:#dbeafe;color:#2563eb;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div>
+            <div class="hub-grid">
+      <button id="hub-tools-btn" onclick="openModule('tools')" class="hub-btn">
+        <span style="color:#2563eb;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
         <strong>Инструмент и расходники</strong>
       </button>
-      <button id="hub-proj-btn" onclick="openModule('projects')" class="hub-card">
-        <div class="hub-ico" style="background:#d1fae5;color:#059669;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M8 10h.01M16 10h.01M8 14h.01M16 14h.01"/></svg></div>
+      <button id="hub-proj-btn" onclick="openModule('projects')" class="hub-btn btn-green">
+        <span style="color:#059669;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M8 10h.01M16 10h.01M8 14h.01M16 14h.01"/></svg></span>
         <strong>Объекты и этапы</strong>
       </button>
-      <button id="hub-salary-btn" onclick="openModule('salary')" class="hub-card">
-        <div class="hub-ico" style="background:#fef3c7;color:#d97706;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></div>
+      <button id="hub-salary-btn" onclick="openModule('salary')" class="hub-btn btn-amber">
+        <span style="color:#d97706;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
         <strong>Работы и зарплаты</strong>
       </button>
-      <button id="hub-overhead-btn" onclick="openModule('overhead')" class="hub-card">
-        <div class="hub-ico" style="background:#ede9fe;color:#7c3aed;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg></div>
+      <button id="hub-overhead-btn" onclick="openModule('overhead')" class="hub-btn btn-purple">
+        <span style="color:#7c3aed;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg></span>
         <strong>Накладные расходы</strong>
       </button>
-      <button id="hub-reports-btn" onclick="openModule('reports')" class="hub-card">
-        <div class="hub-ico" style="background:#ffe4e6;color:#e11d48;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+      <button id="hub-reports-btn" onclick="openModule('reports')" class="hub-btn btn-red">
+        <span style="color:#e11d48;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
         <strong>Отчёты</strong>
       </button>
-      <button id="hub-ref-btn" onclick="openModule('references')" class="hub-card">
-        <div class="hub-ico" style="background:#e2e8f0;color:#334155;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+      <button id="hub-ref-btn" onclick="openModule('references')" class="hub-btn btn-dark">
+        <span style="color:#334155;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
         <strong>Справочники</strong>
       </button>
     </div>

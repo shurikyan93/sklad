@@ -70,6 +70,8 @@ const UI_SVG_PATHS = {
   '⚠️': '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
   '✅': '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
   '🎯': '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>'
+  '📥': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  '📤': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
 };
 
 function unifyUiIcons(root) {
@@ -505,23 +507,15 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
      const pct = targetPlan > 0 ? Math.min(100, Math.max(0, Math.round((pProfit / targetPlan) * 100))) : 0;
  const barColor = pProfit >= targetPlan ? '#10b981' : '#f59e0b';
 
-       const pendCount = wLogs.filter(w => w.status === 'pending').length;
+           const pendCount = wLogs.filter(w => w.status === 'pending').length;
     const doneObjIds = new Set(objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) === 'done' : x.status === 'done')).map(x => Number(x.id)));
     const stuckTools = tools.filter(t => doneObjIds.has(Number(t.object_id))).length;
-    const minusObjs = activeObjsList.filter(o => {
-      const stIds = new Set(stages.filter(s => Number(s.object_id) === Number(o.id)).map(s => Number(s.id)));
-      const paid = stagePays.filter(p => Number(p.object_id) === Number(o.id) || stIds.has(Number(p.stage_id))).reduce((s, p) => s + Number(p.amount || 0), 0);
-      const matCost = stageItems.filter(i => i.estimate_type === 'fact' && i.item_kind === 'mat' && stIds.has(Number(i.stage_id))).reduce((s, i) => s + Number(i.qty || 0) * Number(i.cost_price || 0), 0);
-      const wCost = wLogs.filter(w => w.status === 'approved' && (Number(w.object_id) === Number(o.id) || stIds.has(Number(w.stage_id)))).reduce((s, w) => s + Number(w.total || 0), 0);
-      return (matCost + wCost) > paid && (matCost + wCost) > 0;
-    }).length;
 
     const stockTotal = cons.reduce((s, c) => s + (Number(c.qty) || 0) * (Number(c.price) || 0), 0);
     const alerts = [];
-    if (pendCount > 0) alerts.push(`<div onclick="openModule('salary')" style="cursor:pointer;padding:4px 0;">⏳ Работ/смен на проверке: <strong>${pendCount}</strong> ➔</div>`);
-    if (stuckTools > 0) alerts.push(`<div onclick="openModule('tools')" style="cursor:pointer;padding:4px 0;">🔧 Инструмент на закрытых объектах: <strong>${stuckTools} шт.</strong> ➔</div>`);
-    if (minusObjs > 0) alerts.push(`<div onclick="openModule('projects')" style="cursor:pointer;padding:4px 0;">💸 Объектов в кассовом минусе (затраты > оплат): <strong>${minusObjs}</strong> ➔</div>`);
-    const alertHtml = alerts.length ? `<div style="grid-column:1/-1;background:rgba(225,29,72,.18);border:1px solid rgba(251,113,133,.4);padding:8px 10px;border-radius:10px;font-size:12px;color:#ffe4e6;"><div style="font-weight:bold;color:#fda4af;margin-bottom:2px;">⚠️ Требует внимания</div>${alerts.join('')}</div>` : '';
+    if (pendCount > 0) alerts.push(`<div onclick="openModule('salary')" style="cursor:pointer;padding:4px 0;display:flex;align-items:center;gap:6px;">${svgBox(UI_SVG_PATHS['⏳'], 14)} <span>Работ/смен на проверке: <strong>${pendCount}</strong> ➔</span></div>`);
+    if (stuckTools > 0) alerts.push(`<div onclick="openModule('tools')" style="cursor:pointer;padding:4px 0;display:flex;align-items:center;gap:6px;">${svgBox(UI_SVG_PATHS['🔧'], 14)} <span>Инструмент на закрытых объектах: <strong>${stuckTools} шт.</strong> ➔</span></div>`);
+    const alertHtml = alerts.length ? `<div style="grid-column:1/-1;background:rgba(225,29,72,.18);border:1px solid rgba(251,113,133,.4);padding:8px 10px;border-radius:10px;font-size:12px;color:#ffe4e6;"><div style="font-weight:bold;color:#fda4af;margin-bottom:2px;display:flex;align-items:center;gap:6px;">${svgBox(UI_SVG_PATHS['⚠️'], 14)} <span>Требует внимания</span></div>${alerts.join('')}</div>` : '';
 
     statsEl.innerHTML = `${alertHtml}
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг клиентов ➔</small><strong style="font-size:14px;color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${clientDebt.toLocaleString('ru-RU')} ₽</strong></div>
@@ -897,15 +891,18 @@ function openAddWorkTypeModal() {
     <select id="ref-wt-cat">${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
     <label style="font-size:12px;color:#64748b;">Наименование работы:</label>
     <input id="ref-wt-name" placeholder="Например: Прокладка кабеля ВВГнг 3x2.5">
-    <div class="row" style="gap:6px;align-items:flex-end;">
-      <div style="flex:1;"><label style="font-size:11px;color:#64748b;">Ед. изм.:</label><select id="ref-wt-unit" style="margin:2px 0 0;">${renderUnitOptions('шт')}</select></div>
-      <button type="button" onclick="addNewUnitPrompt('ref-wt-unit')" class="btn-sm btn-dark" style="margin:0;padding:10px 12px;" title="Добавить новую единицу">+</button>
+    <div class="row" style="gap:5px;align-items:flex-end;margin-top:4px;">
+      <div style="width:96px;flex-shrink:0;">
+        <label style="font-size:11px;color:#64748b;">Ед. изм.:</label>
+        <div class="row" style="gap:3px;margin-top:2px;">
+          <select id="ref-wt-unit" style="margin:0;padding:9px 4px;font-size:13px;">${renderUnitOptions('шт')}</select>
+          <button type="button" onclick="addNewUnitPrompt('ref-wt-unit')" class="btn-sm btn-dark" style="margin:0;padding:9px 8px;width:auto;" title="Добавить единицу">+</button>
+        </div>
+      </div>
+      <div style="flex:1;min-width:0;"><label style="font-size:11px;color:#64748b;">ЗП работнику, ₽:</label><input id="ref-wt-rate" type="number" step="any" placeholder="0" style="margin:2px 0 0;padding:9px 6px;font-size:13px;"></div>
+      <div style="flex:1;min-width:0;"><label style="font-size:11px;color:#64748b;">Цена клиенту, ₽:</label><input id="ref-wt-client" type="number" step="any" placeholder="0" style="margin:2px 0 0;padding:9px 6px;font-size:13px;"></div>
     </div>
-    <div class="row" style="gap:6px;margin-top:6px;">
-      <div style="flex:1;"><label style="font-size:11px;color:#64748b;">ЗП работнику, ₽:</label><input id="ref-wt-rate" type="number" step="any" placeholder="0" style="margin:2px 0 0;"></div>
-      <div style="flex:1;"><label style="font-size:11px;color:#64748b;">Цена клиенту, ₽:</label><input id="ref-wt-client" type="number" step="any" placeholder="0" style="margin:2px 0 0;"></div>
-    </div>
-    <div class="row" style="margin-top:8px;"><button type="button" onclick="addWorkType()" class="btn-green">Добавить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <div class="row" style="margin-top:10px;"><button type="button" onclick="addWorkType()" class="btn-green">Добавить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
 async function addWorkType() {

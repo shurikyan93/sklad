@@ -66,8 +66,8 @@ function renderToolsMod() {
   const isStaff = isAdmin || user.role === 'foreman';
   const fabT = document.getElementById('fab-add-tool');
   const fabC = document.getElementById('fab-add-cons');
-  if (fabT) fabT.classList.toggle('hidden', !isStaff);
-  if (fabC) fabC.classList.toggle('hidden', !isStaff);
+  if (fabT) fabT.classList.toggle('hidden', !isStaff || curToolTab !== 'tools');
+  if (fabC) fabC.classList.toggle('hidden', !isStaff || curToolTab !== 'cons');
   const scBar = document.getElementById('sc-mode-bar');
   const scPrint = document.getElementById('sc-print-box');
   if (scBar) scBar.classList.toggle('hidden', !isStaff);
@@ -75,10 +75,7 @@ function renderToolsMod() {
   if (!isStaff && typeof setScanMode === 'function') setScanMode('single');
   const hdrEl = document.getElementById('t-hdr');
   if (hdrEl) {
-    const openReqs = (tLogs || []).filter(l => l.action === 'Заявка на закупку' && !String(l.comment || '').startsWith('[КУПЛЕНО]')).length;
-    const badgeReq = openReqs > 0 ? ` <span style="background:#f59e0b;color:#fff;padding:1px 6px;border-radius:999px;font-size:11px;">${openReqs}</span>` : '';
-    const showSupBtn = typeof canManageSupply === 'function' ? canManageSupply() : isStaff;
-    hdrEl.innerHTML = makeHdr(showSupBtn ? '🧰 Склад и закупки' : '🧰 Склад') + (showSupBtn ? `<div style="margin-top:8px;"><button type="button" onclick="openSupplyModal()" class="btn-sm btn-amber" style="width:100%;margin:0;padding:8px;font-weight:bold;">🛒 Заявки на закупку${badgeReq}</button></div>` : '');
+    hdrEl.innerHTML = makeHdr('🧰 Инструмент и расходники');
   }
 
   if (curToolTab === 'tools') {

@@ -62,40 +62,55 @@ const UI_SVG_PATHS = {
 function unifyUiIcons(root) {
   const scope = root || document;
 
-  scope.querySelectorAll('.hub-ico').forEach(el => {
-    if (el.dataset.svgDone) return;
-    const txt = el.textContent.trim();
-    if (UI_SVG_PATHS[txt]) {
-      el.innerHTML = svgBox(UI_SVG_PATHS[txt], 22);
-      el.dataset.svgDone = '1';
+  const hubMap = {
+    'hub-tools-btn': '🧰',
+    'hub-proj-btn': '🏗️',
+    'hub-salary-btn': '💰',
+    'hub-overhead-btn': '🧾',
+    'hub-reports-btn': '📊',
+    'hub-ref-btn': '📚'
+  };
+  Object.entries(hubMap).forEach(([btnId, key]) => {
+    const btn = scope.getElementById ? scope.getElementById(btnId) : document.getElementById(btnId);
+    if (!btn || btn.dataset.svgDone) return;
+    const firstBox = btn.querySelector('div, span');
+    if (firstBox && UI_SVG_PATHS[key]) {
+      firstBox.innerHTML = svgBox(UI_SVG_PATHS[key], 22);
+      firstBox.style.display = 'inline-flex';
+      firstBox.style.alignItems = 'center';
+      firstBox.style.justifyContent = 'center';
+      btn.dataset.svgDone = '1';
     }
   });
 
-  scope.querySelectorAll('nav button span:first-child').forEach(el => {
-    if (el.dataset.svgDone) return;
-    const txt = el.textContent.trim();
-    if (UI_SVG_PATHS[txt]) {
-      el.innerHTML = svgBox(UI_SVG_PATHS[txt], 19);
-      el.style.display = 'inline-flex';
-      el.style.alignItems = 'center';
-      el.style.justifyContent = 'center';
-      el.dataset.svgDone = '1';
+  scope.querySelectorAll('nav button').forEach(btn => {
+    if (btn.dataset.svgDone) return;
+    const sp = btn.querySelector('span');
+    if (!sp) return;
+    const raw = sp.textContent.replace(/\uFE0F/g, '').trim();
+    const foundKey = Object.keys(UI_SVG_PATHS).find(k => k.replace(/\uFE0F/g, '') === raw);
+    if (foundKey) {
+      sp.innerHTML = svgBox(UI_SVG_PATHS[foundKey], 19);
+      sp.style.display = 'inline-flex';
+      sp.style.alignItems = 'center';
+      sp.style.justifyContent = 'center';
+      btn.dataset.svgDone = '1';
     }
   });
 
   scope.querySelectorAll('button, label.btn-sm, label.filter-pill').forEach(btn => {
-    if (btn.dataset.svgDone) return;
-    const txt = btn.textContent.trim();
+    if (btn.dataset.svgDone || btn.closest('nav') || btn.id?.startsWith('hub-')) return;
+    const txt = btn.textContent.replace(/\uFE0F/g, '').trim();
     const iconOnly = {
-      '✏️': { svg: EDIT_SVG, cls: 'btn-edit' },
-      '🖼️': { svg: PHOTO_SVG, cls: '' },
+      '✏': { svg: EDIT_SVG, cls: 'btn-edit' },
+      '🖼': { svg: PHOTO_SVG, cls: '' },
       '📄': { svg: DOC_SVG, cls: '' },
       '🔗': { svg: LINK_SVG, cls: '' },
-      '🗑️': { svg: TRASH_SVG, cls: 'btn-red' },
+      '🗑': { svg: TRASH_SVG, cls: 'btn-red' },
       '✓': { svg: CHECK_SVG, cls: 'btn-green' },
-      '↩️': { svg: UNDO_SVG, cls: 'btn-red' },
+      '↩': { svg: UNDO_SVG, cls: 'btn-red' },
       '📋': { svg: svgBox(UI_SVG_PATHS['📋'], 15), cls: '' },
-      '⚙️': { svg: svgBox(UI_SVG_PATHS['⚙️'], 16), cls: '' },
+      '⚙': { svg: svgBox(UI_SVG_PATHS['⚙️'], 16), cls: '' },
       '🔄': { svg: svgBox(UI_SVG_PATHS['🔄'], 16), cls: '' }
     };
     if (iconOnly[txt]) {
@@ -111,8 +126,8 @@ function unifyUiIcons(root) {
       btn.dataset.svgDone = '1';
       return;
     }
-    if (txt.startsWith('🗑️')) {
-      const label = txt.replace(/^🗑️\s*/, '');
+    if (txt.startsWith('🗑')) {
+      const label = txt.replace(/^🗑\s*/, '');
       btn.innerHTML = `${TRASH_SVG} <span>${label}</span>`;
       btn.style.display = 'inline-flex';
       btn.style.alignItems = 'center';
@@ -121,14 +136,15 @@ function unifyUiIcons(root) {
       btn.dataset.svgDone = '1';
       return;
     }
-    const leadEmojis = Object.keys(UI_SVG_PATHS).sort((a, b) => b.length - a.length);
-    for (const em of leadEmojis) {
-      if (txt.startsWith(em)) {
-        const rest = txt.slice(em.length).trim();
+    const leadKeys = Object.keys(UI_SVG_PATHS).sort((a, b) => b.length - a.length);
+    for (const k of leadKeys) {
+      const cleanK = k.replace(/\uFE0F/g, '');
+      if (txt.startsWith(cleanK)) {
+        const rest = txt.slice(cleanK.length).trim();
         const fileInp = btn.querySelector('input[type="file"]');
         const badgeSpan = btn.querySelector('span');
-        const extraHtml = badgeSpan && badgeSpan.textContent.trim() !== em ? ' ' + badgeSpan.outerHTML : '';
-        btn.innerHTML = `${svgBox(UI_SVG_PATHS[em], 15)}${rest ? ` <span>${rest.replace(badgeSpan?.textContent || '', '').trim()}</span>` : ''}${extraHtml}`;
+        const extraHtml = badgeSpan && badgeSpan.textContent.replace(/\uFE0F/g, '').trim() !== cleanK ? ' ' + badgeSpan.outerHTML : '';
+        btn.innerHTML = `${svgBox(UI_SVG_PATHS[k], 15)}${rest ? ` <span>${rest.replace(badgeSpan?.textContent || '', '').trim()}</span>` : ''}${extraHtml}`;
         if (fileInp) btn.appendChild(fileInp);
         btn.style.display = 'inline-flex';
         btn.style.alignItems = 'center';

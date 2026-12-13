@@ -1172,15 +1172,13 @@ const salaryRowsHtml = (!isWorker && !isPrelim)
 
    const trashCnt = typeof getDeletedItemsTrash === 'function' ? getDeletedItemsTrash().length : 0;
   const trashBtnHtml = !isWorker ? `<button type="button" onclick="openItemsTrashModal()" class="btn-sm ${trashCnt > 0 ? 'btn-amber' : ''}" style="padding:6px 8px;${trashCnt === 0 ? 'background:#e2e8f0;color:#475569;' : ''}" title="Корзина удалённых позиций">🗑️${trashCnt > 0 ? ' ' + trashCnt : ''}</button>` : '';
-  const completeHtml = (!isWorker && !isPrelim && !['done', 'completed', 'завершен', 'Завершен'].includes(String(s.status || ''))) ? `<div class="card"><button type="button" onclick="completeStage(${s.id})" class="btn-green">✅ Завершить этап и вернуть остатки на склад</button></div>` : '';
-  const copySvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+    const completeHtml = (!isWorker && !isPrelim && !['done', 'completed', 'завершен', 'Завершен'].includes(String(s.status || ''))) ? `<div class="card"><button type="button" onclick="completeStage(${s.id})" class="btn-green">✅ Завершить этап и вернуть остатки на склад</button></div>` : '';
 
   document.getElementById('p-view-stage-detail').innerHTML = `<div class="card">
     <div style="margin-bottom:8px;">
       <small style="color:#64748b;">${o.name}</small>
       <div class="row" style="gap:6px;margin-top:2px;">
         <h3 style="margin:0;flex:1;min-width:0;">${s.name}</h3>
-        ${!isWorker ? `<button type="button" onclick="openCopyStageModal(${s.id})" class="btn-sm btn-icon" title="Копировать этап или перенести из КП в Отчёт">${copySvg}</button>` : ''}
         ${!isWorker ? `<button type="button" onclick="renameStageModal(${s.id})" class="btn-sm btn-edit btn-icon" title="Редактировать этап">${EDIT_SVG}</button>` : ''}
         <button type="button" onclick="openObj(${curObjId})" class="btn-sm btn-dark">← Этапы</button>
       </div>

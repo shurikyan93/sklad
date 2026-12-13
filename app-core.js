@@ -505,7 +505,7 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
      const pct = targetPlan > 0 ? Math.min(100, Math.max(0, Math.round((pProfit / targetPlan) * 100))) : 0;
  const barColor = pProfit >= targetPlan ? '#10b981' : '#f59e0b';
 
-    const pendCount = wLogs.filter(w => w.status === 'pending').length;
+       const pendCount = wLogs.filter(w => w.status === 'pending').length;
     const doneObjIds = new Set(objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) === 'done' : x.status === 'done')).map(x => Number(x.id)));
     const stuckTools = tools.filter(t => doneObjIds.has(Number(t.object_id))).length;
     const minusObjs = activeObjsList.filter(o => {
@@ -517,22 +517,21 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
     }).length;
 
     const stockTotal = cons.reduce((s, c) => s + (Number(c.qty) || 0) * (Number(c.price) || 0), 0);
-    const openSupplyCnt = (tLogs || []).filter(l => l.action === 'Заявка на закупку' && !String(l.comment || '').startsWith('[КУПЛЕНО]')).length;
     const alerts = [];
     if (pendCount > 0) alerts.push(`<div onclick="openModule('salary')" style="cursor:pointer;padding:4px 0;">⏳ Работ/смен на проверке: <strong>${pendCount}</strong> ➔</div>`);
     if (stuckTools > 0) alerts.push(`<div onclick="openModule('tools')" style="cursor:pointer;padding:4px 0;">🔧 Инструмент на закрытых объектах: <strong>${stuckTools} шт.</strong> ➔</div>`);
     if (minusObjs > 0) alerts.push(`<div onclick="openModule('projects')" style="cursor:pointer;padding:4px 0;">💸 Объектов в кассовом минусе (затраты > оплат): <strong>${minusObjs}</strong> ➔</div>`);
     const alertHtml = alerts.length ? `<div style="grid-column:1/-1;background:rgba(225,29,72,.18);border:1px solid rgba(251,113,133,.4);padding:8px 10px;border-radius:10px;font-size:12px;color:#ffe4e6;"><div style="font-weight:bold;color:#fda4af;margin-bottom:2px;">⚠️ Требует внимания</div>${alerts.join('')}</div>` : '';
 
-     statsEl.innerHTML = `${alertHtml}
+    statsEl.innerHTML = `${alertHtml}
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг клиентов ➔</small><strong style="font-size:14px;color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${clientDebt.toLocaleString('ru-RU')} ₽</strong></div>
       ${(() => {
-  const recDebt = feat.receipts ? (tLogs || []).filter(l => l.action === 'Подотчётный чек' && /^\[(УТВЕРЖДЁН|ПРОРАБ)\]/.test(String(l.comment || ''))).reduce((s, l) => s + (Number((String(l.comment || '').match(/SUM:([0-9.]+)/) || [])[1]) || 0), 0) : 0;
-  const subRec = recDebt > 0 ? `<div style="font-size:10px;color:#fbbf24;margin-top:1px;">+ чеки: ${recDebt.toLocaleString('ru-RU')} ₽</div>` : '';
-  return `<div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг по ЗП ➔</small><strong style="font-size:14px;color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong>${subRec}</div>`;
-})()}
+        const recDebt = feat.receipts ? (tLogs || []).filter(l => l.action === 'Подотчётный чек' && /^\[(УТВЕРЖДЁН|ПРОРАБ)\]/.test(String(l.comment || ''))).reduce((s, l) => s + (Number((String(l.comment || '').match(/SUM:([0-9.]+)/) || [])[1]) || 0), 0) : 0;
+        const subRec = recDebt > 0 ? `<div style="font-size:10px;color:#fbbf24;margin-top:1px;">+ чеки: ${recDebt.toLocaleString('ru-RU')} ₽</div>` : '';
+        return `<div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг по ЗП ➔</small><strong style="font-size:14px;color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong>${subRec}</div>`;
+      })()}
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">В работе ➔</small><strong style="font-size:14px;">${activeObjsList.length} об.</strong></div>
-      <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;"><div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>` : ''} ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>
+      <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>
       <div class="${!feat.kpi ? 'hidden' : ''}" style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:7px 9px;border-radius:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
           <span style="font-size:11px;color:#cbd5e1;font-weight:bold;">📅 ${periodTitle}</span>
@@ -554,7 +553,7 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
           <div style="height:100%;width:${pct}%;background:${barColor};transition:width .3s;"></div>
         </div>
       </div>`;
-    } else if (isForeman) {
+  } else if (isForeman) {
     statsEl.classList.remove('hidden');
     const pend = wLogs.filter(w => w.status === 'pending').length;
     const activeObjs = objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) !== 'done' : x.status !== 'done')).length;

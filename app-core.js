@@ -451,6 +451,12 @@ function openHub() {
           <button type="button" onclick="forceAppUpdate()" class="hdr-btn" title="Обновить приложение">🔄</button>
           <button type="button" onclick="logout()" class="hdr-btn hdr-btn-danger">Выйти</button>
         </div>`;
+              <div class="row" style="gap:6px;flex-shrink:0;">
+          <button type="button" onclick="openHelpModal('hub')" class="hdr-btn" style="padding:7px 10px;font-weight:700;" title="Быстрый старт">?</button>
+          ${isAdmin ? `<button type="button" onclick="openFeaturesModal()" class="hdr-btn" title="Настройки модулей">⚙️</button>` : ''}
+          <button type="button" onclick="forceAppUpdate()" class="hdr-btn" title="Обновить приложение">🔄</button>
+          <button type="button" onclick="logout()" class="hdr-btn hdr-btn-danger">Выйти</button>
+        </div>
     }
   }
 
@@ -557,14 +563,103 @@ document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (
   } else statsEl.classList.add('hidden');
 }
 
+function openHelpModal(topic) {
+  const isWorker = user && user.role === 'worker';
+  const guides = {
+    hub: {
+      title: 'Быстрый старт в системе',
+      items: isWorker
+        ? [
+            '<strong>Работы и зарплаты:</strong> нажимайте <b>+</b> в конце дня, чтобы отметить отработанную смену или выполненные объёмы.',
+            '<strong>Чеки:</strong> если купили расходники или бензин за свои деньги — сфотографируйте чек во вкладке «Чеки» на возмещение.',
+            '<strong>Инструмент:</strong> берите инструмент на объект и возвращайте на склад через карточку или QR-сканер.',
+            '<strong>Объекты:</strong> здесь можно посмотреть схемы, проекты и чертежи по вашему объекту.'
+          ]
+        : [
+            '<strong>1. Справочники:</strong> добавьте сотрудников (с окладом и ПИН-кодом) и заполните прайс-лист работ.',
+            '<strong>2. Объекты и этапы:</strong> создайте объект, разбейте его на этапы и составьте КП или фактический отчёт.',
+            '<strong>3. Приёмка работ:</strong> проверяйте ежедневные отчёты бригады в «Работах и зарплатах» — после подтверждения объёмы сами попадут в отчёт заказчику.',
+            '<strong>4. Ссылка заказчику:</strong> отправьте клиенту ссылку из карточки объекта — он увидит ход работ, фотоотчёты и остаток к оплате.',
+            '<strong>Настройки (⚙️):</strong> оставьте только нужные разделы — лишнее скроется.'
+          ]
+    },
+    tools: {
+      title: 'Склад и инструмент',
+      items: [
+        '<strong>Инструмент:</strong> нажмите на любой инструмент, чтобы взять его на объект, вернуть на склад или отправить в ремонт.',
+        '<strong>QR-сканер:</strong> кнопка «Сканер» возле поиска позволяет быстро найти инструмент по наклейке или провести ревизию.',
+        '<strong>Склад (расходники):</strong> учёт кабеля, крепежа и расходников. При списании в этап объекта они автоматически попадают в смету.',
+        '<strong>Печать QR:</strong> в карточке инструмента или в режиме сканера можно распечатать наклейки с инвентарными номерами.'
+      ]
+    },
+    projects: {
+      title: 'Объекты, этапы и смета',
+      items: [
+        '<strong>КП и Отчёт:</strong> в каждом этапе есть вкладка «КП (предвар.)» для согласования сметы и «Отчёт (факт)» для реальных работ и оплат.',
+        '<strong>Перенос из КП:</strong> внутри вкладки КП нажмите «Перенести в Отчёт», чтобы одним кликом скопировать согласованные позиции в факт.',
+        '<strong>Фотоотчёт:</strong> прикрепляйте фото выполненных работ с подписями внутри этапа — заказчик увидит их по своей ссылке.',
+        '<strong>Документы и схемы:</strong> общие чертежи и схемы щитов хранятся в карточке объекта отдельно от фото этапов.'
+      ]
+    },
+    salary: {
+      title: 'Работы, табель и зарплаты',
+      items: isWorker
+        ? [
+            '<strong>Сдача смены:</strong> нажмите <b>+</b>, выберите объект, укажите смену или количество выполненных работ и отправьте на проверку.',
+            '<strong>Корректировка:</strong> если прораб вернул отчёт с замечанием, исправьте его прямо в журнале и отправьте повторно.',
+            '<strong>Выплаты и долг:</strong> здесь виден ваш текущий заработок, история выплат и остаток к получению.'
+          ]
+        : [
+            '<strong>Табель и работы:</strong> сверху появляются новые отчёты бригады на подтверждении. После нажатия ✓ они начисляются в ЗП и попадают в отчёт этапа.',
+            '<strong>Сделка за этап:</strong> чтобы начислить договорную сумму за этап, добавьте запись в табель с нужной суммой и комментарием.',
+            '<strong>Выплаты и долг:</strong> нажмите на сотрудника в списке долгов, чтобы оформить выплату аванса или зарплаты.',
+            '<strong>Чеки:</strong> согласование покупок сотрудников за свой счёт и учёт возмещений.'
+          ]
+    },
+    overhead: {
+      title: 'Накладные расходы',
+      items: [
+        '<strong>Общие затраты:</strong> фиксируйте здесь расходы, которые не относятся к конкретному объекту (бензин, связь, аренда склада, реклама).',
+        '<strong>Учёт в прибыли:</strong> все накладные расходы автоматически вычитаются из чистой прибыли на главном экране и в Отчётах.'
+      ]
+    },
+    reports: {
+      title: 'Отчёты и аналитика',
+      items: [
+        '<strong>Фильтры:</strong> выберите период, конкретный объект, этап или сотрудника, чтобы увидеть точную сводку.',
+        '<strong>Честная прибыль:</strong> программа вычитает из поступлений закупочную стоимость материалов, зарплату бригады, оклады АУП и накладные расходы.',
+        '<strong>Выгрузка:</strong> нажмите «Скачать отчёт в Excel», чтобы сохранить ведомость для бухгалтерии или архива.'
+      ]
+    },
+    references: {
+      title: 'Справочники',
+      items: [
+        '<strong>Сотрудники:</strong> задайте ФИО, ПИН-код для входа, тип оплаты (в месяц или за смену) и выберите шаблон роли.',
+        '<strong>Офис / АУП:</strong> сотрудники без входа в приложение — их оклад автоматически учитывается в расходах каждый месяц.',
+        '<strong>Прайс-лист:</strong> укажите ставку ЗП работнику и цену для заказчика. Можно загрузить весь прайс из Excel по шаблону.'
+      ]
+    }
+  };
+
+  const g = guides[topic] || guides.hub;
+  const listHtml = g.items.map(txt => `<li style="margin-bottom:8px;line-height:1.4;">${txt}</li>`).join('');
+  openModal(`<h3>❓ ${g.title}</h3>
+    <ul style="padding-left:18px;margin:8px 0 12px;font-size:13px;color:#334155;">${listHtml}</ul>
+    <button type="button" onclick="closeModal()" class="btn-dark">Понятно</button>`);
+}
+
 function makeHdr(title, sub) {
   const homeSvg = svgBox(UI_SVG_PATHS['🏠'], 15);
-  return `<div class="row" style="justify-content:space-between;align-items:center;gap:10px;">
+  const topic = activeMod || 'hub';
+  return `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
     <div style="min-width:0;flex:1;">
       <div style="font-size:17px;font-weight:700;color:#ffffff;line-height:1.25;">${title}</div>
       <div style="font-size:12px;color:#94a3b8;margin-top:2px;">${sub || user.name + ' · ' + (user.job_title || roleName(user.role))}</div>
     </div>
-    <button type="button" onclick="openHub()" class="hdr-btn" style="display:inline-flex;align-items:center;gap:6px;">${homeSvg} <span>Меню</span></button>
+    <div class="row" style="gap:6px;flex-shrink:0;">
+      <button type="button" onclick="openHelpModal('${topic}')" class="hdr-btn" style="padding:7px 10px;font-weight:700;" title="Справка по разделу">?</button>
+      <button type="button" onclick="openHub()" class="hdr-btn" style="display:inline-flex;align-items:center;gap:6px;">${homeSvg} <span>Меню</span></button>
+    </div>
   </div>`;
 }
 

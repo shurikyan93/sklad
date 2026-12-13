@@ -62,40 +62,35 @@ const UI_SVG_PATHS = {
 function unifyUiIcons(root) {
   const scope = root || document;
 
-  const hubMap = {
-    'hub-tools-btn': '🧰',
-    'hub-proj-btn': '🏗️',
-    'hub-salary-btn': '💰',
-    'hub-overhead-btn': '🧾',
-    'hub-reports-btn': '📊',
-    'hub-ref-btn': '📚'
-  };
-  Object.entries(hubMap).forEach(([btnId, key]) => {
-    const btn = scope.getElementById ? scope.getElementById(btnId) : document.getElementById(btnId);
-    if (!btn || btn.dataset.svgDone) return;
-    const firstBox = btn.querySelector('div, span');
-    if (firstBox && UI_SVG_PATHS[key]) {
-      firstBox.innerHTML = svgBox(UI_SVG_PATHS[key], 22);
-      firstBox.style.display = 'inline-flex';
-      firstBox.style.alignItems = 'center';
-      firstBox.style.justifyContent = 'center';
-      btn.dataset.svgDone = '1';
+  const replaceEmojiNode = (container, size) => {
+    const keys = Object.keys(UI_SVG_PATHS).sort((a, b) => b.length - a.length);
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const val = node.nodeValue.trim();
+      if (!val) continue;
+      const cleanVal = val.replace(/\uFE0F/g, '');
+      const found = keys.find(k => k.replace(/\uFE0F/g, '') === cleanVal);
+      if (found) {
+        const span = document.createElement('span');
+        span.innerHTML = svgBox(UI_SVG_PATHS[found], size);
+        span.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;';
+        node.parentNode.replaceChild(span, node);
+        return true;
+      }
     }
+    return false;
+  };
+
+  ['hub-tools-btn', 'hub-proj-btn', 'hub-salary-btn', 'hub-overhead-btn', 'hub-reports-btn', 'hub-ref-btn'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (!btn || btn.dataset.svgDone) return;
+    if (replaceEmojiNode(btn, 22)) btn.dataset.svgDone = '1';
   });
 
   scope.querySelectorAll('nav button').forEach(btn => {
     if (btn.dataset.svgDone) return;
-    const sp = btn.querySelector('span');
-    if (!sp) return;
-    const raw = sp.textContent.replace(/\uFE0F/g, '').trim();
-    const foundKey = Object.keys(UI_SVG_PATHS).find(k => k.replace(/\uFE0F/g, '') === raw);
-    if (foundKey) {
-      sp.innerHTML = svgBox(UI_SVG_PATHS[foundKey], 19);
-      sp.style.display = 'inline-flex';
-      sp.style.alignItems = 'center';
-      sp.style.justifyContent = 'center';
-      btn.dataset.svgDone = '1';
-    }
+    if (replaceEmojiNode(btn, 19)) btn.dataset.svgDone = '1';
   });
 
   scope.querySelectorAll('button, label.btn-sm, label.filter-pill').forEach(btn => {

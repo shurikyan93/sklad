@@ -78,10 +78,10 @@ function renderToolsMod() {
     hdrEl.innerHTML = makeHdr('🧰 Инструмент и расходники');
   }
 
-  if (curToolTab === 'tools') {
-        const searchInp = document.getElementById('t-search');
+    if (curToolTab === 'tools') {
+    const searchInp = document.getElementById('t-search');
     if (searchInp) {
-      searchInp.placeholder = '🔍 Поиск инструмента...';
+      searchInp.placeholder = 'Поиск инструмента...';
       const searchBox = searchInp.closest('.card') || searchInp.parentElement;
       if (searchBox && !document.getElementById('btn-quick-qr-scan')) {
         const row = document.createElement('div');
@@ -102,6 +102,7 @@ function renderToolsMod() {
         row.appendChild(qrBtn);
       }
     }
+
     ['all', 'stock', 'work', 'repair'].forEach(f => {
       const b = document.getElementById('tf-' + f);
       if (b) {
@@ -120,20 +121,37 @@ function renderToolsMod() {
       return t.name.toLowerCase().includes(q) || code.includes(q) || (h && h.name.toLowerCase().includes(q));
     });
 
-    document.getElementById('t-list').innerHTML = list.map(t => {
+    const isSelMode = !!window._toolSelectMode;
+    const selSet = window._toolSelectedIds || (window._toolSelectedIds = new Set());
+    const selBar = (isStaff && list.length > 0) ? `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;">
+        <button type="button" onclick="toggleToolSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : '☑️ Выбрать'}</button>
+        ${isSelMode ? `<button type="button" onclick="toggleSelectAllTools()" class="btn-sm" style="width:auto;margin:0;padding:6px 10px;background:#e2e8f0;color:#1e293b;">${selSet.size === list.length ? 'Снять все' : 'Выбрать все'}</button>` : ''}
+      </div>` : '';
+
+    const bottomActions = (isSelMode && selSet.size > 0) ? `
+      <div class="row" style="gap:6px;margin-top:10px;position:sticky;bottom:76px;background:#fff;padding:8px;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,.12);z-index:15;">
+        <button type="button" onclick="openBulkToolAssignModal()" class="btn-green" style="flex:1.4;margin:0;padding:10px 8px;font-size:13px;">Выдать (${selSet.size})</button>
+        <button type="button" onclick="bulkToolReturnToStock()" class="btn-dark" style="flex:1;margin:0;padding:10px 8px;font-size:13px;">На склад (${selSet.size})</button>
+      </div>` : '';
+
+    document.getElementById('t-list').innerHTML = selBar + (list.map(t => {
       const h = emps.find(e => e.id === t.holder_id), o = objs.find(x => x.id === t.object_id);
       const code = t.inv_number || ('TOOL-' + t.id);
       const status = t.status || 'stock';
       const place = status === 'work' ? (o && o.id !== 1 ? o.name : 'На руках') : (status === 'repair' ? 'В ремонте' : 'Склад');
-      return `<div class="list-row" onclick="openToolCard(${t.id})" style="cursor:pointer;">
-        <div style="padding-right:8px;">
+      const checked = selSet.has(Number(t.id));
+      const clickAttr = isSelMode ? `toggleToolSelId(${t.id})` : `openToolCard(${t.id})`;
+      return `<div class="list-row" onclick="${clickAttr}" style="cursor:pointer;${checked ? 'background:#eff6ff;border-radius:8px;padding-left:6px;padding-right:6px;' : ''}">
+        ${isSelMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation();toggleToolSelId(${t.id})" style="width:18px;height:18px;margin:0 10px 0 0;accent-color:#2563eb;flex-shrink:0;">` : ''}
+        <div style="flex:1;min-width:0;padding-right:8px;">
           <strong>${code}</strong> · ${t.name}<br>
           <small style="color:#64748b;">📍 ${place}${h ? ' · 👷 ' + h.name : ''}</small>
         </div>
         <span class="badge ${status}">${st[status] || 'На складе'}</span>
       </div>`;
-    }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Ничего не найдено</div>';
-    } else if (curToolTab === 'cons') {
+    }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Ничего не найдено</div>') + bottomActions;
+  } else if (curToolTab === 'cons') {
     const q = (document.getElementById('c-search')?.value || '').trim().toLowerCase();
     const list = cons
       .filter(c => Number(c.qty || 0) > 0 && (!q || c.name.toLowerCase().includes(q)))
@@ -147,27 +165,40 @@ function renderToolsMod() {
       if (sumEl) sumEl.textContent = `${totalStockSum.toLocaleString('ru-RU')} ₽`;
     }
 
+    const isSelMode = !!window._consSelectMode;
+    const selSet = window._consSelectedIds || (window._consSelectedIds = new Set());
     const trashList = typeof getConsTrash === 'function' ? getConsTrash() : [];
-    const actionsHtml = (isAdmin && !q && (list.length > 0 || trashList.length > 0))
-      ? `<div class="row" style="margin-top:12px;justify-content:center;gap:8px;flex-wrap:wrap;">
-          ${list.length > 0 ? `<button type="button" onclick="clearAllConsumables()" class="btn-sm btn-red" style="width:auto;margin:0;padding:7px 12px;">${TRASH_SVG} <span>Очистить склад (${list.length})</span></button>` : ''}
-          ${trashList.length > 0 ? `<button type="button" onclick="openConsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:7px 12px;">${UNDO_SVG} <span>Корзина склада (${trashList.length})</span></button>` : ''}
-        </div>`
-      : '';
 
-    document.getElementById('c-list').innerHTML = (list.map(c => {
+    const topActions = (isAdmin && (list.length > 0 || trashList.length > 0)) ? `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
+        <div class="row" style="gap:6px;">
+          ${list.length > 0 ? `<button type="button" onclick="toggleConsSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : '☑️ Выбрать'}</button>` : ''}
+          ${isSelMode ? `<button type="button" onclick="toggleSelectAllCons()" class="btn-sm" style="width:auto;margin:0;padding:6px 10px;background:#e2e8f0;color:#1e293b;">${selSet.size === list.length ? 'Снять все' : 'Выбрать все'}</button>` : ''}
+        </div>
+        ${trashList.length > 0 ? `<button type="button" onclick="openConsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:6px 10px;">${UNDO_SVG} <span>Корзина (${trashList.length})</span></button>` : ''}
+      </div>` : '';
+
+    const bottomActions = (isSelMode && selSet.size > 0) ? `
+      <div class="row" style="gap:6px;margin-top:10px;position:sticky;bottom:76px;background:#fff;padding:8px;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,.12);z-index:15;">
+        <button type="button" onclick="deleteSelectedConsToTrash()" class="btn-red" style="width:100%;margin:0;padding:10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${TRASH_SVG} <span>Удалить в корзину (${selSet.size})</span></button>
+      </div>` : '';
+
+    document.getElementById('c-list').innerHTML = topActions + (list.map(c => {
       const pr = Number(c.price) || 0;
       const rowSum = (Number(c.qty) || 0) * pr;
       const priceSub = isStaff
         ? `<br><small style="color:#64748b;">Цена: ${pr > 0 ? pr.toLocaleString('ru-RU') + ' ₽/' + (c.unit || 'шт') : 'не указана'}${rowSum > 0 ? ' · Сумма: <strong style="color:#1e293b;">' + rowSum.toLocaleString('ru-RU') + ' ₽</strong>' : ''}</small>`
         : '';
-      return `<div class="list-row" style="cursor:pointer;" onclick="openConsCard(${c.id})">
-        <div style="padding-right:8px;">
+      const checked = selSet.has(Number(c.id));
+      const clickAttr = isSelMode ? `toggleConsSelId(${c.id})` : `openConsCard(${c.id})`;
+      return `<div class="list-row" style="cursor:pointer;${checked ? 'background:#eff6ff;border-radius:8px;padding-left:6px;padding-right:6px;' : ''}" onclick="${clickAttr}">
+        ${isSelMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation();toggleConsSelId(${c.id})" style="width:18px;height:18px;margin:0 10px 0 0;accent-color:#2563eb;flex-shrink:0;">` : ''}
+        <div style="flex:1;min-width:0;padding-right:8px;">
           <strong>${c.name}</strong>${priceSub}
         </div>
         <span class="badge ${Number(c.qty) > 0 ? 'stock' : 'repair'}">${c.qty} ${c.unit || 'шт'}</span>
       </div>`;
-    }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Материалы не найдены</div>') + actionsHtml;
+    }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Материалы не найдены</div>') + bottomActions;
   } else if (curToolTab === 'logs') {
     const logsBox = document.getElementById('t-logs-list');
     if (!logsBox) return;
@@ -1187,21 +1218,129 @@ function getConsTrash() {
   } catch (e) { return []; }
 }
 
-async function clearAllConsumables() {
-  const activeList = cons.filter(c => Number(c.qty || 0) > 0);
-  if (!activeList.length) return;
-  if (!confirm(`Перенести все остатки склада (${activeList.length} поз.) в корзину на 24 часа?`)) return;
-  const prev = getConsTrash();
+function toggleToolSelectMode() {
+  window._toolSelectMode = !window._toolSelectMode;
+  window._toolSelectedIds = new Set();
+  renderToolsMod();
+}
+
+function toggleToolSelId(id) {
+  const set = window._toolSelectedIds || (window._toolSelectedIds = new Set());
+  const num = Number(id);
+  if (set.has(num)) set.delete(num); else set.add(num);
+  renderToolsMod();
+}
+
+function toggleSelectAllTools() {
+  const q = (document.getElementById('t-search')?.value || '').trim().toLowerCase();
+  const visible = tools.filter(t => {
+    const status = t.status || 'stock';
+    if (toolFilter !== 'all' && status !== toolFilter) return false;
+    if (!q) return true;
+    const h = emps.find(e => e.id === t.holder_id);
+    const code = (t.inv_number || ('TOOL-' + t.id)).toLowerCase();
+    return t.name.toLowerCase().includes(q) || code.includes(q) || (h && h.name.toLowerCase().includes(q));
+  });
+  const set = window._toolSelectedIds || (window._toolSelectedIds = new Set());
+  if (set.size === visible.length) set.clear();
+  else visible.forEach(t => set.add(Number(t.id)));
+  renderToolsMod();
+}
+
+function openBulkToolAssignModal() {
+  const set = window._toolSelectedIds || new Set();
+  if (!set.size) return;
+  const activeObjs = objs.filter(x => x.id !== 1);
+  const empOpts = emps.filter(e => e.role !== 'office').map(e => `<option value="${e.id}" ${Number(e.id) === Number(user.id) ? 'selected' : ''}>${e.name}</option>`).join('');
+  const objOpts = '<option value="1">На руках (без привязки к объекту)</option>' + activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('');
+
+  openModal(`<h3>Выдать инструмент (${set.size} шт.)</h3>
+    <label style="font-size:12px;color:#64748b;">Кому выдать:</label>
+    <select id="bulk-t-emp">${empOpts}</select>
+    <label style="font-size:12px;color:#64748b;">На какой объект:</label>
+    <select id="bulk-t-obj">${objOpts}</select>
+    <div class="row" style="margin-top:10px;gap:8px;">
+      <button type="button" id="btn-bulk-assign" onclick="confirmBulkToolAssign()" class="btn-green" style="flex:1.3;margin:0;">Выдать</button>
+      <button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;">Отмена</button>
+    </div>`);
+}
+
+async function confirmBulkToolAssign() {
+  const set = window._toolSelectedIds || new Set();
+  if (!set.size) return;
+  const btn = document.getElementById('btn-bulk-assign');
+  if (btn) btn.textContent = 'Сохранение...';
+  const empId = Number(document.getElementById('bulk-t-emp')?.value || user.id);
+  const objId = Number(document.getElementById('bulk-t-obj')?.value || 1);
+  const nowIso = new Date().toISOString();
+
+  for (const tid of Array.from(set)) {
+    await api('tools?id=eq.' + tid, 'PATCH', { status: 'work', holder_id: empId, object_id: objId });
+    await api('logs', 'POST', { tool_id: tid, employee_id: empId, action: 'Выдан в работу', object_id: objId, created_at: nowIso });
+  }
+  window._toolSelectMode = false;
+  window._toolSelectedIds = new Set();
+  closeModal();
+  await refresh();
+}
+
+async function bulkToolReturnToStock() {
+  const set = window._toolSelectedIds || new Set();
+  if (!set.size) return;
+  if (!confirm(`Вернуть выбранный инструмент (${set.size} шт.) на склад?`)) return;
+  const nowIso = new Date().toISOString();
+  for (const tid of Array.from(set)) {
+    await api('tools?id=eq.' + tid, 'PATCH', { status: 'stock', holder_id: null, object_id: 1 });
+    await api('logs', 'POST', { tool_id: tid, employee_id: user.id, action: 'Возвращён на склад', object_id: 1, created_at: nowIso });
+  }
+  window._toolSelectMode = false;
+  window._toolSelectedIds = new Set();
+  await refresh();
+}
+
+function toggleConsSelectMode() {
+  window._consSelectMode = !window._consSelectMode;
+  window._consSelectedIds = new Set();
+  renderToolsMod();
+}
+
+function toggleConsSelId(id) {
+  const set = window._consSelectedIds || (window._consSelectedIds = new Set());
+  const num = Number(id);
+  if (set.has(num)) set.delete(num); else set.add(num);
+  renderToolsMod();
+}
+
+function toggleSelectAllCons() {
+  const q = (document.getElementById('c-search')?.value || '').trim().toLowerCase();
+  const visible = cons.filter(c => Number(c.qty || 0) > 0 && (!q || c.name.toLowerCase().includes(q)));
+  const set = window._consSelectedIds || (window._consSelectedIds = new Set());
+  if (set.size === visible.length) set.clear();
+  else visible.forEach(c => set.add(Number(c.id)));
+  renderToolsMod();
+}
+
+async function deleteSelectedConsToTrash() {
+  const set = window._consSelectedIds || new Set();
+  if (!set.size) return;
+  const selectedItems = cons.filter(c => set.has(Number(c.id)) && Number(c.qty || 0) > 0);
+  if (!selectedItems.length) return;
+  if (!confirm(`Перенести выбранные материалы (${selectedItems.length} поз.) в корзину на 24 часа?`)) return;
+
+  const prev = typeof getConsTrash === 'function' ? getConsTrash() : [];
   const now = Date.now();
   const nextTrash = [
     ...prev,
-    ...activeList.map(c => ({ id: c.id, name: c.name, unit: c.unit || 'шт', qty: Number(c.qty || 0), price: Number(c.price || 0), deletedAt: now }))
+    ...selectedItems.map(c => ({ id: c.id, name: c.name, unit: c.unit || 'шт', qty: Number(c.qty || 0), price: Number(c.price || 0), deletedAt: now }))
   ];
   localStorage.setItem('portal_cons_trash', JSON.stringify(nextTrash));
-  for (const c of activeList) {
+
+  for (const c of selectedItems) {
     await api('consumables?id=eq.' + c.id, 'PATCH', { qty: 0 });
   }
-  await api('logs', 'POST', { employee_id: user.id, object_id: 1, action: `Очистка склада в корзину (${activeList.length} поз.)` });
+  await api('logs', 'POST', { employee_id: user.id, object_id: 1, action: `Удаление со склада в корзину (${selectedItems.length} поз.)` });
+  window._consSelectMode = false;
+  window._consSelectedIds = new Set();
   await refresh();
 }
 

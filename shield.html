@@ -331,7 +331,7 @@ function renderAll() {
     curUsed += m.mods;
   });
 
-  const stdSizes =;
+  const stdSizes =[12, 18, 24, 36, 48, 54, 72];
   const minNeed = Math.max(totalMods + 2, rails.length * rowCap);
   const boxSize = stdSizes.find(s => s >= minNeed) || (rails.length * rowCap);
 

@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Конфигуратор щита Wiren Board</title>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding: 12px; }
+    .wrap { max-width: 1220px; margin: 0 auto; }
+    .hdr { background: linear-gradient(135deg, #064e3b, #0f172a); color: #fff; padding: 14px 18px; border-radius: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .hdr h1 { margin: 0; font-size: 19px; }
+    .hdr small { color: #a7f3d0; font-size: 12px; display: block; margin-top: 2px; }
+    .grid { display: grid; grid-template-columns: 390px 1fr; gap: 12px; align-items: start; }
+    @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px; box-shadow: 0 4px 16px rgba(15, 23, 42, .04); margin-bottom: 12px; }
+    .card h3 { margin: 0 0 10px; font-size: 14px; color: #0f172a; text-transform: uppercase; letter-spacing: .3px; }
+    label { font-size: 11px; color: #475569; display: block; margin-bottom: 3px; font-weight: 600; }
+    input, select { width: 100%; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 9px; font-size: 13px; background: #fff; margin-bottom: 8px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    button { border: none; border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .btn-green { background: #059669; color: #fff; }
+    .btn-dark { background: #334155; color: #fff; }
+    .btn-blue { background: #2563eb; color: #fff; }
+    .chk-row { display: flex; align-items: center; gap: 7px; font-size: 12px; margin-bottom: 6px; cursor: pointer; color: #0f172a; font-weight: 500; }
+    .chk-row input { width: auto; margin: 0; accent-color: #059669; }
+    .shield-box { background: #e2e8f0; border: 3px solid #334155; border-radius: 14px; padding: 12px; overflow-x: auto; }
+    .rail-wrap { background: #cbd5e1; border: 1px solid #94a3b8; border-radius: 8px; padding: 10px 8px 8px; margin-bottom: 10px; position: relative; }
+    .rail-bar { position: absolute; left: 6px; right: 6px; top: 58px; height: 22px; background: linear-gradient(180deg, #94a3b8, #e2e8f0, #64748b); border-top: 2px solid #475569; border-bottom: 2px solid #475569; z-index: 1; }
+    .rail-mods { display: flex; gap: 2px; position: relative; z-index: 2; align-items: flex-start; min-height: 138px; }
+    .mod-unit { background: #fff; border: 1.5px solid #334155; border-radius: 4px; height: 112px; display: flex; flex-direction: column; justify-content: space-between; padding: 4px 2px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,.12); }
+    .mod-unit.wb { background: #ecfdf5; border-color: #059669; }
+    .mod-unit.psu { background: #eff6ff; border-color: #2563eb; }
+    .mod-unit.term { background: #f8fafc; border-color: #64748b; }
+    .mod-screws { display: flex; justify-content: space-around; }
+    .screw { width: 6px; height: 6px; border-radius: 50%; background: #94a3b8; border: 1px solid #475569; }
+    .mod-brand { font-size: 7px; font-weight: 800; color: #059669; letter-spacing: .2px; }
+    .mod-nom { font-size: 8.5px; font-weight: 800; color: #0f172a; line-height: 1.1; }
+    .mod-lever { height: 13px; margin: 2px 4px; border-radius: 2px; background: #1e293b; }
+    .mod-lever.wb { background: #059669; }
+    .mod-lever.psu { background: #2563eb; }
+    .mod-lever.main { background: #dc2626; }
+    .mod-tag { margin-top: 4px; background: #fff; border: 1px solid #94a3b8; border-radius: 3px; padding: 2px; font-size: 7.5px; font-weight: 700; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .empty-slot { height: 112px; border: 1px dashed #94a3b8; border-radius: 4px; background: rgba(255,255,255,.35); flex-shrink: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; }
+    th { background: #f8fafc; font-weight: 700; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>⚡ Конфигуратор щита Wiren Board</h1>
+      <small>Автоподбор модулей, блоков питания, нумерация клемм и кабельный журнал</small>
+    </div>
+    <div class="row">
+      <button class="btn-dark" onclick="setWbPreset('flat2')">Шаблон: 2-комн. квартира</button>
+      <button class="btn-dark" onclick="setWbPreset('house')">Шаблон: Дом / 3-комн.</button>
+      <button class="btn-green" onclick="exportWbPDF()">📄 Скачать PDF</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h3>1. Ввод и архитектура щита</h3>
+        <div class="row">
+          <div style="flex:1;"><label>Объект / щит</label><input id="wb-title" value="ЩУД-1 Умный дом" oninput="calcWbShield()"></div>
+          <div style="width:115px;"><label>Сеть</label><select id="wb-phases" onchange="calcWbShield()"><option value="1">1 фаза</option><option value="3" selected>3 фазы</option></select></div>
+        </div>
+        <div class="row">
+          <div style="flex:1;"><label>Вводной автомат</label><select id="wb-main" onchange="calcWbShield()"><option>C25</option><option>C32</option><option selected>C40</option><option>C50</option><option>C63</option></select></div>
+          <div style="flex:1;"><label>Модулей в ряду</label><select id="wb-row" onchange="calcWbShield()"><option value="18">18 мод.</option><option value="24" selected>24 мод.</option></select></div>
+        </div>
+        <label class="chk-row"><input type="checkbox" id="wb-ups" checked onchange="calcWbShield()"> Резервное питание контроллера (модуль ИБП + АКБ)</label>
+        <label class="chk-row"><input type="checkbox" id="wb-zigbee" checked onchange="calcWbShield()"> Встроенный модуль Zigbee в контроллер WB</label>
+        <label class="chk-row"><input type="checkbox" id="wb-master" checked onchange="calcWbShield()"> Мастер-выключатель «Выключить всё» при уходе</label>
+      </div>
+
+      <div class="card">
+        <h3>2. Освещение и светодиодные ленты</h3>
+        <div class="row">
+          <div style="flex:1;"><label>Обычный свет (групп 230В)</label><input id="wb-light-onoff" type="number" min="0" value="10" oninput="calcWbShield()"></div>
+          <div style="flex:1;"><label>Диммируемые лампы 230В</label><input id="wb-light-dim" type="number" min="0" value="2" oninput="calcWbShield()"></div>
+        </div>
+        <div class="row">
+          <div style="flex:1;"><label>Групп LED-лент (24В)</label><input id="wb-led-grp" type="number" min="0" value="6" oninput="calcWbShield()"></div>
+          <div style="flex:1;"><label>Общая длина лент, м</label><input id="wb-led-m" type="number" min="0" value="32" oninput="calcWbShield()"></div>
+        </div>
+        <div class="row">
+          <div style="flex:1;"><label>Мощность ленты, Вт/м</label><select id="wb-led-wm" onchange="calcWbShield()"><option value="9.6">9.6 Вт/м</option><option value="14.4" selected>14.4 Вт/м</option><option value="19.2">19.2 Вт/м</option><option value="24">24 Вт/м</option></select></div>
+          <div style="flex:1;"><label>Тип лент</label><select id="wb-led-type" onchange="calcWbShield()"><option value="mono" selected>Одноцветная (1 кан.)</option><option value="cct">CCT (тёплый/холодный)</option><option value="rgbw">RGBW (4 канала)</option></select></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>3. Выключатели и розетки</h3>
+        <div class="row">
+          <div style="flex:1;"><label>Кнопочных клавиш (без фикс.)</label><input id="wb-btn-cnt" type="number" min="0" value="16" oninput="calcWbShield()"></div>
+          <div style="flex:1;"><label>Обычных клавиш (с фикс.)</label><input id="wb-sw-cnt" type="number" min="0" value="0" oninput="calcWbShield()"></div>
+        </div>
+        <div class="row">
+          <div style="flex:1;"><label>Отключаемых розеток (групп)</label><input id="wb-soc-off" type="number" min="0" value="6" oninput="calcWbShield()"></div>
+          <div style="flex:1;"><label>Неотключаемых (холод./сеть)</label><input id="wb-soc-keep" type="number" min="0" value="3" oninput="calcWbShield()"></div>
+        </div>
+        <div class="row">
+          <div style="flex:1;"><label>Мокрые зоны (дифавтоматы)</label><input id="wb-wet-cnt" type="number" min="0" value="3" oninput="calcWbShield()"></div>
+          <div style="flex:1;"><label>Силовые (плита / котёл 3P)</label><input id="wb-pwr-cnt" type="number" min="0" value="1" oninput="calcWbShield()"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>4. Климат, шторы и защита</h3>
+        <div class="row">
+          <div style="flex:1;"><label>Зон тёплого пола / отопл.</label><input id="wb-heat-cnt" type="number" min="0" value="3" oninput="calcWbShield()"></div>
+          <div style="flex:1;"><label>Электрокарнизов штор</label><input id="wb-curt-cnt" type="number" min="0" value="2" oninput="calcWbShield()"></div>
+        </div>
+        <div class="row">
+          <div style="flex:1;"><label>Кондиционеров (шлюз/упр.)</label><input id="wb-ac-cnt" type="number" min="0" value="2" oninput="calcWbShield()"></div>
+          <div style="flex:1;"><label>Зон протечки воды (краны)</label><input id="wb-leak-cnt" type="number" min="0" value="2" oninput="calcWbShield()"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="wb-pdf-area">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <div>
+            <h3 id="wb-vis-title" style="margin:0;">Компоновка щита Wiren Board</h3>
+            <small id="wb-vis-meta" style="color:#64748b;"></small>
+          </div>
+          <div id="wb-stats-pill" style="font-size:11px;font-weight:700;color:#065f46;background:#ecfdf5;padding:5px 10px;border-radius:999px;"></div>
+        </div>
+        <div class="shield-box" id="wb-canvas"></div>
+      </div>
+
+      <div class="card">
+        <h3>Кабельный журнал и нумерация линий (клеммники)</h3>
+        <div id="wb-cable-table" style="max-height:260px;overflow-y:auto;"></div>
+      </div>
+
+      <div class="card">
+        <h3>Спецификация оборудования (Wiren Board + Автоматика + БП)</h3>
+        <div id="wb-spec-table"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+function setWbPreset(mode) {
+  if (mode === 'flat2') {
+    document.getElementById('wb-title').value = 'ЩУД-1 Квартира (2-комн.)';
+    document.getElementById('wb-phases').value = '1';
+    document.getElementById('wb-main').value = 'C40';
+    document.getElementById('wb-row').value = '18';
+    document.getElementById('wb-light-onoff').value = 8;
+    document.getElementById('wb-light-dim').value = 1;
+    document.getElementById('wb-led-grp').value = 4;
+    document.getElementById('wb-led-m').value = 18;
+    document.getElementById('wb-btn-cnt').value = 12;
+    document.getElementById('wb-sw-cnt').value = 0;
+    document.getElementById('wb-soc-off').value = 4;
+    document.getElementById('wb-soc-keep').value = 2;
+    document.getElementById('wb-wet-cnt').value = 2;
+    document.getElementById('wb-pwr-cnt').value = 1;
+    document.getElementById('wb-heat-cnt').value = 2;
+    document.getElementById('wb-curt-cnt').value = 1;
+    document.getElementById('wb-ac-cnt').value = 1;
+    document.getElementById('wb-leak-cnt').value = 1;
+  } else {
+    document.getElementById('wb-title').value = 'ЩУД-1 Дом / 3-комн. (380В)';
+    document.getElementById('wb-phases').value = '3';
+    document.getElementById('wb-main').value = 'C40';
+    document.getElementById('wb-row').value = '24';
+    document.getElementById('wb-light-onoff').value = 12;
+    document.getElementById('wb-light-dim').value = 2;
+    document.getElementById('wb-led-grp').value = 6;
+    document.getElementById('wb-led-m').value = 36;
+    document.getElementById('wb-btn-cnt').value = 18;
+    document.getElementById('wb-sw-cnt').value = 0;
+    document.getElementById('wb-soc-off').value = 6;
+    document.getElementById('wb-soc-keep').value = 3;
+    document.getElementById('wb-wet-cnt').value = 3;
+    document.getElementById('wb-pwr-cnt').value = 1;
+    document.getElementById('wb-heat-cnt').value = 3;
+    document.getElementById('wb-curt-cnt').value = 2;
+    document.getElementById('wb-ac-cnt').value = 2;
+    document.getElementById('wb-leak-cnt').value = 2;
+  }
+  calcWbShield();
+}
+
+function buildWbProject() {
+  const g = id => Number(document.getElementById(id)?.value || 0);
+  const chk = id => !!document.getElementById(id)?.checked;
+
+  const phases = g('wb-phases') || 3;
+  const mainNom = document.getElementById('wb-main').value;
+  const hasUps = chk('wb-ups');
+  const hasZigbee = chk('wb-zigbee');
+  const hasMaster = chk('wb-master');
+
+  const lightOnOff = g('wb-light-onoff');
+  const lightDim = g('wb-light-dim');
+  const ledGrp = g('wb-led-grp');
+  const ledMeters = g('wb-led-m');
+  const ledWm = g('wb-led-wm') || 14.4;
+  const ledType = document.getElementById('wb-led-type').value;
+
+  const btnCnt = g('wb-btn-cnt');
+  const swCnt = g('wb-sw-cnt');
+  const socOff = g('wb-soc-off');
+  const socKeep = g('wb-soc-keep');
+  const wetCnt = g('wb-wet-cnt');
+  const pwrCnt = g('wb-pwr-cnt');
+
+  const heatCnt = g('wb-heat-cnt');
+  const curtCnt = g('wb-curt-cnt');
+  const acCnt = g('wb-ac-cnt');
+  const leakCnt = g('wb-leak-cnt');
+
+  const mods = [];
+  const cables = [];
+  let lineNum = 1;
+  const addLine = (cat, name, cable, dest, clamp) => {
+    cables.push({ num: `L-${String(lineNum++).padStart(2, '0')}`, cat, name, cable, dest, clamp });
+  };
+
+  // 1. Ввод, реле напряжения и кросс-модуль
+  mods.push({ label: 'Ввод', nom: mainNom, mods: phases === 3 ? 3 : 2, cls: 'main', brand: 'АВТ', spec: `Автомат вводной ${phases === 3 ? '3P' : '2P'} ${mainNom}` });
+  if (phases === 3) {
+    ['L1', 'L2', 'L3'].forEach(ph => mods.push({ label: `Реле ${ph}`, nom: '63А', mods: 2, cls: '', brand: 'РН', spec: 'Реле напряжения 63А (2 мод.)' }));
+    mods.push({ label: 'Кросс-мод', nom: '4×7', mods: 4, cls: '', brand: 'КМ', spec: 'Кросс-модуль 4×7 (4 мод.)' });
+  } else {
+    mods.push({ label: 'Реле напр.', nom: '63А', mods: 2, cls: '', brand: 'РН', spec: 'Реле напряжения 63А (2 мод.)' });
+    mods.push({ label: 'Кросс-мод', nom: '2×7', mods: 2, cls: '', brand: 'КМ', spec: 'Кросс-модуль 2×7 (2 мод.)' });
+  }
+
+  // 2. Контроллер Wiren Board и ИБП
+  mods.push({ label: 'Контроллер', nom: hasZigbee ? 'WB8+ZB' : 'WB 8', mods: 9, cls: 'wb', brand: 'WB', spec: hasZigbee ? 'Контроллер Wiren Board 8 (с модулем Zigbee)' : 'Контроллер Wiren Board 8' });
+  if (hasUps) {
+    mods.push({ label: 'ИБП + АКБ', nom: 'WBMZ4', mods: 3, cls: 'wb', brand: 'WB', spec: 'Модуль резервного питания WBMZ4-BATTERY' });
+  }
+  mods.push({ label: 'БП логики', nom: '24V 60W', mods: 3, cls: 'psu', brand: 'PSU', spec: 'Блок питания DIN 24В 60Вт (питание контроллера и модулей WB)' });
+  mods.push({ label: 'Авт. WB', nom: 'C10', mods: 1, cls: '', brand: 'АВТ', spec: 'Автомат 1P C10 (защита контроллера и БП)' });
+
+  // 3. Свет 230В (релейные модули WB-MR6C / WB-MR3LV)
+  const totalRelayCh = lightOnOff + heatCnt;
+  const mr6Cnt = Math.floor(totalRelayCh / 6);
+  const mrRem = totalRelayCh % 6;
+  const mr3Cnt = mrRem > 0 && mrRem <= 3 ? 1 : 0;
+  const extraMr6 = mrRem > 3 ? 1 : 0;
+  const finalMr6 = mr6Cnt + extraMr6;
+
+  if (finalMr6 + mr3Cnt > 0) {
+    mods.push({ label: 'УЗО Свет', nom: '25А 30мА', mods: 2, cls: '', brand: 'УЗО', spec: 'УЗО 2P 25А 30мА (освещение и автоматика)' });
+    mods.push({ label: 'Авт. Свет', nom: 'B10', mods: 1, cls: '', brand: 'АВТ', spec: 'Автомат 1P B10 (линии освещения)' });
+  }
+  for (let i = 1; i <= finalMr6; i++) {
+    mods.push({ label: `Свет/Т.пол ${i}`, nom: 'MR6C v.2', mods: 4, cls: 'wb', brand: 'WB', spec: 'Модуль реле 6-канальный WB-MR6C v.2' });
+  }
+  for (let i = 1; i <= mr3Cnt; i++) {
+    mods.push({ label: `Свет мал. ${i}`, nom: 'MR3LV/S', mods: 3, cls: 'wb', brand: 'WB', spec: 'Модуль реле 3-канальный WB-MR3LV/S' });
+  }
+
+  for (let i = 1; i <= lightOnOff; i++) addLine('Свет 230В', `Группа освещения №${i}`, 'ВВГнг-LS 3×1.5', 'WB-MR6C / MR3', `X1:${i}`);
+  for (let i = 1; i <= heatCnt; i++) {
+    addLine('Отопление', `Тёплый пол / привод №${i}`, 'ВВГнг-LS 3×1.5', 'WB-MR6C', `X2:${i}`);
+    addLine('Датчик T°', `Датчик пола №${i} (1-Wire/NTC)`, 'МКЭШ / КСПВ 3×0.5', 'WB-M1W2 / WB', `X2-S:${i}`);
+  }
+
+  // 4. Диммируемые лампы 230В (WB-MDM3)
+  const mdmCnt = Math.ceil(lightDim / 3);
+  for (let i = 1; i <= mdmCnt; i++) {
+    mods.push({ label: `Диммер ${i}`, nom: 'MDM3', mods: 4, cls: 'wb', brand: 'WB', spec: 'Диммер 230В 3-канальный WB-MDM3' });
+  }
+  for (let i = 1; i <= lightDim; i++) addLine('Диммер 230В', `Диммируемый свет №${i}`, 'ВВГнг-LS 3×1.5', 'WB-MDM3', `X3:${i}`);
+
+  // 5. Светодиодные ленты 24В (WB-LED + БП Mean Well)
+  const ledTotalW = ledMeters * ledWm;
+  const ledTotalA = ledTotalW / 24;
+  const chPerGrp = ledType === 'rgbw' ? 4 : (ledType === 'cct' ? 2 : 1);
+  const minChByGrp = ledGrp * chPerGrp;
+  const minChByAmp = Math.ceil(ledTotalA / 4.5); // не более 4.5А на канал при макс 5А
+  const totalLedCh = Math.max(minChByGrp, minChByAmp);
+  const wbLedCnt = Math.max(ledGrp > 0 ? 1 : 0, Math.ceil(totalLedCh / 4), Math.ceil(ledTotalA / 15));
+
+  if (wbLedCnt > 0) {
+    const psuW = Math.ceil((ledTotalW * 1.25) / 150) * 150 || 150;
+    const psuCnt = Math.max(1, Math.ceil((ledTotalW * 1.25) / 150));
+    mods.push({ label: 'Авт. LED', nom: 'C16', mods: 1, cls: '', brand: 'АВТ', spec: 'Автомат 1P C16 (питание БП светодиодных лент)' });
+    for (let i = 1; i <= psuCnt; i++) {
+      mods.push({ label: `БП LED ${i}`, nom: '24V 150W', mods: 6, cls: 'psu', brand: 'PSU', spec: 'Блок питания DIN 24В 150Вт (Mean Well HDR-150-24)' });
+    }
+    for (let i = 1; i <= wbLedCnt; i++) {
+      mods.push({ label: `LED-дим. ${i}`, nom: 'WB-LED', mods: 4, cls: 'wb', brand: 'WB', spec: 'LED-диммер 4-канальный WB-LED (24В)' });
+    }
+    for (let i = 1; i <= ledGrp; i++) {
+      const cType = ledType === 'rgbw' ? 'МКЭШ 5×1.5' : (ledType === 'cct' ? 'МКЭШ 3×1.5' : 'ШВВП / МКЭШ 2×1.5');
+      addLine('LED 24В', `Светодиодная лента №${i} (${ledType.toUpperCase()})`, cType, 'WB-LED', `X4:${i}`);
+    }
+  }
+  // 6. Входы выключателей (с учётом встроенных входов модулей света + WB-MCM8)
+  const totalInputs = btnCnt + swCnt + (hasMaster ? 1 : 0);
+  const builtInInputs = (finalMr6 * 6) + (mr3Cnt * 3) + (mdmCnt * 3) + (wbLedCnt * 4);
+  const freeBuiltIn = Math.floor(builtInInputs * 0.75); // оставляем 25% запаса на перекрёстные сцены
+  const extraInputs = Math.max(0, totalInputs - freeBuiltIn);
+  const mcm8Cnt = Math.ceil(extraInputs / 8);
+
+  for (let i = 1; i <= mcm8Cnt; i++) {
+    mods.push({ label: `Входы ${i}`, nom: 'MCM8', mods: 3, cls: 'wb', brand: 'WB', spec: 'Модуль дискретных входов 8-кан. WB-MCM8' });
+  }
+  if (hasMaster) addLine('Управление', 'Мастер-кнопка «Выключить всё» у входа', 'UTP Cat5e / КСПВ 4×0.5', 'WB-MCM8 / WB', 'X5:M1');
+  if (totalInputs > 0) {
+    addLine('Выключатели', `Линии выключателей (${btnCnt} кноп. / ${swCnt} обычн.)`, 'UTP Cat5e / КСПВ 4×0.5', 'Входы модулей WB', `X5:1..${totalInputs}`);
+  }
+
+  // 7. Протечки воды, шторы и кондиционеры
+  if (leakCnt > 0) {
+    mods.push({ label: 'Протечка', nom: 'MWAC', mods: 3, cls: 'wb', brand: 'WB', spec: 'Модуль защиты от протечек WB-MWAC' });
+    for (let i = 1; i <= leakCnt; i++) {
+      addLine('Протечка', `Кран с электроприводом №${i} (12/24В)`, 'ШВВП 3×0.75', 'WB-MWAC', `X6:${i}`);
+      addLine('Датчик воды', `Датчик протечки №${i}`, 'КСПВ 4×0.5', 'WB-MWAC', `X6-S:${i}`);
+    }
+  }
+  if (curtCnt > 0) {
+    const curtMr3 = Math.ceil(curtCnt / 1.5); // 2 канала на 1 карниз (откр/закр)
+    for (let i = 1; i <= curtMr3; i++) {
+      mods.push({ label: `Шторы ${i}`, nom: 'MR3LV/S', mods: 3, cls: 'wb', brand: 'WB', spec: 'Модуль реле WB-MR3LV/S (управление карнизами)' });
+    }
+    for (let i = 1; i <= curtCnt; i++) addLine('Шторы', `Электрокарниз штор №${i}`, 'ВВГнг 3×1.5 + UTP', 'WB-MR3LV/S', `X7:${i}`);
+  }
+  if (acCnt > 0) {
+    mods.push({ label: 'Климат RS485', nom: 'WB-AIR', mods: 2, cls: 'wb', brand: 'WB', spec: `Шлюз кондиционеров Modbus / ИК (${acCnt} шт.)` });
+    for (let i = 1; i <= acCnt; i++) addLine('Климат', `Шина управления кондиционером №${i}`, 'UTP Cat5e (RS-485)', 'Шлюз WB / Внутр. блок', `X8:${i}`);
+  }
+
+  // 8. Силовые группы и розетки
+  if (socOff > 0) {
+    mods.push({ label: 'УЗО Розет.', nom: '40А 30мА', mods: 2, cls: '', brand: 'УЗО', spec: 'УЗО 2P 40А 30мА (розеточные группы)' });
+    if (hasMaster) {
+      mods.push({ label: 'Контактор', nom: '40А 2NO', mods: 2, cls: '', brand: 'КМ', spec: 'Контактор модульный 40А (отключение розеток мастер-кнопкой)' });
+    }
+    for (let i = 1; i <= socOff; i++) {
+      mods.push({ label: `Розетки ${i}`, nom: 'C16', mods: 1, cls: '', brand: 'АВТ', spec: 'Автомат 1P C16 (розеточная группа)' });
+      addLine('Розетки', `Розеточная группа №${i} (отключаемая)`, 'ВВГнг-LS 3×2.5', 'Автомат C16 / Клемма', `X9:${i}`);
+    }
+  }
+
+  for (let i = 1; i <= socKeep; i++) {
+    mods.push({ label: `Неоткл. ${i}`, nom: 'C16', mods: 1, cls: '', brand: 'АВТ', spec: 'Автомат 1P C16 (неотключаемая линия)' });
+    addLine('Неоткл. сеть', `Неотключаемая линия №${i} (холод./роутер/сервер)`, 'ВВГнг-LS 3×2.5', 'Автомат C16', `X10:${i}`);
+  }
+
+  for (let i = 1; i <= wetCnt; i++) {
+    mods.push({ label: `Мокрая ${i}`, nom: 'C16 10мА', mods: 2, cls: '', brand: 'ДИФ', spec: 'Дифавтомат 2P C16 10мА (тип A, санузел/кухня)' });
+    addLine('Мокрая зона', `Линия мокрой зоны №${i} (санузел/стиралка/бойлер)`, 'ВВГнг-LS 3×2.5', 'Дифавтомат C16 10мА', `X11:${i}`);
+  }
+
+  for (let i = 1; i <= pwrCnt; i++) {
+    const is3p = phases === 3;
+    mods.push({ label: `Силовая ${i}`, nom: is3p ? '3P C16' : 'C32', mods: is3p ? 3 : 1, cls: '', brand: 'АВТ', spec: is3p ? 'Автомат 3P C16 (варочная панель / котёл)' : 'Автомат 1P C32 (варочная панель)' });
+    addLine('Силовая', `Силовая линия №${i} (варочная панель / котёл)`, is3p ? 'ВВГнг-LS 5×2.5' : 'ВВГнг-LS 3×6', 'Силовой автомат', `X12:${i}`);
+  }
+
+  // 9. Клеммные блоки на DIN-рейку
+  const termMods = Math.max(4, Math.ceil(cables.length / 2));
+  mods.push({ label: `Клеммы X1..`, nom: `${cables.length} лин.`, mods: termMods, cls: 'term', brand: 'КЛМ', spec: `Клеммы на DIN-рейку 3-уровневые (${cables.length} шт. + торцевые заглушки)` });
+
+  return { mods, cables, ledTotalW };
+}
+
+function calcWbShield() {
+  const { mods, cables, ledTotalW } = buildWbProject();
+  const rowCap = Number(document.getElementById('wb-row').value) || 24;
+  const totalMods = mods.reduce((s, m) => s + m.mods, 0);
+
+  const rails = [[]];
+  let used = 0;
+  mods.forEach(m => {
+    if (used + m.mods > rowCap) { rails.push([]); used = 0; }
+    rails[rails.length - 1].push(m);
+    used += m.mods;
+  });
+
+  const stdSizes = [36, 54, 72, 96, 120, 144, 168, 192, 216, 240];
+  const minNeed = Math.max(totalMods + 4, rails.length * rowCap);
+  const boxSize = stdSizes.find(s => s >= minNeed) || (rails.length * rowCap);
+
+  document.getElementById('wb-vis-title').textContent = document.getElementById('wb-title').value || 'Щит Wiren Board';
+  document.getElementById('wb-vis-meta').textContent = `Аппаратов и клемм: ${totalMods} мод. · Корпус щита: ${boxSize} модулей (${rails.length} ряд. по ${rowCap} мод.)`;
+  document.getElementById('wb-stats-pill').textContent = `Линий в журнале: ${cables.length} · Нагрузка LED: ${Math.round(ledTotalW)} Вт`;
+
+  const unitW = 30;
+  document.getElementById('wb-canvas').innerHTML = rails.map((rMods, rIdx) => {
+    const rUsed = rMods.reduce((s, m) => s + m.mods, 0);
+    const free = Math.max(0, rowCap - rUsed);
+    const mHtml = rMods.map(m => {
+      const w = m.mods * unitW + (m.mods - 1) * 2;
+      const screws = Array.from({ length: Math.min(m.mods, 6) }).map(() => '<span class="screw"></span>').join('');
+      return `<div style="width:${w}px;flex-shrink:0;">
+        <div class="mod-unit ${m.cls}" style="width:100%;">
+          <div class="mod-screws">${screws}</div>
+          <div class="mod-brand">${m.brand}</div>
+          <div class="mod-nom">${m.nom}</div>
+          <div class="mod-lever ${m.cls}"></div>
+          <div class="mod-screws">${screws}</div>
+        </div>
+        <div class="mod-tag" title="${m.label}">${m.label}</div>
+      </div>`;
+    }).join('');
+    const eHtml = Array.from({ length: free }).map(() => `<div class="empty-slot" style="width:${unitW}px;"></div>`).join('');
+    return `<div style="font-size:11px;font-weight:700;color:#334155;margin-bottom:4px;">DIN-рейка №${rIdx + 1} (${rUsed} / ${rowCap} мод.)</div>
+      <div class="rail-wrap"><div class="rail-bar"></div><div class="rail-mods">${mHtml}${eHtml}</div></div>`;
+  }).join('');
+
+  document.getElementById('wb-cable-table').innerHTML = `<table>
+    <thead><tr><th style="width:55px;">Линия</th><th>Категория</th><th>Потребитель / описание</th><th>Марка кабеля</th><th>Куда приходит</th><th style="width:65px;">Клемма</th></tr></thead>
+    <tbody>${cables.map(c => `<tr><td><strong>${c.num}</strong></td><td>${c.cat}</td><td>${c.name}</td><td>${c.cable}</td><td>${c.dest}</td><td><strong>${c.clamp}</strong></td></tr>`).join('')}</tbody>
+  </table>`;
+
+  const specMap = {};
+  specMap[`Корпус щита на ${boxSize} модулей (с запасом под шину RS-485 и гребёнки)`] = 1;
+  mods.forEach(m => { specMap[m.spec] = (specMap[m.spec] || 0) + 1; });
+  document.getElementById('wb-spec-table').innerHTML = `<table>
+    <thead><tr><th style="width:36px;">№</th><th>Наименование оборудования</th><th style="width:80px;">Кол-во</th></tr></thead>
+    <tbody>${Object.entries(specMap).map(([k, v], i) => `<tr><td>${i + 1}</td><td>${k}</td><td><strong>${v} шт.</strong></td></tr>`).join('')}</tbody>
+  </table>`;
+}
+
+function exportWbPDF() {
+  if (typeof html2pdf === 'undefined') return alert('Для PDF откройте страницу с подключением к интернету');
+  html2pdf().from(document.getElementById('wb-pdf-area')).set({ margin: 6, filename: 'Щит_Wiren_Board.pdf', html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' } }).save();
+}
+
+calcWbShield();
+</script>
+</body>
+</html>

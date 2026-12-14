@@ -1217,6 +1217,14 @@ function renameStageModal(sid) {
     <div class="row"><button onclick="saveStageName(${sid})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-dark">Отмена</button></div>
     ${canDel ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delStage(${sid})" class="btn-red" style="width:100%;">🗑️ Удалить этап целиком</button></div>` : ''}`);
 }
+async function saveStageName(sid) {
+  const inp = document.getElementById('ed-stage-name') || document.getElementById('rn-stage-name') || document.querySelector('#modal-body input[type="text"], #modal-body input:not([type])');
+  const name = (inp?.value || '').trim();
+  if (!name) return alert('Укажите название этапа');
+  await api(`object_stages?id=eq.${sid}`, 'PATCH', { name });
+  closeModal();
+  await refresh();
+}
 
 function onCopyTargetObjChange() {
   const oid = Number(document.getElementById('cp-target-obj')?.value || 0);

@@ -40,7 +40,7 @@ function showToolTab(t) {
     document.getElementById('nt-' + x)?.classList.toggle('active', x === t);
   });
   stopCam();
-  ();
+  renderToolsMod();
 }
 let openLogMonths = {};
 let logMonthLimits = {};

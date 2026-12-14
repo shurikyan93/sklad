@@ -394,28 +394,116 @@ async function toggleFeature(key, val) {
   await saveFeatures(cfg);
 }
 
+function getCompanyProfile() {
+  try {
+    return {
+      enabled: true,
+      name: '',
+      phone: '',
+      address: '',
+      logo: '',
+      ...JSON.parse(localStorage.getItem('portal_company_profile') || '{}')
+    };
+  } catch (e) {
+    return { enabled: true, name: '', phone: '', address: '', logo: '' };
+  }
+}
+
+function saveCompanyProfileData() {
+  const prev = getCompanyProfile();
+  const next = {
+    enabled: !!document.getElementById('cmp-pdf-en')?.checked,
+    name: (document.getElementById('cmp-name')?.value || '').trim(),
+    phone: (document.getElementById('cmp-phone')?.value || '').trim(),
+    address: (document.getElementById('cmp-addr')?.value || '').trim(),
+    logo: prev.logo || ''
+  };
+  localStorage.setItem('portal_company_profile', JSON.stringify(next));
+}
+
+function onCompanyLogoUpload(inp) {
+  const file = inp?.files?.[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const scale = Math.min(1, 260 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * scale);
+    c.height = Math.round(img.height * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const dataUrl = c.toDataURL('image/png');
+    const cur = getCompanyProfile();
+    cur.logo = dataUrl;
+    localStorage.setItem('portal_company_profile', JSON.stringify(cur));
+    openFeaturesModal();
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+function removeCompanyLogo() {
+  const cur = getCompanyProfile();
+  cur.logo = '';
+  localStorage.setItem('portal_company_profile', JSON.stringify(cur));
+  openFeaturesModal();
+}
+
+function buildPdfCompanyHeader() {
+  const c = getCompanyProfile();
+  if (!c.enabled || (!c.name && !c.phone && !c.address && !c.logo)) return '';
+  const logoHtml = c.logo ? `<img src="${c.logo}" style="max-height:54px;max-width:160px;object-fit:contain;display:block;">` : '';
+  const infoHtml = `
+    <div style="text-align:${c.logo ? 'right' : 'left'};font-size:11px;line-height:1.4;color:#334155;">
+      ${c.name ? `<div style="font-size:14px;font-weight:700;color:#0f172a;">${c.name}</div>` : ''}
+      ${c.phone ? `<div>Тел.: <strong>${c.phone}</strong></div>` : ''}
+      ${c.address ? `<div>${c.address}</div>` : ''}
+    </div>`;
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:10px;margin-bottom:12px;border-bottom:2px solid #0f172a;">
+    ${logoHtml ? `<div>${logoHtml}</div>` : ''}
+    <div style="flex:1;">${infoHtml}</div>
+  </div>`;
+}
+
 function openFeaturesModal() {
   const f = getFeatures();
+  const c = getCompanyProfile();
   const finChecked = !!(f.kpi || f.overhead || f.reports);
   const row = (key, title, desc, checked) => `<label class="list-row" style="cursor:pointer;gap:10px;padding:9px 2px;">
     <div style="flex:1;min-width:0;"><strong>${title}</strong><br><small style="color:#64748b;">${desc}</small></div>
     <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleFeature('${key}', this.checked)" style="width:20px;height:20px;margin:0;accent-color:#059669;">
   </label>`;
 
-  openModal(`<h3>⚙️ Настройка разделов</h3>
+  openModal(`<h3>⚙️ Настройки приложения</h3>
     <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Оставьте только нужные модули — лишнее скроется в меню:</p>
     <div class="row" style="margin-bottom:8px;">
       <button type="button" onclick="setFeaturePreset(false)" class="btn-sm btn-green" style="flex:1;">Работаю один</button>
       <button type="button" onclick="setFeaturePreset(true)" class="btn-sm btn-dark" style="flex:1;">Полный режим</button>
     </div>
-    <div style="border-top:1px solid #e2e8f0;margin-bottom:8px;">
+    <div style="border-top:1px solid #e2e8f0;margin-bottom:10px;">
       ${row('tools', 'Склад и инструмент', 'Учёт остатков, инструмента и QR-сканер', f.tools)}
       ${row('salary', 'Бригада, табель и ЗП', 'Сотрудники, смены, чеки и выплаты', f.salary)}
       ${row('price', 'Прайс-лист работ', 'Справочник расценок для сметы', f.price)}
       ${row('finance_all', 'Финансы, накладные и отчёты', 'Накладные расходы и сводная аналитика', finChecked)}
       ${row('bonus_reserve', 'Резерв премии в отчётах', 'Сравнение сметной ЗП с выплаченными окладами', !!f.bonus_reserve)}
     </div>
-    <button type="button" onclick="closeModal()" class="btn-dark">Готово</button>`);
+
+    <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:10px;margin-bottom:10px;">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <strong style="font-size:13px;color:#0f172a;">🏢 Шапка компании в PDF (КП и Отчёты)</strong>
+        <input type="checkbox" id="cmp-pdf-en" ${c.enabled ? 'checked' : ''} onchange="saveCompanyProfileData()" style="width:18px;height:18px;margin:0;accent-color:#059669;">
+      </div>
+      <input id="cmp-name" value="${String(c.name || '').replace(/"/g, '&quot;')}" oninput="saveCompanyProfileData()" placeholder="Название компании или ИП" style="margin:4px 0;">
+      <div class="row" style="gap:6px;margin:4px 0;">
+        <input id="cmp-phone" value="${String(c.phone || '').replace(/"/g, '&quot;')}" oninput="saveCompanyProfileData()" placeholder="Телефон" style="margin:0;flex:1;">
+        <input id="cmp-addr" value="${String(c.address || '').replace(/"/g, '&quot;')}" oninput="saveCompanyProfileData()" placeholder="Город / Адрес / Сайт" style="margin:0;flex:1.2;">
+      </div>
+      <div class="row" style="gap:6px;margin-top:6px;align-items:center;">
+        ${c.logo ? `<img src="${c.logo}" style="height:34px;max-width:90px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;background:#fff;padding:2px;">` : ''}
+        <label class="btn-sm btn-dark" style="cursor:pointer;margin:0;flex:1;text-align:center;">${c.logo ? 'Заменить логотип' : 'Загрузить логотип'}<input type="file" accept="image/*" class="hidden" onchange="onCompanyLogoUpload(this)"></label>
+        ${c.logo ? `<button type="button" onclick="removeCompanyLogo()" class="btn-sm btn-red" style="width:auto;margin:0;padding:7px 10px;">✕</button>` : ''}
+      </div>
+    </div>
+
+    <button type="button" onclick="saveCompanyProfileData();closeModal()" class="btn-dark">Готово</button>`);
 }
 
 function editHubPlanModal() {

@@ -143,7 +143,7 @@ function unifyUiIcons(root) {
     }
   });
 
-  scope.querySelectorAll('.badge, h2, h3, h4, div, [id$="-hdr"] div:first-child > div:first-child, small, div[onclick*="toggleLogMonth"] strong, div[onclick*="toggleOhMonth"] strong').forEach(el => {
+   scope.querySelectorAll('.badge, h2, h3, h4, strong, div, [id$="-hdr"] div:first-child > div:first-child, small, div[onclick*="toggleLogMonth"] strong, div[onclick*="toggleOhMonth"] strong').forEach(el => {
     if (el.dataset.svgTextDone || el.querySelector('svg')) return;
     const firstNode = el.firstChild;
     if (!firstNode || firstNode.nodeType !== Node.TEXT_NODE) return;
@@ -152,7 +152,7 @@ function unifyUiIcons(root) {
     for (const k of sortedKeys) {
       const cleanK = k.replace(/\uFE0F/g, '');
       if (trimmed.startsWith(cleanK)) {
-        const size = el.classList.contains('badge') ? 12 : (el.tagName === 'SMALL' || el.tagName === 'DIV' ? 14 : 17);
+        const size = el.classList.contains('badge') ? 12 : (el.tagName === 'SMALL' || el.tagName === 'DIV' || el.tagName === 'STRONG' ? 14 : 17);
         const span = document.createElement('span');
         span.innerHTML = svgBox(UI_SVG_PATHS[k], size);
         span.style.cssText = 'display:inline-flex;align-items:center;vertical-align:-2px;margin-right:5px;';

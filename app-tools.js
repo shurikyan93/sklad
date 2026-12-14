@@ -456,12 +456,14 @@ async function addTool() {
   if (!name) return alert('Введите название');
   const btn = document.getElementById('btn-add-tool');
   if (btn) btn.textContent = 'Сохранение...';
+  const purchaseDate = document.getElementById('t-date').value || new Date().toISOString().slice(0, 10);
+  const priceVal = document.getElementById('t-cost').value ? Number(document.getElementById('t-cost').value) : 0;
   const photo_url = await uploadToolPhoto(['t-cam', 't-photo']);
   const created = await api('tools', 'POST', {
     name,
     serial_number: document.getElementById('t-sn').value.trim(),
-    purchase_date: document.getElementById('t-date').value || null,
-    price: document.getElementById('t-cost').value ? Number(document.getElementById('t-cost').value) : null,
+    purchase_date: purchaseDate || null,
+    price: priceVal > 0 ? priceVal : null,
     photo_url, status: 'stock', object_id: 1
   });
   const item = Array.isArray(created) ? created.at(0) : created;
@@ -469,6 +471,13 @@ async function addTool() {
     const inv = invRaw || String(item.id).padStart(3, '0');
     await api('tools?id=eq.' + item.id, 'PATCH', { inv_number: inv });
     await api('logs', 'POST', { tool_id: item.id, employee_id: user.id, action: 'Поступил на склад', object_id: 1, created_at: new Date().toISOString() });
+    if (priceVal > 0) {
+      await api('overhead_expenses', 'POST', {
+        title: `Покупка инструмента: ${name} (#${inv})`,
+        amount: priceVal,
+        expense_date: purchaseDate
+      });
+    }
   }
   closeModal(); await refresh();
 }

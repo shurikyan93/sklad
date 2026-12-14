@@ -471,28 +471,17 @@ function openAddToolModal() {
 
 async function syncToolOverhead(oldInv, newInv, name, priceVal, purchaseDate) {
   const existingOh = (overheads || []).find(o => {
-    const txt = String(o.name || o.title || o.comment || o.description || '');
+    const txt = String(o.comment || o.name || o.title || '');
     return txt.startsWith('Покупка инструмента:') && (txt.includes(`(#${oldInv})`) || txt.includes(`(#${newInv})`));
   });
-  const ohTitle = `Покупка инструмента: ${name} (#${newInv})`;
-
-  const sendOh = async (method, path, amount, date) => {
-    const fields = ['name', 'comment', 'description', 'title'];
-    for (const f of fields) {
-      try {
-        await api(path, method, { [f]: ohTitle, amount, expense_date: date });
-        return;
-      } catch (e) {
-        if (!String(e.message).includes('PGRST204')) throw e;
-      }
-    }
-  };
+  const ohText = `Покупка инструмента: ${name} (#${newInv})`;
 
   if (priceVal > 0) {
+    const payload = { category: 'Инструмент', comment: ohText, amount: priceVal, expense_date: purchaseDate };
     if (existingOh) {
-      await sendOh('PATCH', 'overhead_expenses?id=eq.' + existingOh.id, priceVal, purchaseDate);
+      await api('overhead_expenses?id=eq.' + existingOh.id, 'PATCH', payload);
     } else {
-      await sendOh('POST', 'overhead_expenses', priceVal, purchaseDate);
+      await api('overhead_expenses', 'POST', payload);
     }
   } else if (existingOh) {
     await api('overhead_expenses?id=eq.' + existingOh.id, 'DELETE').catch(() => {});

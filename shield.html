@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Конфигуратор электрощита</title>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding: 12px; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .hdr { background: linear-gradient(135deg, #0f172a, #1e293b); color: #fff; padding: 14px 18px; border-radius: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .hdr h1 { margin: 0; font-size: 19px; }
+    .hdr small { color: #94a3b8; font-size: 12px; display: block; margin-top: 2px; }
+    .grid { display: grid; grid-template-columns: 360px 1fr; gap: 12px; align-items: start; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px; box-shadow: 0 4px 16px rgba(15, 23, 42, .04); margin-bottom: 12px; }
+    .card h3 { margin: 0 0 10px; font-size: 15px; color: #0f172a; }
+    label { font-size: 11px; color: #64748b; display: block; margin-bottom: 3px; font-weight: 600; }
+    input, select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13px; background: #fff; margin-bottom: 8px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    button { border: none; border-radius: 10px; padding: 9px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-blue { background: #2563eb; color: #fff; }
+    .btn-green { background: #059669; color: #fff; }
+    .btn-dark { background: #334155; color: #fff; }
+    .btn-red { background: #fee2e2; color: #b91c1c; padding: 4px 8px; font-size: 12px; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .tabs { display: flex; gap: 4px; margin-bottom: 10px; background: #f1f5f9; padding: 4px; border-radius: 10px; }
+    .tab { flex: 1; background: transparent; color: #475569; padding: 6px; font-size: 12px; border-radius: 8px; }
+    .tab.active { background: #fff; color: #0f172a; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    .item-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 6px; font-size: 12px; background: #f8fafc; }
+    .badge { padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+    .b-l1 { background: #fef3c7; color: #92400e; }
+    .b-l2 { background: #dcfce7; color: #166534; }
+    .b-l3 { background: #fee2e2; color: #991b1b; }
+    .shield-box { background: #e2e8f0; border: 3px solid #475569; border-radius: 14px; padding: 12px; overflow-x: auto; }
+    .rail-wrap { background: #cbd5e1; border: 1px solid #94a3b8; border-radius: 8px; padding: 10px 8px 8px; margin-bottom: 10px; position: relative; }
+    .rail-bar { position: absolute; left: 6px; right: 6px; top: 58px; height: 22px; background: linear-gradient(180deg, #94a3b8, #e2e8f0, #64748b); border-top: 2px solid #475569; border-bottom: 2px solid #475569; z-index: 1; }
+    .rail-mods { display: flex; gap: 2px; position: relative; z-index: 2; align-items: flex-start; min-height: 136px; }
+    .mod-unit { background: #fff; border: 1.5px solid #334155; border-radius: 4px; height: 110px; display: flex; flex-direction: column; justify-content: space-between; padding: 4px 2px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,.12); }
+    .mod-screws { display: flex; justify-content: space-around; }
+    .screw { width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; border: 1px solid #475569; }
+    .mod-brand { font-size: 7px; font-weight: 800; color: #64748b; }
+    .mod-nom { font-size: 9px; font-weight: 800; color: #0f172a; line-height: 1.1; }
+    .mod-lever { height: 14px; margin: 2px 4px; border-radius: 2px; background: #1e293b; border: 1px solid #0f172a; }
+    .mod-lever.rcd { background: #2563eb; }
+    .mod-lever.relay { background: #059669; }
+    .mod-lever.main { background: #dc2626; }
+    .mod-tag { margin-top: 4px; background: #fff; border: 1px solid #94a3b8; border-radius: 3px; padding: 2px; font-size: 8px; font-weight: 700; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .empty-slot { height: 110px; border: 1px dashed #94a3b8; border-radius: 4px; background: rgba(255,255,255,.35); flex-shrink: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+    th { background: #f8fafc; font-weight: 700; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>⚡ Конфигуратор электрощита</h1>
+      <small>Автоматическая компоновка DIN-реек, маркировка и спецификация</small>
+    </div>
+    <div class="row">
+      <button class="btn-dark btn-sm" onclick="loadPreset('1ph')">Шаблон: 1-комн. (1 фаза)</button>
+      <button class="btn-dark btn-sm" onclick="loadPreset('3ph')">Шаблон: 3-комн. (3 фазы)</button>
+      <button class="btn-green btn-sm" onclick="exportShieldPDF()">📄 Скачать PDF</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h3>1. Параметры ввода и щита</h3>
+        <div class="row">
+          <div style="flex:1;">
+            <label>Название щита / объекта</label>
+            <input id="sh-title" value="ЩР-1 Квартира" oninput="renderAll()">
+          </div>
+          <div style="width:120px;">
+            <label>Сеть (фазы)</label>
+            <select id="sh-phases" onchange="renderAll()">
+              <option value="1">1 фаза (220В)</option>
+              <option value="3" selected>3 фазы (380В)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div style="flex:1;">
+            <label>Вводной автомат</label>
+            <select id="sh-main" onchange="renderAll()">
+              <option value="C25">25 А (до 5.5 / 16.5 кВт)</option>
+              <option value="C32">32 А (до 7 / 21 кВт)</option>
+              <option value="C40" selected>40 А (до 8.8 / 26 кВт)</option>
+              <option value="C50">50 А (до 11 / 33 кВт)</option>
+              <option value="C63">63 А (до 13.8 / 41 кВт)</option>
+            </select>
+          </div>
+          <div style="flex:1;">
+            <label>Модулей в 1 ряду</label>
+            <select id="sh-row-mods" onchange="renderAll()">
+              <option value="12">12 модулей</option>
+              <option value="18" selected>18 модулей</option>
+              <option value="24">24 модуля</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="font-size:12px;margin-top:2px;">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;color:#0f172a;">
+            <input type="checkbox" id="sh-relay" checked onchange="renderAll()" style="width:auto;margin:0;"> Реле напряжения
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;margin:0 0 0 10px;cursor:pointer;color:#0f172a;">
+            <input type="checkbox" id="sh-cross" checked onchange="renderAll()" style="width:auto;margin:0;"> Кросс-модуль
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>2. Добавить потребителя / аппарат</h3>
+        <div class="tabs">
+          <button id="tab-smart" class="tab active" onclick="switchAddTab('smart')">По нагрузке (кВт)</button>
+          <button id="tab-manual" class="tab" onclick="switchAddTab('manual')">Вручную (модуль)</button>
+        </div>
+        <div id="box-smart">
+          <label>Название линии / помещения</label>
+          <input id="sm-name" placeholder="Напр. Варочная панель, Розетки кухня">
+          <div class="row">
+            <div style="flex:1;"><label>Мощность, кВт</label><input id="sm-kw" type="number" step="0.1" value="2.5"></div>
+            <div style="flex:1;"><label>Тип линии</label><select id="sm-type"><option value="socket">Розетки (2.5 мм²)</option><option value="light">Освещение (1.5 мм²)</option><option value="wet">Мокрая зона (УЗО)</option><option value="power">Силовая (плита/котел)</option></select></div>
+          </div>
+          <button class="btn-blue" style="width:100%;" onclick="addSmartGroup()">+ Подобрать и добавить</button>
+        </div>
+        <div id="box-manual" style="display:none;">
+          <label>Подпись на бирке</label>
+          <input id="mn-name" placeholder="Напр. Кондиционер 1">
+          <div class="row">
+            <div style="flex:1.2;"><label>Тип аппарата</label><select id="mn-kind"><option value="mcb1">Автомат 1P (1 мод.)</option><option value="mcb2">Автомат 2P (2 мод.)</option><option value="mcb3">Автомат 3P (3 мод.)</option><option value="rcbo">Дифавтомат 2P (2 мод.)</option><option value="rcd2">УЗО 2P (2 мод.)</option><option value="rcd4">УЗО 4P (4 мод.)</option><option value="cont">Контактор 2P (2 мод.)</option></select></div>
+            <div style="flex:1;"><label>Номинал</label><select id="mn-nom"><option>B10</option><option>C10</option><option>B16</option><option selected>C16</option><option>C20</option><option>C25</option><option>C32</option><option>C40</option><option>40А 30мА</option><option>25А 10мА</option></select></div>
+          </div>
+          <button class="btn-blue" style="width:100%;" onclick="addManualItem()">+ Добавить модуль</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <h3 style="margin:0;">Список групп (<span id="grp-cnt">0</span>)</h3>
+          <button class="btn-red" onclick="groups=[];renderAll();">Очистить</button>
+        </div>
+        <div id="grp-list"></div>
+      </div>
+    </div>
+
+    <div id="pdf-area">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <div>
+            <h3 id="vis-title" style="margin:0;">Компоновка щита</h3>
+            <small id="vis-meta" style="color:#64748b;"></small>
+          </div>
+          <div id="phase-load-box" style="font-size:12px;"></div>
+        </div>
+        <div class="shield-box" id="shield-canvas"></div>
+      </div>
+      <div class="card">
+        <h3>Спецификация комплектующих для закупки</h3>
+        <div id="spec-table"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+let groups = [];
+
+function switchAddTab(t) {
+  document.getElementById('tab-smart').classList.toggle('active', t === 'smart');
+  document.getElementById('tab-manual').classList.toggle('active', t === 'manual');
+  document.getElementById('box-smart').style.display = t === 'smart' ? 'block' : 'none';
+  document.getElementById('box-manual').style.display = t === 'manual' ? 'block' : 'none';
+}
+
+function addSmartGroup() {
+  const name = document.getElementById('sm-name').value.trim() || 'Линия';
+  const kw = Math.max(0.1, Number(document.getElementById('sm-kw').value) || 1);
+  const type = document.getElementById('sm-type').value;
+
+  let kind = 'mcb1', mods = 1, nom = 'C16', cable = '3×2.5';
+  if (type === 'light') {
+    nom = kw > 2 ? 'B16' : 'B10';
+    cable = '3×1.5';
+  } else if (type === 'wet') {
+    kind = 'rcbo'; mods = 2;
+    nom = kw > 3.5 ? 'C25 30mA' : 'C16 10mA';
+    cable = kw > 3.5 ? '3×4' : '3×2.5';
+  } else if (type === 'power') {
+    if (kw > 7.5) { kind = 'mcb3'; mods = 3; nom = 'C16'; cable = '5×2.5'; }
+    else if (kw > 5.5) { nom = 'C32'; cable = '3×6'; }
+    else { nom = 'C25'; cable = '3×4'; }
+  } else {
+    nom = kw > 3.5 ? 'C20' : 'C16';
+  }
+
+  groups.push({ id: Date.now() + Math.random(), name, kw, kind, mods, nom, cable, groupRcd: type !== 'wet' });
+  document.getElementById('sm-name').value = '';
+  renderAll();
+}
+
+function addManualItem() {
+  const name = document.getElementById('mn-name').value.trim() || 'Аппарат';
+  const kind = document.getElementById('mn-kind').value;
+  const nom = document.getElementById('mn-nom').value;
+  const modMap = { mcb1: 1, mcb2: 2, mcb3: 3, rcbo: 2, rcd2: 2, rcd4: 4, cont: 2 };
+  groups.push({ id: Date.now() + Math.random(), name, kw: 1.5, kind, mods: modMap[kind] || 1, nom, cable: '—', groupRcd: false });
+  document.getElementById('mn-name').value = '';
+  renderAll();
+}
+
+function delGroup(id) {
+  groups = groups.filter(g => g.id !== id);
+  renderAll();
+}
+
+function loadPreset(mode) {
+  if (mode === '1ph') {
+    document.getElementById('sh-phases').value = '1';
+    document.getElementById('sh-main').value = 'C40';
+    document.getElementById('sh-row-mods').value = '18';
+    groups = [
+      { id: 1, name: 'Варочная панель', kw: 7.0, kind: 'mcb1', mods: 1, nom: 'C32', cable: '3×6', groupRcd: true },
+      { id: 2, name: 'Духовой шкаф', kw: 3.2, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 3, name: 'Розетки кухня', kw: 3.0, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 4, name: 'Стиральная машина', kw: 2.2, kind: 'rcbo', mods: 2, nom: 'C16 10mA', cable: '3×2.5', groupRcd: false },
+      { id: 5, name: 'Санузел розетки', kw: 1.5, kind: 'rcbo', mods: 2, nom: 'C16 10mA', cable: '3×2.5', groupRcd: false },
+      { id: 6, name: 'Розетки комната', kw: 2.5, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 7, name: 'Кондиционер', kw: 1.2, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 8, name: 'Освещение квартира', kw: 0.8, kind: 'mcb1', mods: 1, nom: 'B10', cable: '3×1.5', groupRcd: true },
+      { id: 9, name: 'Холодильник / Роутер', kw: 0.4, kind: 'mcb1', mods: 1, nom: 'C10', cable: '3×1.5', groupRcd: false }
+    ];
+  } else {
+    document.getElementById('sh-phases').value = '3';
+    document.getElementById('sh-main').value = 'C40';
+    document.getElementById('sh-row-mods').value = '18';
+    groups = [
+      { id: 1, name: 'Варочная 380В', kw: 7.5, kind: 'mcb3', mods: 3, nom: 'C16', cable: '5×2.5', groupRcd: true },
+      { id: 2, name: 'Духовой шкаф', kw: 3.2, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 3, name: 'Посудомойка', kw: 2.2, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 4, name: 'Розетки кухня', kw: 3.0, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 5, name: 'Санузел / Стиралка', kw: 2.5, kind: 'rcbo', mods: 2, nom: 'C16 10mA', cable: '3×2.5', groupRcd: false },
+      { id: 6, name: 'Бойлер / Тёплый пол', kw: 2.0, kind: 'rcbo', mods: 2, nom: 'C16 30mA', cable: '3×2.5', groupRcd: false },
+      { id: 7, name: 'Розетки гостиная', kw: 2.5, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 8, name: 'Розетки спальня 1', kw: 2.0, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 9, name: 'Розетки спальня 2', kw: 2.0, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 10, name: 'Кондиционеры', kw: 2.4, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 11, name: 'Свет зона 1', kw: 0.6, kind: 'mcb1', mods: 1, nom: 'B10', cable: '3×1.5', groupRcd: true },
+      { id: 12, name: 'Свет зона 2', kw: 0.6, kind: 'mcb1', mods: 1, nom: 'B10', cable: '3×1.5', groupRcd: true },
+      { id: 13, name: 'Холодильник / Интернет', kw: 0.5, kind: 'mcb1', mods: 1, nom: 'C10', cable: '3×1.5', groupRcd: false }
+    ];
+  }
+  renderAll();
+}
+function buildAssembly() {
+  const phases = Number(document.getElementById('sh-phases').value);
+  const mainNom = document.getElementById('sh-main').value;
+  const hasRelay = document.getElementById('sh-relay').checked;
+  const hasCross = document.getElementById('sh-cross').checked;
+
+  const modules = [];
+  const mainMods = phases === 3 ? 3 : 2;
+  modules.push({ label: 'Ввод', nom: mainNom, mods: mainMods, style: 'main', phase: phases === 3 ? 'L1-L3' : 'L', specName: `Автомат ${phases === 3 ? '3P' : '2P'} ${mainNom}` });
+
+  if (hasRelay) {
+    if (phases === 3) {
+      ['L1', 'L2', 'L3'].forEach(ph => modules.push({ label: `Реле ${ph}`, nom: '63А', mods: 2, style: 'relay', phase: ph, specName: 'Реле напряжения 63А (2 мод.)' }));
+    } else {
+      modules.push({ label: 'Реле напр.', nom: '63А', mods: 2, style: 'relay', phase: 'L', specName: 'Реле напряжения 63А (2 мод.)' });
+    }
+  }
+
+  if (hasCross) {
+    const cmMods = phases === 3 ? 4 : 2;
+    modules.push({ label: 'Кросс-мод.', nom: phases === 3 ? '4×7' : '2×7', mods: cmMods, style: 'normal', phase: '', specName: `Кросс-модуль ${phases === 3 ? '4×7 (4 мод.)' : '2×7 (2 мод.)'}` });
+  }
+
+  const phaseLoad = { L1: 0, L2: 0, L3: 0 };
+  const assigned = groups.map(g => {
+    if (phases === 1 || g.kind === 'mcb3' || g.kind === 'rcd4') return { ...g, phase: phases === 3 ? 'L1-L3' : 'L' };
+    const minPh = ['L1', 'L2', 'L3'].sort((a, b) => phaseLoad[a] - phaseLoad[b])[0];
+    phaseLoad[minPh] += Number(g.kw || 1);
+    return { ...g, phase: minPh };
+  });
+
+  if (phases === 3) {
+    ['L1', 'L2', 'L3'].forEach(ph => {
+      const phGroups = assigned.filter(g => g.phase === ph && g.groupRcd);
+      if (phGroups.length) {
+        modules.push({ label: `УЗО ${ph}`, nom: '40А 30мА', mods: 2, style: 'rcd', phase: ph, specName: 'УЗО 2P 40А 30мА (тип A)' });
+        phGroups.forEach(g => modules.push({ label: g.name, nom: g.nom, mods: g.mods, style: g.kind === 'rcbo' ? 'rcd' : 'normal', phase: ph, specName: `${g.kind === 'rcbo' ? 'Дифавтомат 2P' : 'Автомат 1P'} ${g.nom}` }));
+      }
+    });
+  } else {
+    const rcdGroups = assigned.filter(g => g.groupRcd);
+    if (rcdGroups.length) {
+      modules.push({ label: 'УЗО групп.', nom: '40А 30мА', mods: 2, style: 'rcd', phase: 'L', specName: 'УЗО 2P 40А 30мА (тип A)' });
+      rcdGroups.forEach(g => modules.push({ label: g.name, nom: g.nom, mods: g.mods, style: g.kind === 'rcbo' ? 'rcd' : 'normal', phase: 'L', specName: `Автомат 1P ${g.nom}` }));
+    }
+  }
+
+  assigned.filter(g => !g.groupRcd).forEach(g => {
+    const kindTitle = g.kind === 'rcbo' ? 'Дифавтомат 2P' : (g.kind === 'mcb3' ? 'Автомат 3P' : (g.kind === 'mcb2' ? 'Автомат 2P' : 'Автомат 1P'));
+    modules.push({ label: g.name, nom: g.nom, mods: g.mods, style: g.kind === 'rcbo' ? 'rcd' : 'normal', phase: g.phase, specName: `${kindTitle} ${g.nom}` });
+  });
+
+  return { modules, phaseLoad, phases };
+}
+
+function renderAll() {
+  document.getElementById('grp-cnt').textContent = groups.length;
+  document.getElementById('grp-list').innerHTML = groups.map(g => `
+    <div class="item-row">
+      <div style="min-width:0;flex:1;"><strong>${g.name}</strong><br><small style="color:#64748b;">${g.nom} · ${g.kw} кВт · Кабель ${g.cable}</small></div>
+      <button class="btn-red" onclick="delGroup(${g.id})">✕</button>
+    </div>`).join('') || '<div style="text-align:center;color:#94a3b8;font-size:12px;padding:12px;">Добавьте первую группу слева</div>';
+
+  const { modules, phaseLoad, phases } = buildAssembly();
+  const rowCap = Number(document.getElementById('sh-row-mods').value);
+  const totalMods = modules.reduce((s, m) => s + m.mods, 0);
+
+  const rails = [[]];
+  let curUsed = 0;
+  modules.forEach(m => {
+    if (curUsed + m.mods > rowCap) { rails.push([]); curUsed = 0; }
+    rails[rails.length - 1].push(m);
+    curUsed += m.mods;
+  });
+
+  const stdSizes =;
+  const minNeed = Math.max(totalMods + 2, rails.length * rowCap);
+  const boxSize = stdSizes.find(s => s >= minNeed) || (rails.length * rowCap);
+
+  document.getElementById('vis-title').textContent = document.getElementById('sh-title').value || 'Компоновка щита';
+  document.getElementById('vis-meta').textContent = `Занято: ${totalMods} мод. · Рекомендуемый корпус: на ${boxSize} модулей (${rails.length} ряд. по ${rowCap} мод.)`;
+  document.getElementById('phase-load-box').innerHTML = phases === 3
+    ? `Нагрузка: <span class="badge b-l1">L1: ${phaseLoad.L1.toFixed(1)} кВт</span> <span class="badge b-l2">L2: ${phaseLoad.L2.toFixed(1)} кВт</span> <span class="badge b-l3">L3: ${phaseLoad.L3.toFixed(1)} кВт</span>`
+    : '';
+
+  const unitW = 34;
+  document.getElementById('shield-canvas').innerHTML = rails.map((rMods, rIdx) => {
+    const usedInRow = rMods.reduce((s, m) => s + m.mods, 0);
+    const freeSlots = Math.max(0, rowCap - usedInRow);
+    const modsHtml = rMods.map(m => {
+      const w = m.mods * unitW + (m.mods - 1) * 2;
+      const screws = Array.from({ length: m.mods }).map(() => '<span class="screw"></span>').join('');
+      const phColor = m.phase === 'L1' ? '#d97706' : (m.phase === 'L2' ? '#059669' : (m.phase === 'L3' ? '#dc2626' : '#64748b'));
+      return `<div style="width:${w}px;flex-shrink:0;">
+        <div class="mod-unit" style="width:100%;">
+          <div class="mod-screws">${screws}</div>
+          <div class="mod-brand" style="color:${phColor};">${m.phase || 'MOD'}</div>
+          <div class="mod-nom">${m.nom}</div>
+          <div class="mod-lever ${m.style}"></div>
+          <div class="mod-screws">${screws}</div>
+        </div>
+        <div class="mod-tag" title="${m.label}">${m.label}</div>
+      </div>`;
+    }).join('');
+    const emptyHtml = Array.from({ length: freeSlots }).map(() => `<div class="empty-slot" style="width:${unitW}px;"></div>`).join('');
+    return `<div style="font-size:11px;font-weight:700;color:#334155;margin-bottom:4px;">DIN-рейка №${rIdx + 1} (${usedInRow} / ${rowCap} мод.)</div>
+      <div class="rail-wrap"><div class="rail-bar"></div><div class="rail-mods">${modsHtml}${emptyHtml}</div></div>`;
+  }).join('');
+
+  const specMap = {};
+  specMap[`Корпус щита на ${boxSize} модулей`] = 1;
+  modules.forEach(m => { specMap[m.specName] = (specMap[m.specName] || 0) + 1; });
+  document.getElementById('spec-table').innerHTML = `<table>
+    <thead><tr><th style="width:36px;">№</th><th>Наименование оборудования</th><th style="width:80px;">Кол-во</th></tr></thead>
+    <tbody>${Object.entries(specMap).map(([k, v], i) => `<tr><td>${i + 1}</td><td>${k}</td><td><strong>${v} шт.</strong></td></tr>`).join('')}</tbody>
+  </table>`;
+}
+
+function exportShieldPDF() {
+  if (typeof html2pdf === 'undefined') return alert('Для PDF откройте страницу с интернетом');
+  html2pdf().from(document.getElementById('pdf-area')).set({ margin: 8, filename: 'Схема_щита.pdf', html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' } }).save();
+}
+
+loadPreset('3ph');
+</script>
+</body>
+</html>

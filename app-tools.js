@@ -40,7 +40,7 @@ function showToolTab(t) {
     document.getElementById('nt-' + x)?.classList.toggle('active', x === t);
   });
   stopCam();
-  renderToolsMod();
+  ();
 }
 let openLogMonths = {};
 let logMonthLimits = {};
@@ -133,7 +133,7 @@ function renderToolsMod() {
         <span class="badge ${status}">${st[status] || 'На складе'}</span>
       </div>`;
     }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Ничего не найдено</div>';
-  } else if (curToolTab === 'cons') {
+    } else if (curToolTab === 'cons') {
     const q = (document.getElementById('c-search')?.value || '').trim().toLowerCase();
     const list = cons
       .filter(c => Number(c.qty || 0) > 0 && (!q || c.name.toLowerCase().includes(q)))
@@ -147,7 +147,15 @@ function renderToolsMod() {
       if (sumEl) sumEl.textContent = `${totalStockSum.toLocaleString('ru-RU')} ₽`;
     }
 
-    document.getElementById('c-list').innerHTML = list.map(c => {
+    const trashList = typeof getConsTrash === 'function' ? getConsTrash() : [];
+    const actionsHtml = (isAdmin && !q && (list.length > 0 || trashList.length > 0))
+      ? `<div class="row" style="margin-top:12px;justify-content:center;gap:8px;flex-wrap:wrap;">
+          ${list.length > 0 ? `<button type="button" onclick="clearAllConsumables()" class="btn-sm btn-red" style="width:auto;margin:0;padding:7px 12px;">${TRASH_SVG} <span>Очистить склад (${list.length})</span></button>` : ''}
+          ${trashList.length > 0 ? `<button type="button" onclick="openConsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:7px 12px;">${UNDO_SVG} <span>Корзина склада (${trashList.length})</span></button>` : ''}
+        </div>`
+      : '';
+
+    document.getElementById('c-list').innerHTML = (list.map(c => {
       const pr = Number(c.price) || 0;
       const rowSum = (Number(c.qty) || 0) * pr;
       const priceSub = isStaff
@@ -159,8 +167,8 @@ function renderToolsMod() {
         </div>
         <span class="badge ${Number(c.qty) > 0 ? 'stock' : 'repair'}">${c.qty} ${c.unit || 'шт'}</span>
       </div>`;
-    }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Материалы не найдены</div>';
-    } else if (curToolTab === 'logs') {
+    }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Материалы не найдены</div>') + actionsHtml;
+  } else if (curToolTab === 'logs') {
     const logsBox = document.getElementById('t-logs-list');
     if (!logsBox) return;
     const q = (document.getElementById('t-log-search')?.value || '').trim().toLowerCase();
@@ -1142,4 +1150,82 @@ async function confirmSupplyBuy(id, isTool) {
   await api(`logs?id=eq.${id}`, 'PATCH', { comment: doneTxt.slice(0, 250) });
   await refresh();
   openSupplyModal();
+}
+function getConsTrash() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('portal_cons_trash') || '[]');
+    const dayMs = 24 * 60 * 60 * 1000;
+    const valid = raw.filter(x => (Date.now() - Number(x.deletedAt || 0)) < dayMs);
+    if (valid.length !== raw.length) localStorage.setItem('portal_cons_trash', JSON.stringify(valid));
+    return valid;
+  } catch (e) { return []; }
+}
+
+async function clearAllConsumables() {
+  const activeList = cons.filter(c => Number(c.qty || 0) > 0);
+  if (!activeList.length) return;
+  if (!confirm(`Перенести все остатки склада (${activeList.length} поз.) в корзину на 24 часа?`)) return;
+  const prev = getConsTrash();
+  const now = Date.now();
+  const nextTrash = [
+    ...prev,
+    ...activeList.map(c => ({ id: c.id, name: c.name, unit: c.unit || 'шт', qty: Number(c.qty || 0), price: Number(c.price || 0), deletedAt: now }))
+  ];
+  localStorage.setItem('portal_cons_trash', JSON.stringify(nextTrash));
+  for (const c of activeList) {
+    await api('consumables?id=eq.' + c.id, 'PATCH', { qty: 0 });
+  }
+  await api('logs', 'POST', { employee_id: user.id, object_id: 1, action: `Очистка склада в корзину (${activeList.length} поз.)` });
+  await refresh();
+}
+
+function openConsTrashModal() {
+  const list = getConsTrash();
+  const rows = list.map((it, idx) => {
+    const hrsLeft = Math.max(1, Math.ceil((24 * 60 * 60 * 1000 - (Date.now() - it.deletedAt)) / 3600000));
+    return `<div class="list-row" style="padding:7px 0;">
+      <div style="flex:1;min-width:0;"><strong>${it.name}</strong><br><small style="color:#64748b;">Остаток: ${it.qty} ${it.unit} · осталось ~${hrsLeft} ч.</small></div>
+      <button type="button" onclick="restoreConsFromTrash(${idx})" class="btn-sm btn-green" style="width:auto;margin:0;padding:5px 10px;">Вернуть</button>
+    </div>`;
+  }).join('');
+
+  openModal(`<h3>🗑️ Корзина склада (24 часа)</h3>
+    <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Удалённые остатки хранятся 24 часа, после чего очищаются автоматически:</p>
+    <div style="max-height:42vh;overflow-y:auto;margin-bottom:10px;">${rows || '<div style="text-align:center;color:#94a3b8;padding:12px;">Корзина пуста</div>'}</div>
+    <div class="row" style="gap:8px;">
+      ${list.length > 0 ? `<button type="button" onclick="restoreAllConsFromTrash()" class="btn-green" style="flex:1.4;margin:0;">Вернуть всё (${list.length})</button>` : ''}
+      <button type="button" onclick="closeModal()" class="btn-dark" style="flex:1;margin:0;">Закрыть</button>
+    </div>`);
+}
+
+async function restoreConsFromTrash(idx) {
+  const list = getConsTrash();
+  const it = list[idx];
+  if (!it) return;
+  const exist = cons.find(c => Number(c.id) === Number(it.id));
+  if (exist) {
+    await api('consumables?id=eq.' + exist.id, 'PATCH', { qty: Number(exist.qty || 0) + Number(it.qty || 0) });
+  } else {
+    await api('consumables', 'POST', { name: it.name, unit: it.unit, qty: it.qty, price: it.price });
+  }
+  list.splice(idx, 1);
+  localStorage.setItem('portal_cons_trash', JSON.stringify(list));
+  await refresh();
+  if (list.length) openConsTrashModal(); else closeModal();
+}
+
+async function restoreAllConsFromTrash() {
+  const list = getConsTrash();
+  if (!list.length) return;
+  for (const it of list) {
+    const exist = cons.find(c => Number(c.id) === Number(it.id));
+    if (exist) {
+      await api('consumables?id=eq.' + exist.id, 'PATCH', { qty: Number(exist.qty || 0) + Number(it.qty || 0) });
+    } else {
+      await api('consumables', 'POST', { name: it.name, unit: it.unit, qty: it.qty, price: it.price });
+    }
+  }
+  localStorage.removeItem('portal_cons_trash');
+  closeModal();
+  await refresh();
 }

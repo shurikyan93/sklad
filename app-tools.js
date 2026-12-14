@@ -333,7 +333,7 @@ function openToolCard(id) {
     </p>
     ${actions}
     ${canEdit ? `<div class="row" style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;gap:6px;">
-      <button type="button" onclick="(${id})" class="btn-dark btn-sm" style="flex:1;padding:8px 6px;">✏️ Изменить</button>
+      <button type="button" onclick="editToolModal(${t.id})" class="btn-dark btn-sm" style="flex:1;padding:8px 6px;display:inline-flex;align-items:center;justify-content:center;gap:4px;">${EDIT_SVG} <span>Изменить</span></button>
       <button type="button" onclick="toolWriteOff(${id})" class="btn-amber btn-sm" style="flex:1;padding:8px 6px;">📋 Списать</button>
       ${user.role === 'admin' ? `<button type="button" onclick="delTool(${id})" class="btn-red btn-sm" style="flex:1;padding:8px 6px;gap:4px;">${TRASH_SVG} Удалить</button>` : ''}
     </div>` : ''}
@@ -345,7 +345,7 @@ function openToolCard(id) {
 }
 
 function editToolModal(id) {
-  const t = tools.find(x => x.id === id);
+  const t = tools.find(x => Number(x.id) === Number(id));
   if (!t) return;
   openModal(`
     <h3>✏️ Редактировать инструмент</h3>

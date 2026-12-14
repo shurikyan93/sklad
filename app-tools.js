@@ -366,18 +366,42 @@ function editToolModal(id) {
 }
 
 async function saveTool(id) {
+  const prev = tools.find(x => Number(x.id) === Number(id));
   const btn = document.getElementById('btn-save-tool');
   if (btn) btn.textContent = 'Сохранение...';
+  const name = document.getElementById('ed-t-name').value.trim();
+  const inv = document.getElementById('ed-t-inv')?.value.trim() || (prev?.inv_number || ('TOOL-' + id));
+  const purchaseDate = document.getElementById('ed-t-date').value || prev?.purchase_date || new Date().toISOString().slice(0, 10);
+  const priceVal = document.getElementById('ed-t-price').value ? Number(document.getElementById('ed-t-price').value) : 0;
+
   const upd = {
-    name: document.getElementById('ed-t-name').value.trim(),
-    inv_number: document.getElementById('ed-t-inv')?.value.trim() || undefined,
+    name,
+    inv_number: inv,
     serial_number: document.getElementById('ed-t-sn').value.trim(),
-    purchase_date: document.getElementById('ed-t-date').value || null,
-    price: document.getElementById('ed-t-price').value ? Number(document.getElementById('ed-t-price').value) : null
+    purchase_date: purchaseDate || null,
+    price: priceVal > 0 ? priceVal : null
   };
   const newPhoto = await uploadToolPhoto(['ed-t-cam', 'ed-t-photo']);
   if (newPhoto) upd.photo_url = newPhoto;
   await api('tools?id=eq.' + id, 'PATCH', upd);
+
+  const oldInv = prev?.inv_number || ('TOOL-' + id);
+  const existingOh = (overheads || []).find(o => {
+    const t = String(o.title || '');
+    return t.startsWith('Покупка инструмента:') && (t.includes(`(#${oldInv})`) || t.includes(`(#${inv})`));
+  });
+  const ohTitle = `Покупка инструмента: ${name} (#${inv})`;
+
+  if (priceVal > 0) {
+    if (existingOh) {
+      await api('overhead_expenses?id=eq.' + existingOh.id, 'PATCH', { title: ohTitle, amount: priceVal, expense_date: purchaseDate });
+    } else {
+      await api('overhead_expenses', 'POST', { title: ohTitle, amount: priceVal, expense_date: purchaseDate });
+    }
+  } else if (existingOh) {
+    await api('overhead_expenses?id=eq.' + existingOh.id, 'DELETE');
+  }
+
   await refresh();
   openToolCard(id);
 }

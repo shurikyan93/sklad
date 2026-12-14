@@ -347,9 +347,10 @@ function openToolCard(id) {
 function editToolModal(id) {
   const t = tools.find(x => Number(x.id) === Number(id));
   if (!t) return;
+  const camSvg = typeof svgBox === 'function' ? svgBox(UI_SVG_PATHS['📷'], 15) : '';
   openModal(`
-    <h3>✏️ Редактировать инструмент</h3>
-    <input id="ed-t-name" value="${t.name}" placeholder="Наименование">
+    <h3 style="display:flex;align-items:center;gap:6px;">${EDIT_SVG} <span>Редактировать инструмент</span></h3>
+    <input id="ed-t-name" value="${String(t.name || '').replace(/"/g, '&quot;')}" placeholder="Наименование">
     <div class="row">
       <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Инв. номер:</small><input id="ed-t-inv" value="${t.inv_number || ('TOOL-' + t.id)}" placeholder="Инв. номер" style="margin:2px 0 0;"></div>
       <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Серийный номер:</small><input id="ed-t-sn" value="${t.serial_number || ''}" placeholder="S/N" style="margin:2px 0 0;"></div>
@@ -357,11 +358,11 @@ function editToolModal(id) {
     <div class="row" style="margin-top:6px;"><input id="ed-t-date" type="date" value="${t.purchase_date || ''}"><input id="ed-t-price" type="number" value="${t.price || ''}" placeholder="Стоимость, ₽"></div>
     <label style="font-size:12px;color:#64748b;margin-top:6px;display:block;">Новое фото (если нужно заменить):</label>
     <div class="row" style="gap:6px;margin-bottom:4px;">
-      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">📷 Сделать фото<input type="file" id="ed-t-cam" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('ed-t-ph-st').textContent='✅ Снимок с камеры выбран'"></label>
-      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">🖼️ Из галереи<input type="file" id="ed-t-photo" accept="image/*" class="hidden" onchange="document.getElementById('ed-t-ph-st').textContent='✅ Фото из галереи выбрано'"></label>
+      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">${camSvg} <span>Сделать фото</span><input type="file" id="ed-t-cam" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('ed-t-ph-st').textContent='Снимок с камеры выбран'"></label>
+      <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">${PHOTO_SVG} <span>Из галереи</span><input type="file" id="ed-t-photo" accept="image/*" class="hidden" onchange="document.getElementById('ed-t-ph-st').textContent='Фото из галереи выбрано'"></label>
     </div>
     <div id="ed-t-ph-st" style="font-size:11px;color:#059669;margin-bottom:6px;"></div>
-    <div class="row"><button id="btn-save-tool" onclick="saveTool(${id})" class="btn-green">Сохранить</button><button onclick="openToolCard(${id})" class="btn-red">Отмена</button></div>
+    <div class="row"><button type="button" id="btn-save-tool" onclick="saveTool(${id})" class="btn-green">Сохранить</button><button type="button" onclick="openToolCard(${id})" class="btn-red">Отмена</button></div>
   `);
 }
 
@@ -386,21 +387,7 @@ async function saveTool(id) {
   await api('tools?id=eq.' + id, 'PATCH', upd);
 
   const oldInv = prev?.inv_number || ('TOOL-' + id);
-  const existingOh = (overheads || []).find(o => {
-    const t = String(o.title || '');
-    return t.startsWith('Покупка инструмента:') && (t.includes(`(#${oldInv})`) || t.includes(`(#${inv})`));
-  });
-  const ohTitle = `Покупка инструмента: ${name} (#${inv})`;
-
-  if (priceVal > 0) {
-    if (existingOh) {
-      await api('overhead_expenses?id=eq.' + existingOh.id, 'PATCH', { title: ohTitle, amount: priceVal, expense_date: purchaseDate });
-    } else {
-      await api('overhead_expenses', 'POST', { title: ohTitle, amount: priceVal, expense_date: purchaseDate });
-    }
-  } else if (existingOh) {
-    await api('overhead_expenses?id=eq.' + existingOh.id, 'DELETE');
-  }
+  await syncToolOverhead(oldInv, inv, name, priceVal, purchaseDate);
 
   await refresh();
   openToolCard(id);
@@ -482,6 +469,36 @@ function openAddToolModal() {
     <div class="row" style="gap:8px;margin-top:8px;"><button type="button" id="btn-add-tool" onclick="addTool()" class="btn-green" style="flex:1;margin:0;">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;">Отмена</button></div>`);
 }
 
+async function syncToolOverhead(oldInv, newInv, name, priceVal, purchaseDate) {
+  const existingOh = (overheads || []).find(o => {
+    const txt = String(o.name || o.title || o.comment || o.description || '');
+    return txt.startsWith('Покупка инструмента:') && (txt.includes(`(#${oldInv})`) || txt.includes(`(#${newInv})`));
+  });
+  const ohTitle = `Покупка инструмента: ${name} (#${newInv})`;
+
+  const sendOh = async (method, path, amount, date) => {
+    const fields = ['name', 'comment', 'description', 'title'];
+    for (const f of fields) {
+      try {
+        await api(path, method, { [f]: ohTitle, amount, expense_date: date });
+        return;
+      } catch (e) {
+        if (!String(e.message).includes('PGRST204')) throw e;
+      }
+    }
+  };
+
+  if (priceVal > 0) {
+    if (existingOh) {
+      await sendOh('PATCH', 'overhead_expenses?id=eq.' + existingOh.id, priceVal, purchaseDate);
+    } else {
+      await sendOh('POST', 'overhead_expenses', priceVal, purchaseDate);
+    }
+  } else if (existingOh) {
+    await api('overhead_expenses?id=eq.' + existingOh.id, 'DELETE').catch(() => {});
+  }
+}
+
 async function addTool() {
   const name = document.getElementById('t-name').value.trim();
   const invRaw = document.getElementById('t-inv')?.value.trim();
@@ -504,11 +521,7 @@ async function addTool() {
     await api('tools?id=eq.' + item.id, 'PATCH', { inv_number: inv });
     await api('logs', 'POST', { tool_id: item.id, employee_id: user.id, action: 'Поступил на склад', object_id: 1, created_at: new Date().toISOString() });
     if (priceVal > 0) {
-      await api('overhead_expenses', 'POST', {
-        title: `Покупка инструмента: ${name} (#${inv})`,
-        amount: priceVal,
-        expense_date: purchaseDate
-      });
+      await syncToolOverhead(inv, inv, name, priceVal, purchaseDate);
     }
   }
   closeModal(); await refresh();

@@ -124,16 +124,26 @@
       </div>
     </div>
 
-    <div id="wb-pdf-area">
+       <div id="wb-pdf-area">
       <div class="card">
         <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
           <div>
-            <h3 id="wb-vis-title" style="margin:0;">Компоновка щита Wiren Board</h3>
+            <h3 id="wb-vis-title" style="margin:0;">Щит Wiren Board</h3>
             <small id="wb-vis-meta" style="color:#64748b;"></small>
           </div>
-          <div id="wb-stats-pill" style="font-size:11px;font-weight:700;color:#065f46;background:#ecfdf5;padding:5px 10px;border-radius:999px;"></div>
+          <div class="row" style="gap:6px;flex-wrap:wrap;">
+            <div id="wb-stats-pill" style="font-size:11px;font-weight:700;color:#065f46;background:#ecfdf5;padding:5px 10px;border-radius:999px;"></div>
+            <button type="button" class="btn-blue" onclick="downloadWbSvg()">📐 Скачать SVG (Visio)</button>
+          </div>
         </div>
-        <div class="shield-box" id="wb-canvas"></div>
+
+        <div style="display:flex;gap:6px;background:#f1f5f9;padding:4px;border-radius:10px;margin-bottom:10px;">
+          <button type="button" id="vtab-wire" onclick="setWbView('wire')" style="flex:1;background:#fff;color:#0f172a;box-shadow:0 1px 4px rgba(0,0,0,.08);">🔌 Монтажная схема расключения (SVG)</button>
+          <button type="button" id="vtab-din" onclick="setWbView('din')" style="flex:1;background:transparent;color:#475569;">🎛️ Внешний вид на DIN-рейках</button>
+        </div>
+
+        <div id="wb-wire-wrap" style="background:#ffffff;border:2px solid #cbd5e1;border-radius:12px;padding:8px;overflow-x:auto;"></div>
+        <div class="shield-box" id="wb-canvas" style="display:none;"></div>
       </div>
 
       <div class="card">
@@ -435,7 +445,146 @@ function exportWbPDF() {
   html2pdf().from(document.getElementById('wb-pdf-area')).set({ margin: 6, filename: 'Щит_Wiren_Board.pdf', html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' } }).save();
 }
 
+let wbViewMode = 'wire';
+
+function setWbView(mode) {
+  wbViewMode = mode;
+  const wWrap = document.getElementById('wb-wire-wrap');
+  const dWrap = document.getElementById('wb-canvas');
+  const bWire = document.getElementById('vtab-wire');
+  const bDin = document.getElementById('vtab-din');
+  if (wWrap) wWrap.style.display = mode === 'wire' ? 'block' : 'none';
+  if (dWrap) dWrap.style.display = mode === 'din' ? 'block' : 'none';
+  if (bWire) {
+    bWire.style.background = mode === 'wire' ? '#fff' : 'transparent';
+    bWire.style.color = mode === 'wire' ? '#0f172a' : '#475569';
+  }
+  if (bDin) {
+    bDin.style.background = mode === 'din' ? '#fff' : 'transparent';
+    bDin.style.color = mode === 'din' ? '#0f172a' : '#475569';
+  }
+}
+
+function buildWiringSvg(mods) {
+  const wbMods = mods.filter(m => m.cls === 'wb' || m.cls === 'psu');
+  const perRow = 4;
+  const rows = [];
+  for (let i = 0; i < wbMods.length; i += perRow) rows.push(wbMods.slice(i, i + perRow));
+  if (!rows.length) rows.push([]);
+
+  const cardW = 215, cardH = 148, gapX = 36, rowGap = 115, padX = 48, padY = 54;
+  const svgW = Math.max(980, padX * 2 + perRow * cardW + (perRow - 1) * gapX);
+  const svgH = padY + rows.length * (cardH + rowGap) + 40;
+
+  let out = `<svg id="wb-wiring-svg" xmlns="http://w3.org" viewBox="0 0 ${svgW} ${svgH}" style="width:100%;min-width:860px;height:auto;display:block;font-family:Arial,sans-serif;">`;
+  out += `<rect x="2" y="2" width="${svgW - 4}" height="${svgH - 4}" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>`;
+  out += `<text x="20" y="26" font-size="13" font-weight="bold" fill="#0f172a">МОНТАЖНАЯ СХЕМА РАСКЛЮЧЕНИЯ МОДУЛЕЙ WIREN BOARD И ПИТАНИЯ</text>`;
+  out += `<g font-size="10" font-weight="bold">
+    <line x1="560" y1="22" x2="585" y2="22" stroke="#16a34a" stroke-width="2.5"/><text x="590" y="25" fill="#15803d">RS-485 (A/B)</text>
+    <line x1="680" y1="22" x2="705" y2="22" stroke="#dc2626" stroke-width="2.5"/><text x="710" y="25" fill="#b91c1c">+24V DC</text>
+    <line x1="775" y1="22" x2="800" y2="22" stroke="#1e293b" stroke-width="2.5"/><text x="805" y="25" fill="#1e293b">GND / N</text>
+    <line x1="870" y1="22" x2="895" y2="22" stroke="#d97706" stroke-width="2.5"/><text x="900" y="25" fill="#b45309">Линии нагрузок</text>
+  </g>`;
+  let lineCounter = 1;
+  rows.forEach((rList, rIdx) => {
+    const y = padY + rIdx * (cardH + rowGap);
+    const busY = y + cardH + 46;
+
+    if (rList.length > 0) {
+      const xStart = 24;
+      const xEnd = padX + (rList.length - 1) * (cardW + gapX) + cardW - 20;
+      out += `<line x1="${xStart}" y1="${busY}" x2="${xEnd}" y2="${busY}" stroke="#16a34a" stroke-width="2"/>`;
+      out += `<line x1="${xStart}" y1="${busY + 6}" x2="${xEnd}" y2="${busY + 6}" stroke="#84cc16" stroke-width="2"/>`;
+      out += `<line x1="${xStart}" y1="${busY + 14}" x2="${xEnd}" y2="${busY + 14}" stroke="#dc2626" stroke-width="2"/>`;
+      out += `<line x1="${xStart}" y1="${busY + 20}" x2="${xEnd}" y2="${busY + 20}" stroke="#1e293b" stroke-width="2"/>`;
+
+      if (rIdx > 0) {
+        const prevBusY = padY + (rIdx - 1) * (cardH + rowGap) + cardH + 46;
+        out += `<line x1="24" y1="${prevBusY}" x2="24" y2="${busY}" stroke="#16a34a" stroke-width="2"/>`;
+        out += `<line x1="28" y1="${prevBusY + 6}" x2="28" y2="${busY + 6}" stroke="#84cc16" stroke-width="2"/>`;
+        out += `<line x1="34" y1="${prevBusY + 14}" x2="34" y2="${busY + 14}" stroke="#dc2626" stroke-width="2"/>`;
+        out += `<line x1="38" y1="${prevBusY + 20}" x2="38" y2="${busY + 20}" stroke="#1e293b" stroke-width="2"/>`;
+      }
+    }
+
+    rList.forEach((m, cIdx) => {
+      const x = padX + cIdx * (cardW + gapX);
+      const isPsu = m.cls === 'psu';
+      const fillBg = isPsu ? '#eff6ff' : '#f8fafc';
+      const strokeCol = isPsu ? '#2563eb' : '#334155';
+
+      out += `<rect x="${x}" y="${y}" width="${cardW}" height="${cardH}" rx="6" fill="${fillBg}" stroke="${strokeCol}" stroke-width="2"/>`;
+      out += `<rect x="${x + 12}" y="${y + 6}" width="${cardW - 24}" height="22" rx="3" fill="#15803d"/>`;
+      const topPins = isPsu ? ['L', 'N', 'PE', '+24V', 'GND'] : ['L/COM', 'O1', 'O2', 'O3', 'O4', 'O5', 'O6'];
+      topPins.forEach((p, pi) => {
+        const px = x + 22 + pi * ((cardW - 44) / Math.max(1, topPins.length - 1));
+        out += `<circle cx="${px}" cy="${y + 14}" r="3.2" fill="#dcfce7" stroke="#14532d" stroke-width="1"/>`;
+        out += `<text x="${px}" y="${y + 25}" font-size="6.5" fill="#ffffff" text-anchor="middle" font-weight="bold">${p}</text>`;
+      });
+
+      out += `<rect x="${x + 24}" y="${y + 42}" width="${cardW - 48}" height="62" rx="4" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>`;
+      out += `<circle cx="${x + 38}" cy="${y + 55}" r="7" fill="${isPsu ? '#2563eb' : '#65a30d'}"/><text x="${x + 38}" y="${y + 58}" font-size="7" fill="#fff" text-anchor="middle" font-weight="bold">${isPsu ? 'DC' : 'wb'}</text>`;
+      out += `<text x="${x + 52}" y="${y + 58}" font-size="10" font-weight="bold" fill="#0f172a">${m.nom}</text>`;
+      out += `<text x="${x + cardW / 2}" y="${y + 75}" font-size="9" font-weight="bold" fill="#334155" text-anchor="middle">${m.label}</text>`;
+      out += `<text x="${x + cardW / 2}" y="${y + 92}" font-size="7.5" fill="#64748b" text-anchor="middle">${m.spec.slice(0, 34)}</text>`;
+
+      out += `<rect x="${x + 12}" y="${y + cardH - 28}" width="${cardW - 24}" height="22" rx="3" fill="${isPsu ? '#1d4ed8' : '#15803d'}"/>`;
+      const botPins = isPsu ? ['+24V', '+24V', 'GND', 'GND'] : ['+24V', 'GND', 'A', 'B', 'i1', 'i2', 'i3', 'i4'];
+      botPins.forEach((p, pi) => {
+        const px = x + 22 + pi * ((cardW - 44) / Math.max(1, botPins.length - 1));
+        out += `<circle cx="${px}" cy="${y + cardH - 19}" r="3" fill="#f8fafc" stroke="#0f172a" stroke-width="0.9"/>`;
+        out += `<text x="${px}" y="${y + cardH - 9}" font-size="6.5" fill="#ffffff" text-anchor="middle" font-weight="bold">${p}</text>`;
+      });
+
+      const p24x = x + 22;
+      const gndx = x + 22 + ((cardW - 44) / Math.max(1, botPins.length - 1));
+      out += `<line x1="${p24x}" y1="${y + cardH - 6}" x2="${p24x}" y2="${busY + 14}" stroke="#dc2626" stroke-width="1.8"/><circle cx="${p24x}" cy="${busY + 14}" r="2.5" fill="#dc2626"/>`;
+      out += `<line x1="${gndx}" y1="${y + cardH - 6}" x2="${gndx}" y2="${busY + 20}" stroke="#1e293b" stroke-width="1.8"/><circle cx="${gndx}" cy="${busY + 20}" r="2.5" fill="#1e293b"/>`;
+
+      if (!isPsu) {
+        const ax = x + 22 + 2 * ((cardW - 44) / Math.max(1, botPins.length - 1));
+        const bx = x + 22 + 3 * ((cardW - 44) / Math.max(1, botPins.length - 1));
+        out += `<line x1="${ax}" y1="${y + cardH - 6}" x2="${ax}" y2="${busY}" stroke="#16a34a" stroke-width="1.8"/><circle cx="${ax}" cy="${busY}" r="2.5" fill="#16a34a"/>`;
+        out += `<line x1="${bx}" y1="${y + cardH - 6}" x2="${bx}" y2="${busY + 6}" stroke="#84cc16" stroke-width="1.8"/><circle cx="${bx}" cy="${busY + 6}" r="2.5" fill="#84cc16"/>`;
+
+        const outCount = m.nom.includes('MR6') ? 4 : (m.nom.includes('LED') ? 4 : 3);
+        for (let oi = 1; oi <= outCount; oi++) {
+          const ox = x + 22 + oi * ((cardW - 44) / Math.max(1, topPins.length - 1));
+          const topY = y - 22;
+          out += `<line x1="${ox}" y1="${y + 6}" x2="${ox}" y2="${topY}" stroke="#d97706" stroke-width="1.6"/>`;
+          out += `<circle cx="${ox}" cy="${topY - 7}" r="7" fill="#fef08a" stroke="#b45309" stroke-width="1.4"/>`;
+          out += `<line x1="${ox - 4.5}" y1="${topY - 11.5}" x2="${ox + 4.5}" y2="${topY - 2.5}" stroke="#b45309" stroke-width="1.2"/>`;
+          out += `<line x1="${ox + 4.5}" y1="${topY - 11.5}" x2="${ox - 4.5}" y2="${topY - 2.5}" stroke="#b45309" stroke-width="1.2"/>`;
+          out += `<text x="${ox}" y="${topY - 18}" font-size="8.5" font-weight="bold" fill="#dc2626" text-anchor="middle">${lineCounter++}</text>`;
+        }
+      }
+    });
+  });
+
+  return out + `</svg>`;
+}
+
+function downloadWbSvg() {
+  const svgEl = document.getElementById('wb-wiring-svg');
+  if (!svgEl) return alert('Сначала сформируйте монтажную схему');
+  const blob = new Blob([svgEl.outerHTML], { type: 'image/svg+xml;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Схема_расключения_WirenBoard.svg';
+  a.click();
+}
+
+const origCalcWbShield = calcWbShield;
+calcWbShield = function () {
+  origCalcWbShield();
+  const { mods } = buildWbProject();
+  const wWrap = document.getElementById('wb-wire-wrap');
+  if (wWrap) wWrap.innerHTML = buildWiringSvg(mods);
+  setWbView(wbViewMode);
+};
+
 calcWbShield();
+
 </script>
 </body>
 </html>

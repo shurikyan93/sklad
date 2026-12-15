@@ -465,25 +465,32 @@ function setWbView(mode) {
   }
 }
 
-function buildWiringSvg(mods) {
-  const wbMods = mods.filter(m => m.cls === 'wb' || m.cls === 'psu');
-  const perRow = 4;
-  const rows = [];
-  for (let i = 0; i < wbMods.length; i += perRow) rows.push(wbMods.slice(i, i + perRow));
-  if (!rows.length) rows.push([]);
+function buildWiringSvg(mods, cables) {
+  const cList = cables || [];
+  const pwrMods = mods.filter(m => m.cls !== 'wb' && m.cls !== 'psu' && m.cls !== 'term');
+  const ctrlMods = mods.filter(m => m.cls === 'wb' || m.cls === 'psu');
 
-  const cardW = 215, cardH = 148, gapX = 36, rowGap = 115, padX = 48, padY = 54;
-  const svgW = Math.max(980, padX * 2 + perRow * cardW + (perRow - 1) * gapX);
-  const svgH = padY + rows.length * (cardH + rowGap) + 40;
+  const row1 = pwrMods.slice(0, 10);
+  const row2 = pwrMods.slice(10);
+  const ctrlRows = [];
+  for (let i = 0; i < ctrlMods.length; i += 4) ctrlRows.push(ctrlMods.slice(i, i + 4));
 
-  let out = `<svg id="wb-wiring-svg" xmlns="http://w3.org" viewBox="0 0 ${svgW} ${svgH}" style="width:100%;min-width:860px;height:auto;display:block;font-family:Arial,sans-serif;">`;
-  out += `<rect x="2" y="2" width="${svgW - 4}" height="${svgH - 4}" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>`;
-  out += `<text x="20" y="26" font-size="13" font-weight="bold" fill="#0f172a">МОНТАЖНАЯ СХЕМА РАСКЛЮЧЕНИЯ МОДУЛЕЙ WIREN BOARD И ПИТАНИЯ</text>`;
+  const svgW = 1140;
+  const topH = (row1.length ? 185 : 0) + (row2.length ? 185 : 0);
+  const ctrlH = ctrlRows.length * 245;
+  const termH = 155;
+  const svgH = 70 + topH + ctrlH + termH;
+
+  let out = `<svg id="wb-wiring-svg" xmlns="http://w3.org" viewBox="0 0 ${svgW} ${svgH}" style="width:100%;min-width:960px;height:auto;display:block;font-family:Arial,sans-serif;">`;
+  out += `<rect x="2" y="2" width="${svgW - 4}" height="${svgH - 4}" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>`;
+  out += `<text x="20" y="26" font-size="14" font-weight="bold" fill="#0f172a">ПОЛНАЯ МОНТАЖНО-СБОРОЧНАЯ СХЕМА ЩИТА (СИЛА + АВТОМАТИКА WIREN BOARD + КЛЕММЫ)</text>`;
   out += `<g font-size="10" font-weight="bold">
-    <line x1="560" y1="22" x2="585" y2="22" stroke="#16a34a" stroke-width="2.5"/><text x="590" y="25" fill="#15803d">RS-485 (A/B)</text>
-    <line x1="680" y1="22" x2="705" y2="22" stroke="#dc2626" stroke-width="2.5"/><text x="710" y="25" fill="#b91c1c">+24V DC</text>
-    <line x1="775" y1="22" x2="800" y2="22" stroke="#1e293b" stroke-width="2.5"/><text x="805" y="25" fill="#1e293b">GND / N</text>
-    <line x1="870" y1="22" x2="895" y2="22" stroke="#d97706" stroke-width="2.5"/><text x="900" y="25" fill="#b45309">Линии нагрузок</text>
+    <line x1="20" y1="42" x2="45" y2="42" stroke="#eab308" stroke-width="2.5"/><text x="50" y="45" fill="#854d0e">Фаза L1</text>
+    <line x1="115" y1="42" x2="140" y2="42" stroke="#16a34a" stroke-width="2.5"/><text x="145" y="45" fill="#166534">Фаза L2 / RS485 A</text>
+    <line x1="265" y1="42" x2="290" y2="42" stroke="#dc2626" stroke-width="2.5"/><text x="295" y="45" fill="#991b1b">Фаза L3 / +24V DC</text>
+    <line x1="415" y1="42" x2="440" y2="42" stroke="#2563eb" stroke-width="2.5"/><text x="445" y="45" fill="#1e40af">Нейтраль N</text>
+    <line x1="530" y1="42" x2="555" y2="42" stroke="#1e293b" stroke-width="2.5"/><text x="560" y="45" fill="#0f172a">GND / Коммутация</text>
+    <line x1="690" y1="42" x2="715" y2="42" stroke="#d97706" stroke-width="2.5"/><text x="720" y="45" fill="#b45309">Отходящие линии</text>
   </g>`;
   let lineCounter = 1;
   rows.forEach((rList, rIdx) => {
@@ -563,6 +570,152 @@ function buildWiringSvg(mods) {
 
   return out + `</svg>`;
 }
+  let curY = 62;
+  const drawPwrRow = (list, rIdx) => {
+    if (!list.length) return;
+    let curX = 36;
+    const busY = curY + 132;
+    out += `<text x="36" y="${curY - 5}" font-size="10" font-weight="bold" fill="#475569">СИЛОВАЯ РЕЙКА №${rIdx + 1}</text>`;
+    // Магистраль фаз и N под силовой рейкой
+    out += `<line x1="24" y1="${busY}" x2="1100" y2="${busY}" stroke="#eab308" stroke-width="1.8"/>`;
+    out += `<line x1="24" y1="${busY + 5}" x2="1100" y2="${busY + 5}" stroke="#16a34a" stroke-width="1.8"/>`;
+    out += `<line x1="24" y1="${busY + 10}" x2="1100" y2="${busY + 10}" stroke="#dc2626" stroke-width="1.8"/>`;
+    out += `<line x1="24" y1="${busY + 15}" x2="1100" y2="${busY + 15}" stroke="#2563eb" stroke-width="1.8"/>`;
+
+    list.forEach((m, idx) => {
+      const w = Math.max(46, m.mods * 28);
+      const h = 114;
+      const isMain = m.cls === 'main';
+      out += `<rect x="${curX}" y="${curY}" width="${w}" height="${h}" rx="4" fill="#ffffff" stroke="${isMain ? '#dc2626' : '#334155'}" stroke-width="1.8"/>`;
+      // Верхние и нижние клеммы автомата
+      const poles = Math.min(m.mods, 4);
+      for (let p = 0; p < poles; p++) {
+        const px = curX + (w / (poles + 1)) * (p + 1);
+        out += `<circle cx="${px}" cy="${curY + 10}" r="3" fill="#e2e8f0" stroke="#334155"/>`;
+        out += `<circle cx="${px}" cy="${curY + h - 10}" r="3" fill="#e2e8f0" stroke="#334155"/>`;
+        const pCol = p === 0 ? '#eab308' : (p === 1 ? '#16a34a' : (p === 2 ? '#dc2626' : '#2563eb'));
+        const bOff = p * 5;
+        out += `<line x1="${px}" y1="${curY + h - 7}" x2="${px}" y2="${busY + bOff}" stroke="${pCol}" stroke-width="1.6"/>`;
+        out += `<circle cx="${px}" cy="${busY + bOff}" r="2.2" fill="${pCol}"/>`;
+      }
+      out += `<rect x="${curX + 6}" y="${curY + 46}" width="${w - 12}" height="14" rx="2" fill="${isMain ? '#dc2626' : (m.brand === 'УЗО' || m.brand === 'ДИФ' ? '#2563eb' : '#1e293b')}"/>`;
+      out += `<text x="${curX + w / 2}" y="${curY + 32}" font-size="8.5" font-weight="bold" fill="#0f172a" text-anchor="middle">${m.nom}</text>`;
+      out += `<text x="${curX + w / 2}" y="${curY + 76}" font-size="8" font-weight="bold" fill="#334155" text-anchor="middle">${m.label.slice(0, 11)}</text>`;
+      out += `<text x="${curX + w / 2}" y="${curY + 90}" font-size="7" fill="#64748b" text-anchor="middle">${m.brand}</text>`;
+      curX += w + 14;
+    });
+    curY += 178;
+  };
+
+  drawPwrRow(row1, 0);
+  drawPwrRow(row2, 1);
+  const cardW = 240, cardH = 148, gapX = 32, rowGap = 95, padX = 48;
+  let lineIdx = 0;
+
+  ctrlRows.forEach((rList, rIdx) => {
+    const y = curY + rIdx * (cardH + rowGap);
+    const busY = y + cardH + 42;
+    out += `<text x="${padX}" y="${y - 6}" font-size="10" font-weight="bold" fill="#065f46">РЕЙКА АВТОМАТИКИ WIREN BOARD №${rIdx + 1}</text>`;
+
+    if (rList.length > 0) {
+      const xStart = 22;
+      const xEnd = padX + (rList.length - 1) * (cardW + gapX) + cardW - 16;
+      // Магистрали RS-485 (A/B), +24V, GND и силовая фаза L 230V
+      out += `<line x1="${xStart}" y1="${busY}" x2="${xEnd}" y2="${busY}" stroke="#16a34a" stroke-width="2"/>`;
+      out += `<line x1="${xStart}" y1="${busY + 6}" x2="${xEnd}" y2="${busY + 6}" stroke="#84cc16" stroke-width="2"/>`;
+      out += `<line x1="${xStart}" y1="${busY + 13}" x2="${xEnd}" y2="${busY + 13}" stroke="#dc2626" stroke-width="2"/>`;
+      out += `<line x1="${xStart}" y1="${busY + 19}" x2="${xEnd}" y2="${busY + 19}" stroke="#1e293b" stroke-width="2"/>`;
+      out += `<line x1="${xStart}" y1="${busY + 26}" x2="${xEnd}" y2="${busY + 26}" stroke="#eab308" stroke-width="2"/>`;
+
+      if (rIdx > 0) {
+        const prevBusY = curY + (rIdx - 1) * (cardH + rowGap) + cardH + 42;
+        [0, 6, 13, 19, 26].forEach((off, oi) => {
+          const cols = ['#16a34a', '#84cc16', '#dc2626', '#1e293b', '#eab308'];
+          out += `<line x1="${22 + oi * 3}" y1="${prevBusY + off}" x2="${22 + oi * 3}" y2="${busY + off}" stroke="${cols[oi]}" stroke-width="1.8"/>`;
+        });
+      }
+    }
+
+    rList.forEach((m, cIdx) => {
+      const x = padX + cIdx * (cardW + gapX);
+      const isPsu = m.cls === 'psu';
+      out += `<rect x="${x}" y="${y}" width="${cardW}" height="${cardH}" rx="6" fill="${isPsu ? '#eff6ff' : '#f8fafc'}" stroke="${isPsu ? '#2563eb' : '#334155'}" stroke-width="2"/>`;
+
+      // Верхняя колодка (силовые выходы / питание)
+      out += `<rect x="${x + 12}" y="${y + 6}" width="${cardW - 24}" height="22" rx="3" fill="${isPsu ? '#1d4ed8' : '#15803d'}"/>`;
+      const topPins = isPsu ? ['L', 'N', 'PE', '+24V', 'GND'] : ['L/COM', 'O1', 'O2', 'O3', 'O4', 'O5', 'O6'];
+      topPins.forEach((p, pi) => {
+        const px = x + 22 + pi * ((cardW - 44) / Math.max(1, topPins.length - 1));
+        out += `<circle cx="${px}" cy="${y + 14}" r="3.2" fill="#f8fafc" stroke="#0f172a" stroke-width="1"/>`;
+        out += `<text x="${px}" y="${y + 25}" font-size="6.5" fill="#ffffff" text-anchor="middle" font-weight="bold">${p}</text>`;
+      });
+
+      // Шильдик модуля
+      out += `<rect x="${x + 22}" y="${y + 42}" width="${cardW - 44}" height="62" rx="4" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>`;
+      out += `<circle cx="${x + 36}" cy="${y + 55}" r="7" fill="${isPsu ? '#2563eb' : '#65a30d'}"/><text x="${x + 36}" y="${y + 58}" font-size="7" fill="#fff" text-anchor="middle" font-weight="bold">${isPsu ? 'DC' : 'wb'}</text>`;
+      out += `<text x="${x + 50}" y="${y + 58}" font-size="10" font-weight="bold" fill="#0f172a">${m.nom}</text>`;
+      out += `<text x="${x + cardW / 2}" y="${y + 75}" font-size="9" font-weight="bold" fill="#334155" text-anchor="middle">${m.label}</text>`;
+      out += `<text x="${x + cardW / 2}" y="${y + 92}" font-size="7.5" fill="#64748b" text-anchor="middle">${m.spec.slice(0, 38)}</text>`;
+
+      // Нижняя колодка (шина RS-485, +24V, GND и входы i1..i4)
+      out += `<rect x="${x + 12}" y="${y + cardH - 28}" width="${cardW - 24}" height="22" rx="3" fill="${isPsu ? '#1d4ed8' : '#15803d'}"/>`;
+      const botPins = isPsu ? ['+24V', '+24V', 'GND', 'GND'] : ['+24V', 'GND', 'A', 'B', 'i1', 'i2', 'i3', 'i4'];
+      botPins.forEach((p, pi) => {
+        const px = x + 22 + pi * ((cardW - 44) / Math.max(1, botPins.length - 1));
+        out += `<circle cx="${px}" cy="${y + cardH - 19}" r="3" fill="#f8fafc" stroke="#0f172a" stroke-width="0.9"/>`;
+        out += `<text x="${px}" y="${y + cardH - 9}" font-size="6.5" fill="#ffffff" text-anchor="middle" font-weight="bold">${p}</text>`;
+      });
+
+      const stepBot = (cardW - 44) / Math.max(1, botPins.length - 1);
+      out += `<line x1="${x + 22}" y1="${y + cardH - 6}" x2="${x + 22}" y2="${busY + 13}" stroke="#dc2626" stroke-width="1.8"/><circle cx="${x + 22}" cy="${busY + 13}" r="2.5" fill="#dc2626"/>`;
+      out += `<line x1="${x + 22 + stepBot}" y1="${y + cardH - 6}" x2="${x + 22 + stepBot}" y2="${busY + 19}" stroke="#1e293b" stroke-width="1.8"/><circle cx="${x + 22 + stepBot}" cy="${busY + 19}" r="2.5" fill="#1e293b"/>`;
+
+      if (!isPsu) {
+        // Шина RS-485 A/B
+        out += `<line x1="${x + 22 + 2 * stepBot}" y1="${y + cardH - 6}" x2="${x + 22 + 2 * stepBot}" y2="${busY}" stroke="#16a34a" stroke-width="1.8"/><circle cx="${x + 22 + 2 * stepBot}" cy="${busY}" r="2.5" fill="#16a34a"/>`;
+        out += `<line x1="${x + 22 + 3 * stepBot}" y1="${y + cardH - 6}" x2="${x + 22 + 3 * stepBot}" y2="${busY + 6}" stroke="#84cc16" stroke-width="1.8"/><circle cx="${x + 22 + 3 * stepBot}" cy="${busY + 6}" r="2.5" fill="#84cc16"/>`;
+
+        // Питание L/COM 230V сверху слева на модуль
+        const lComX = x + 22;
+        out += `<polyline points="${lComX},${y + 6} ${lComX},${y - 12} ${x - 8},${y - 12} ${x - 8},${busY + 26} ${lComX},${busY + 26}" fill="none" stroke="#eab308" stroke-width="1.6"/>`;
+        out += `<circle cx="${lComX}" cy="${busY + 26}" r="2.5" fill="#eab308"/>`;
+
+        // Отходящие линии с реальными номерами и символами ламп
+        const outCount = m.nom.includes('MR6') ? 5 : (m.nom.includes('LED') ? 4 : 3);
+        const stepTop = (cardW - 44) / Math.max(1, topPins.length - 1);
+        for (let oi = 1; oi <= outCount; oi++) {
+          const ox = x + 22 + oi * stepTop;
+          const topY = y - 22;
+          const cObj = cList[lineIdx] || { num: `L-${lineIdx + 1}`, clamp: `X:${lineIdx + 1}` };
+          lineIdx++;
+          out += `<line x1="${ox}" y1="${y + 6}" x2="${ox}" y2="${topY}" stroke="#d97706" stroke-width="1.6"/>`;
+          out += `<circle cx="${ox}" cy="${topY - 7}" r="7" fill="#fef08a" stroke="#b45309" stroke-width="1.4"/>`;
+          out += `<line x1="${ox - 4.5}" y1="${topY - 11.5}" x2="${ox + 4.5}" y2="${topY - 2.5}" stroke="#b45309" stroke-width="1.2"/>`;
+          out += `<line x1="${ox + 4.5}" y1="${topY - 11.5}" x2="${ox - 4.5}" y2="${topY - 2.5}" stroke="#b45309" stroke-width="1.2"/>`;
+          out += `<text x="${ox}" y="${topY - 17}" font-size="8" font-weight="bold" fill="#dc2626" text-anchor="middle">${cObj.num}</text>`;
+        }
+      }
+    });
+  });
+
+  // Нижний ряд нумерованных клеммников (X1..X12)
+  const termY = curY + ctrlRows.length * (cardH + rowGap) + 12;
+  out += `<text x="${padX}" y="${termY - 8}" font-size="11" font-weight="bold" fill="#0f172a">НИЖНИЙ КЛЕММНИК ЩИТА (ВЫХОД КАБЕЛЬНЫХ ЛИНИЙ В КВАРТИРУ / ДОМ)</text>`;
+  const showTerms = cList.slice(0, 26);
+  const tW = Math.max(36, Math.floor((svgW - padX * 2) / Math.max(1, showTerms.length)));
+  showTerms.forEach((c, idx) => {
+    const tx = padX + idx * tW;
+    out += `<rect x="${tx}" y="${termY}" width="${tW - 2}" height="76" rx="3" fill="#f8fafc" stroke="#475569" stroke-width="1.3"/>`;
+    out += `<circle cx="${tx + (tW - 2) / 2}" cy="${termY + 12}" r="3.2" fill="#cbd5e1" stroke="#334155"/>`;
+    out += `<text x="${tx + (tW - 2) / 2}" y="${termY + 30}" font-size="8" font-weight="bold" fill="#dc2626" text-anchor="middle">${c.num}</text>`;
+    out += `<text x="${tx + (tW - 2) / 2}" y="${termY + 44}" font-size="7.5" font-weight="bold" fill="#0f172a" text-anchor="middle">${c.clamp}</text>`;
+    out += `<text x="${tx + (tW - 2) / 2}" y="${termY + 58}" font-size="6.5" fill="#64748b" text-anchor="middle">${c.cable.replace('ВВГнг-LS ', '')}</text>`;
+    out += `<circle cx="${tx + (tW - 2) / 2}" cy="${termY + 68}" r="3.2" fill="#cbd5e1" stroke="#334155"/>`;
+    out += `<line x1="${tx + (tW - 2) / 2}" y1="${termY + 76}" x2="${tx + (tW - 2) / 2}" y2="${termY + 96}" stroke="#d97706" stroke-width="1.5"/>`;
+  });
+
+  return out + `</svg>`;
+}
 
 function downloadWbSvg() {
   const svgEl = document.getElementById('wb-wiring-svg');
@@ -577,14 +730,13 @@ function downloadWbSvg() {
 const origCalcWbShield = calcWbShield;
 calcWbShield = function () {
   origCalcWbShield();
-  const { mods } = buildWbProject();
+  const { mods, cables } = buildWbProject();
   const wWrap = document.getElementById('wb-wire-wrap');
-  if (wWrap) wWrap.innerHTML = buildWiringSvg(mods);
+  if (wWrap) wWrap.innerHTML = buildWiringSvg(mods, cables);
   setWbView(wbViewMode);
 };
 
 calcWbShield();
-
 </script>
 </body>
 </html>

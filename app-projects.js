@@ -2121,20 +2121,36 @@ async function processAutoOfficeSalaries() {
   const now = new Date();
   const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const todayDay = now.getDate();
-  const officeEmps = emps.filter(e => e.role === 'office' && Number(e.base_salary || 0) > 0);
+
+  const isMonthlySal = e => {
+    if (Number(e.base_salary || 0) <= 0) return false;
+    if (e.role === 'office') return true;
+    if (e.role === 'foreman') {
+      const p = typeof getEmpPerms === 'function' ? getEmpPerms(e) : {};
+      return p.pay_type !== 'shift';
+    }
+    return false;
+  };
+
+  const salariedEmps = emps.filter(isMonthlySal);
   let added = false;
 
-  for (const e of officeEmps) {
-    const payDay = Math.min(31, Math.max(1, Number(String(e.pin || '').replace('AUTO-', '')) || 1));
+  for (const e of salariedEmps) {
+    const isOffice = e.role === 'office';
+    const rawPin = String(e.pin || '');
+    const payDay = isOffice ? Math.min(31, Math.max(1, Number(rawPin.replace('AUTO-', '')) || 1)) : 1;
     if (todayDay < payDay) continue;
-    const tag = `Оклад АУП за ${ym}`;
+
+    const roleLabel = isOffice ? 'Оклад АУП' : 'Оклад прораба';
+    const tag = `${roleLabel} за ${ym}`;
     const already = wLogs.some(w => Number(w.employee_id) === Number(e.id) && (w.work_name === tag || (w.comment || '').includes(tag)));
     if (!already) {
       const rate = Number(e.base_salary || 0);
       await api('work_logs', 'POST', {
         employee_id: e.id, object_id: 1, stage_id: null,
         work_name: tag, unit: 'мес', qty: 1, rate, total: rate,
-        comment: `Автоначисление (${payDay}-е число)`, status: 'approved'
+        comment: isOffice ? `Автоначисление (${payDay}-е число)` : 'Автоначисление оклада',
+        status: 'approved'
       });
       added = true;
     }

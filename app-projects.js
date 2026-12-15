@@ -2673,27 +2673,99 @@ async function openStagePhotoModal(oid, sid) {
 }
 
 function openPayModal(empId) {
-  const e = emps.find(x => Number(x.id) === Number(empId)); if (!e) return;
+  if (user.role !== 'admin') return;
+  const e = emps.find(x => Number(x.id) === Number(empId));
+  if (!e) return;
   const earned = wLogs.filter(w => Number(w.employee_id) === Number(e.id) && w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
   const paid = salPays.filter(p => Number(p.employee_id) === Number(e.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
-  const debt = Math.max(0, earned - paid);
-  openModal(`<h3>💸 Выплата: ${e.name}</h3><p style="font-size:13px;color:#64748b;margin-bottom:8px;">Текущий долг: <strong style="color:#e11d48;">${debt.toLocaleString('ru-RU')} ₽</strong></p><select id="pm-type"><option value="ЗП">ЗП</option><option value="Аванс">Аванс</option><option value="Премия">Премия</option></select><input id="pm-amt" type="number" value="${debt || ''}" placeholder="Сумма выплаты, ₽"><input id="pm-date" type="date" value="${new Date().toISOString().slice(0, 10)}"><input id="pm-note" placeholder="Комментарий"><div class="row"><button onclick="savePay(${e.id})" class="btn-green">Провести выплату</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  const rawBal = earned - paid;
+  const balHtml = rawBal >= 0
+    ? `Текущий долг: <strong style="color:#e11d48;">${rawBal.toLocaleString('ru-RU')} ₽</strong>`
+    : `Переплата (аванс): <strong style="color:#059669;">${Math.abs(rawBal).toLocaleString('ru-RU')} ₽</strong>`;
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const baseSal = Number(e.base_salary || 0);
+
+  openModal(`
+    <h3>${e.name}</h3>
+    <p style="font-size:13px;color:#64748b;margin-bottom:8px;">${balHtml}</p>
+
+    <div style="display:flex;gap:4px;background:#f1f5f9;padding:4px;border-radius:10px;margin-bottom:10px;">
+      <button type="button" id="pm-tab-pay" onclick="switchPayAccrueTab('pay')" style="flex:1;margin:0;padding:7px;border-radius:8px;font-size:12px;background:#fff;color:#0f172a;box-shadow:0 1px 4px rgba(0,0,0,.08);">Провести выплату</button>
+      <button type="button" id="pm-tab-acc" onclick="switchPayAccrueTab('acc')" style="flex:1;margin:0;padding:7px;border-radius:8px;font-size:12px;background:transparent;color:#475569;">Начислить оклад</button>
+    </div>
+
+    <div id="pm-box-pay">
+      <select id="pm-type"><option value="ЗП">ЗП</option><option value="Аванс">Аванс</option><option value="Премия">Премия</option></select>
+      <input id="pm-amt" type="number" value="${rawBal > 0 ? rawBal : ''}" placeholder="Сумма выплаты, ₽">
+      <input id="pm-date" type="date" value="${todayStr}">
+      <input id="pm-note" placeholder="Комментарий">
+      <div class="row"><button type="button" onclick="savePay(${e.id})" class="btn-green">Провести выплату</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>
+    </div>
+
+    <div id="pm-box-acc" class="hidden">
+      <p style="font-size:11px;color:#64748b;margin-bottom:6px;">Начисление оклада за месяц без привязки к объектам и этапам (попадёт в расходы Отчётов за выбранную дату):</p>
+      <label style="font-size:11px;color:#64748b;">Дата начисления (месяц):</label>
+      <input id="acc-date" type="date" value="${todayStr}">
+      <label style="font-size:11px;color:#64748b;">Сумма оклада, ₽:</label>
+      <input id="acc-amt" type="number" value="${baseSal > 0 ? baseSal : ''}" placeholder="Сумма оклада, ₽">
+      <input id="acc-note" placeholder="Примечание (необязательно)">
+      <div class="row"><button type="button" id="btn-acc-sal" onclick="accrueEmpSalary(${e.id})" class="btn-blue">Начислить оклад</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>
+    </div>
+  `);
 }
-async function savePay(empId) { const amt = Number(document.getElementById('pm-amt').value) || 0, pay_date = document.getElementById('pm-date').value, tp = document.getElementById('pm-type')?.value || '', note = document.getElementById('pm-note').value.trim(); if (amt <= 0) return alert('Введите сумму'); const comment = [tp, note].filter(Boolean).join(' · '); await api('salary_payments', 'POST', { employee_id: empId, amount: amt, pay_date, comment }); closeModal(); await refresh(); }
-function editPayModal(id) { const p = salPays.find(x => Number(x.id) === Number(id)); if (!p) return; openModal(`<h3>✏️ Редактировать выплату</h3><input id="epm-amt" type="number" value="${p.amount}"><input id="epm-date" type="date" value="${p.pay_date || ''}"><input id="epm-note" value="${p.comment || ''}"><div class="row"><button onclick="updatePay(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`); }
-async function updatePay(id) { await api('salary_payments?id=eq.' + id, 'PATCH', { amount: Number(document.getElementById('epm-amt').value) || 0, pay_date: document.getElementById('epm-date').value, comment: document.getElementById('epm-note').value.trim() }); closeModal(); await refresh(); }
-async function delPay(id) { if (!confirm('Удалить выплату?')) return; await api('salary_payments?id=eq.' + id, 'DELETE'); await refresh(); }
 
-let ohCalYear = new Date().getFullYear(), ohCalMonth = new Date().getMonth(), ohDateFrom = '', ohDateTo = '';
+function switchPayAccrueTab(t) {
+  const isPay = t === 'pay';
+  document.getElementById('pm-box-pay')?.classList.toggle('hidden', !isPay);
+  document.getElementById('pm-box-acc')?.classList.toggle('hidden', isPay);
+  const bPay = document.getElementById('pm-tab-pay');
+  const bAcc = document.getElementById('pm-tab-acc');
+  if (bPay) {
+    bPay.style.background = isPay ? '#fff' : 'transparent';
+    bPay.style.color = isPay ? '#0f172a' : '#475569';
+    bPay.style.boxShadow = isPay ? '0 1px 4px rgba(0,0,0,.08)' : 'none';
+  }
+  if (bAcc) {
+    bAcc.style.background = !isPay ? '#fff' : 'transparent';
+    bAcc.style.color = !isPay ? '#0f172a' : '#475569';
+    bAcc.style.boxShadow = !isPay ? '0 1px 4px rgba(0,0,0,.08)' : 'none';
+  }
+}
 
-function updateOhDateLabel() {
-  const lbl = document.getElementById('oh-date-lbl');
-  if (!lbl) return;
-  lbl.textContent = (!ohDateFrom && !ohDateTo)
-    ? '📅'
-    : (ohDateFrom && (!ohDateTo || ohDateFrom === ohDateTo))
-      ? `📅 ${fmtDate(ohDateFrom)}`
-      : `📅 ${fmtDate(ohDateFrom)} — ${fmtDate(ohDateTo)}`;
+async function accrueEmpSalary(empId) {
+  if (user.role !== 'admin') return;
+  const e = emps.find(x => Number(x.id) === Number(empId));
+  if (!e) return;
+  const amt = Number(document.getElementById('acc-amt')?.value || 0);
+  const dt = document.getElementById('acc-date')?.value || new Date().toISOString().slice(0, 10);
+  const note = (document.getElementById('acc-note')?.value || '').trim();
+  if (amt <= 0) return alert('Введите сумму оклада');
+
+  const btn = document.getElementById('btn-acc-sal');
+  if (btn) btn.textContent = 'Начисление...';
+
+  const ym = dt.slice(0, 7);
+  const roleLabel = e.role === 'office' ? 'Оклад АУП' : 'Оклад';
+  const title = `${roleLabel} за ${ym}`;
+  const createdIso = `${dt}T12:00:00.000Z`;
+
+  await api('work_logs', 'POST', {
+    employee_id: empId,
+    object_id: 1,
+    stage_id: null,
+    work_name: title,
+    unit: 'мес',
+    qty: 1,
+    rate: amt,
+    total: amt,
+    comment: note || 'Ручное начисление оклада',
+    status: 'approved',
+    created_at: createdIso
+  });
+
+  closeModal();
+  await refresh();
 }
 
 function toggleOhCal() {

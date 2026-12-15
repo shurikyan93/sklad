@@ -1184,14 +1184,52 @@ const salaryRowsHtml = (!isWorker && !isPrelim)
     </div>${photoBtnHtml}`
     : `<div style="font-size:13px;background:#f0fdf4;padding:8px;border-radius:10px;color:#065f46;">📑 Объёмы работ и материалов по этапу</div>${photoBtnHtml}`;
 
-  const wSumClient = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+    const wSumClient = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const wSumCost = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
   const mSumClient = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const mSumCost = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
 
-  const worksListHtml = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;"><h4 style="margin:0;">🛠️ Работы (${works.length})${!isWorker && wSumClient > 0 ? ` · <span style="color:#059669;">${wSumClient.toLocaleString('ru-RU')} ₽</span> <small style="color:#64748b;font-weight:normal;">(себест.: ${wSumCost.toLocaleString('ru-RU')} ₽)</small>` : ''}</h4>${!isWorker ? `<button type="button" onclick="openStageWorksModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Работы</button>` : ''}</div>${works.map(w => `<div class="list-row"><div><strong>${w.name}</strong><br><small style="color:#64748b;">${w.qty} ${w.unit || 'шт'}${!isWorker ? ` · Себест.: ${(Number(w.qty) * Number(w.cost_price || 0)).toLocaleString('ru-RU')} ₽ · Клиенту: ${(Number(w.qty) * Number(w.client_price || 0)).toLocaleString('ru-RU')} ₽` : ''}</small></div>${!isWorker ? `<div class="row"><button onclick="editStageItemModal(${w.id})" class="btn-sm">✏️</button><button onclick="delStageItem(${w.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">Работ пока нет</div>'}</div>`;
+  const renderItemRow = it => {
+    const sumCl = Number(it.qty || 0) * Number(it.client_price || 0);
+    const sumCs = Number(it.qty || 0) * Number(it.cost_price || 0);
+    const sub = isWorker
+      ? `${Number(it.qty)} ${it.unit || 'шт'}`
+      : `${Number(it.qty)} ${it.unit || 'шт'} · Себест.: ${sumCs.toLocaleString('ru-RU')} ₽ · Клиенту: ${sumCl.toLocaleString('ru-RU')} ₽`;
+    return `<div class="list-row" style="gap:6px;">
+      <div style="flex:1;min-width:0;"><strong>${it.name}</strong><br><small style="color:#64748b;">${sub}</small></div>
+      ${!isWorker ? `<div class="row" style="gap:4px;flex-shrink:0;">
+        <button type="button" onclick="editStageItemModal(${it.id})" class="btn-sm btn-edit btn-icon" title="Редактировать">${EDIT_SVG}</button>
+        <button type="button" onclick="delStageItem(${it.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>
+      </div>` : ''}
+    </div>`;
+  };
 
-  const matsListHtml = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;"><h4 style="margin:0;">🧱 Материалы (${mats.length})${!isWorker && mSumClient > 0 ? ` · <span style="color:#059669;">${mSumClient.toLocaleString('ru-RU')} ₽</span> <small style="color:#64748b;font-weight:normal;">(себест.: ${mSumCost.toLocaleString('ru-RU')} ₽)</small>` : ''}</h4>${!isWorker ? `<button type="button" onclick="openStageMatsModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Материалы</button>` : ''}</div>${mats.map(m => `<div class="list-row"><div><strong>${m.name}</strong><br><small style="color:#64748b;">${m.qty} ${m.unit || 'шт'}${!isWorker ? ` · Себест.: ${(Number(m.qty) * Number(m.cost_price || 0)).toLocaleString('ru-RU')} ₽ · Клиенту: ${(Number(m.qty) * Number(m.client_price || 0)).toLocaleString('ru-RU')} ₽` : ''}</small></div>${!isWorker ? `<div class="row"><button onclick="editStageItemModal(${m.id})" class="btn-sm">✏️</button><button onclick="delStageItem(${m.id})" class="btn-sm btn-red">✕</button></div>` : ''}</div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">Материалов пока нет</div>'}</div>`;
+  const transferPrelimBtn = (!isWorker && isPrelim && items.length > 0)
+    ? `<div style="margin-top:8px;"><button type="button" onclick="transferPrelimToFact(${s.id})" class="btn-sm btn-blue" style="width:100%;padding:8px;">➡️ Перенести в Отчёт (факт)</button></div>`
+    : '';
+
+  const worksListHtml = `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+      <div style="min-width:0;flex:1;">
+        <h4 style="margin:0;">🛠️ Работы (${works.length})</h4>
+        ${!isWorker ? `<small style="color:#64748b;display:block;margin-top:2px;">Клиенту: <strong style="color:#059669;white-space:nowrap;">${wSumClient.toLocaleString('ru-RU')} ₽</strong> · Себест.: <span style="white-space:nowrap;">${wSumCost.toLocaleString('ru-RU')} ₽</span></small>` : ''}
+      </div>
+      ${!isWorker ? `<button type="button" onclick="openAddStageWorkModal()" class="btn-sm btn-green" style="flex-shrink:0;width:auto;margin:0;">+ Работы</button>` : ''}
+    </div>
+    ${works.map(renderItemRow).join('') || '<div style="font-size:12px;color:#94a3b8;">Работ пока нет</div>'}
+  </div>`;
+
+  const matsListHtml = `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+      <div style="min-width:0;flex:1;">
+        <h4 style="margin:0;">🧱 Материалы (${mats.length})</h4>
+        ${!isWorker ? `<small style="color:#64748b;display:block;margin-top:2px;">Клиенту: <strong style="color:#059669;white-space:nowrap;">${mSumClient.toLocaleString('ru-RU')} ₽</strong> · Себест.: <span style="white-space:nowrap;">${mSumCost.toLocaleString('ru-RU')} ₽</span></small>` : ''}
+      </div>
+      ${!isWorker ? `<button type="button" onclick="openAddStageMatModal()" class="btn-sm btn-green" style="flex-shrink:0;width:auto;margin:0;">+ Материалы</button>` : ''}
+    </div>
+    ${mats.map(renderItemRow).join('') || '<div style="font-size:12px;color:#94a3b8;">Материалов пока нет</div>'}
+    ${transferPrelimBtn}
+  </div>`;
 
   const paysHtml = (!isWorker && !isPrelim) ? `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;"><h4 style="margin:0;">💵 Оплаты от заказчика (${pays.length})</h4><button type="button" onclick="openStagePayModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Оплата</button></div>${pays.map(p => { const pDate = p.pay_date || (p.created_at ? String(p.created_at).slice(0, 10) : ''); return `<div class="list-row"><div><strong>${Number(p.amount).toLocaleString('ru-RU')} ₽</strong> <small style="color:#64748b;">${pDate ? '· ' + pDate : ''}${p.comment ? ' · ' + p.comment : ''}</small></div><div class="row"><button onclick="editStagePayModal(${p.id})" class="btn-sm">✏️</button>${isAdmin ? `<button onclick="delStagePay(${p.id})" class="btn-sm btn-red">✕</button>` : ''}</div></div>`; }).join('') || '<div style="font-size:12px;color:#94a3b8;">Оплат пока нет</div>'}</div>` : '';
 

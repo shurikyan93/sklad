@@ -2767,6 +2767,35 @@ async function accrueEmpSalary(empId) {
   closeModal();
   await refresh();
 }
+async function savePay(empId) {
+  const amt = Number(document.getElementById('pm-amt').value) || 0;
+  const pay_date = document.getElementById('pm-date').value;
+  const tp = document.getElementById('pm-type')?.value || '';
+  const note = document.getElementById('pm-note').value.trim();
+  if (amt <= 0) return alert('Введите сумму');
+  const comment = [tp, note].filter(Boolean).join(' · ');
+  await api('salary_payments', 'POST', { employee_id: empId, amount: amt, pay_date, comment });
+  closeModal();
+  await refresh();
+}
+
+function editPayModal(id) {
+  const p = salPays.find(x => Number(x.id) === Number(id));
+  if (!p) return;
+  openModal(`<h3>✏️ Редактировать выплату</h3><input id="epm-amt" type="number" value="${p.amount}"><input id="epm-date" type="date" value="${p.pay_date || ''}"><input id="epm-note" value="${p.comment || ''}"><div class="row"><button onclick="updatePay(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+async function updatePay(id) {
+  await api('salary_payments?id=eq.' + id, 'PATCH', { amount: Number(document.getElementById('epm-amt').value) || 0, pay_date: document.getElementById('epm-date').value, comment: document.getElementById('epm-note').value.trim() });
+  closeModal();
+  await refresh();
+}
+
+async function delPay(id) {
+  if (!confirm('Удалить выплату?')) return;
+  await api('salary_payments?id=eq.' + id, 'DELETE');
+  await refresh();
+}
 
 function toggleOhCal() {
   const box = document.getElementById('oh-cal-box');

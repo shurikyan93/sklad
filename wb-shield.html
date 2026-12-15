@@ -492,85 +492,8 @@ function buildWiringSvg(mods, cables) {
     <line x1="530" y1="42" x2="555" y2="42" stroke="#1e293b" stroke-width="2.5"/><text x="560" y="45" fill="#0f172a">GND / Коммутация</text>
     <line x1="690" y1="42" x2="715" y2="42" stroke="#d97706" stroke-width="2.5"/><text x="720" y="45" fill="#b45309">Отходящие линии</text>
   </g>`;
-  let lineCounter = 1;
-  rows.forEach((rList, rIdx) => {
-    const y = padY + rIdx * (cardH + rowGap);
-    const busY = y + cardH + 46;
-
-    if (rList.length > 0) {
-      const xStart = 24;
-      const xEnd = padX + (rList.length - 1) * (cardW + gapX) + cardW - 20;
-      out += `<line x1="${xStart}" y1="${busY}" x2="${xEnd}" y2="${busY}" stroke="#16a34a" stroke-width="2"/>`;
-      out += `<line x1="${xStart}" y1="${busY + 6}" x2="${xEnd}" y2="${busY + 6}" stroke="#84cc16" stroke-width="2"/>`;
-      out += `<line x1="${xStart}" y1="${busY + 14}" x2="${xEnd}" y2="${busY + 14}" stroke="#dc2626" stroke-width="2"/>`;
-      out += `<line x1="${xStart}" y1="${busY + 20}" x2="${xEnd}" y2="${busY + 20}" stroke="#1e293b" stroke-width="2"/>`;
-
-      if (rIdx > 0) {
-        const prevBusY = padY + (rIdx - 1) * (cardH + rowGap) + cardH + 46;
-        out += `<line x1="24" y1="${prevBusY}" x2="24" y2="${busY}" stroke="#16a34a" stroke-width="2"/>`;
-        out += `<line x1="28" y1="${prevBusY + 6}" x2="28" y2="${busY + 6}" stroke="#84cc16" stroke-width="2"/>`;
-        out += `<line x1="34" y1="${prevBusY + 14}" x2="34" y2="${busY + 14}" stroke="#dc2626" stroke-width="2"/>`;
-        out += `<line x1="38" y1="${prevBusY + 20}" x2="38" y2="${busY + 20}" stroke="#1e293b" stroke-width="2"/>`;
-      }
-    }
-
-    rList.forEach((m, cIdx) => {
-      const x = padX + cIdx * (cardW + gapX);
-      const isPsu = m.cls === 'psu';
-      const fillBg = isPsu ? '#eff6ff' : '#f8fafc';
-      const strokeCol = isPsu ? '#2563eb' : '#334155';
-
-      out += `<rect x="${x}" y="${y}" width="${cardW}" height="${cardH}" rx="6" fill="${fillBg}" stroke="${strokeCol}" stroke-width="2"/>`;
-      out += `<rect x="${x + 12}" y="${y + 6}" width="${cardW - 24}" height="22" rx="3" fill="#15803d"/>`;
-      const topPins = isPsu ? ['L', 'N', 'PE', '+24V', 'GND'] : ['L/COM', 'O1', 'O2', 'O3', 'O4', 'O5', 'O6'];
-      topPins.forEach((p, pi) => {
-        const px = x + 22 + pi * ((cardW - 44) / Math.max(1, topPins.length - 1));
-        out += `<circle cx="${px}" cy="${y + 14}" r="3.2" fill="#dcfce7" stroke="#14532d" stroke-width="1"/>`;
-        out += `<text x="${px}" y="${y + 25}" font-size="6.5" fill="#ffffff" text-anchor="middle" font-weight="bold">${p}</text>`;
-      });
-
-      out += `<rect x="${x + 24}" y="${y + 42}" width="${cardW - 48}" height="62" rx="4" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>`;
-      out += `<circle cx="${x + 38}" cy="${y + 55}" r="7" fill="${isPsu ? '#2563eb' : '#65a30d'}"/><text x="${x + 38}" y="${y + 58}" font-size="7" fill="#fff" text-anchor="middle" font-weight="bold">${isPsu ? 'DC' : 'wb'}</text>`;
-      out += `<text x="${x + 52}" y="${y + 58}" font-size="10" font-weight="bold" fill="#0f172a">${m.nom}</text>`;
-      out += `<text x="${x + cardW / 2}" y="${y + 75}" font-size="9" font-weight="bold" fill="#334155" text-anchor="middle">${m.label}</text>`;
-      out += `<text x="${x + cardW / 2}" y="${y + 92}" font-size="7.5" fill="#64748b" text-anchor="middle">${m.spec.slice(0, 34)}</text>`;
-
-      out += `<rect x="${x + 12}" y="${y + cardH - 28}" width="${cardW - 24}" height="22" rx="3" fill="${isPsu ? '#1d4ed8' : '#15803d'}"/>`;
-      const botPins = isPsu ? ['+24V', '+24V', 'GND', 'GND'] : ['+24V', 'GND', 'A', 'B', 'i1', 'i2', 'i3', 'i4'];
-      botPins.forEach((p, pi) => {
-        const px = x + 22 + pi * ((cardW - 44) / Math.max(1, botPins.length - 1));
-        out += `<circle cx="${px}" cy="${y + cardH - 19}" r="3" fill="#f8fafc" stroke="#0f172a" stroke-width="0.9"/>`;
-        out += `<text x="${px}" y="${y + cardH - 9}" font-size="6.5" fill="#ffffff" text-anchor="middle" font-weight="bold">${p}</text>`;
-      });
-
-      const p24x = x + 22;
-      const gndx = x + 22 + ((cardW - 44) / Math.max(1, botPins.length - 1));
-      out += `<line x1="${p24x}" y1="${y + cardH - 6}" x2="${p24x}" y2="${busY + 14}" stroke="#dc2626" stroke-width="1.8"/><circle cx="${p24x}" cy="${busY + 14}" r="2.5" fill="#dc2626"/>`;
-      out += `<line x1="${gndx}" y1="${y + cardH - 6}" x2="${gndx}" y2="${busY + 20}" stroke="#1e293b" stroke-width="1.8"/><circle cx="${gndx}" cy="${busY + 20}" r="2.5" fill="#1e293b"/>`;
-
-      if (!isPsu) {
-        const ax = x + 22 + 2 * ((cardW - 44) / Math.max(1, botPins.length - 1));
-        const bx = x + 22 + 3 * ((cardW - 44) / Math.max(1, botPins.length - 1));
-        out += `<line x1="${ax}" y1="${y + cardH - 6}" x2="${ax}" y2="${busY}" stroke="#16a34a" stroke-width="1.8"/><circle cx="${ax}" cy="${busY}" r="2.5" fill="#16a34a"/>`;
-        out += `<line x1="${bx}" y1="${y + cardH - 6}" x2="${bx}" y2="${busY + 6}" stroke="#84cc16" stroke-width="1.8"/><circle cx="${bx}" cy="${busY + 6}" r="2.5" fill="#84cc16"/>`;
-
-        const outCount = m.nom.includes('MR6') ? 4 : (m.nom.includes('LED') ? 4 : 3);
-        for (let oi = 1; oi <= outCount; oi++) {
-          const ox = x + 22 + oi * ((cardW - 44) / Math.max(1, topPins.length - 1));
-          const topY = y - 22;
-          out += `<line x1="${ox}" y1="${y + 6}" x2="${ox}" y2="${topY}" stroke="#d97706" stroke-width="1.6"/>`;
-          out += `<circle cx="${ox}" cy="${topY - 7}" r="7" fill="#fef08a" stroke="#b45309" stroke-width="1.4"/>`;
-          out += `<line x1="${ox - 4.5}" y1="${topY - 11.5}" x2="${ox + 4.5}" y2="${topY - 2.5}" stroke="#b45309" stroke-width="1.2"/>`;
-          out += `<line x1="${ox + 4.5}" y1="${topY - 11.5}" x2="${ox - 4.5}" y2="${topY - 2.5}" stroke="#b45309" stroke-width="1.2"/>`;
-          out += `<text x="${ox}" y="${topY - 18}" font-size="8.5" font-weight="bold" fill="#dc2626" text-anchor="middle">${lineCounter++}</text>`;
-        }
-      }
-    });
-  });
-
-  return out + `</svg>`;
-}
-  let curY = 62;
+  
+    let curY = 62;
   const drawPwrRow = (list, rIdx) => {
     if (!list.length) return;
     let curX = 36;

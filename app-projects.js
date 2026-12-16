@@ -1293,7 +1293,6 @@ const salaryRowsHtml = (!isWorker && !isPrelim)
       <small style="color:#64748b;">${o.name}</small>
       <div class="row" style="gap:6px;margin-top:2px;">
         <h3 style="margin:0;flex:1;min-width:0;">${s.name}</h3>
-        ${!isWorker ? `<button type="button" onclick="renameStageModal(${s.id})" class="btn-sm btn-edit btn-icon" title="Редактировать этап">${EDIT_SVG}</button>` : ''}
         <button type="button" onclick="openObj(${curObjId})" class="btn-sm btn-dark">← Этапы</button>
       </div>
     </div>

@@ -3652,7 +3652,7 @@ function exportClientPricePDF() {
     const items = parsed.filter(x => x.cat === cat);
     if (!items.length) return '';
     const rows = items.map(it => {
-      const pr = Number(it.client_price ?? it.price ?? 0);
+            const pr = Number(it.rate_client ?? it.client_price ?? it.price ?? it.rate ?? 0);
       return `<tr>
         <td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${rowNum++}</td>
         <td style="border:1px solid #94a3b8;padding:5px;">${it.name}</td>

@@ -3664,7 +3664,12 @@ function exportClientPricePDF() {
       <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${rows}</table>`;
   }).join('');
 
-  const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">
+    const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">
+    <style>
+      h4 { page-break-after: avoid; break-after: avoid; }
+      tr { page-break-inside: avoid; break-inside: avoid; }
+      thead { display: table-header-group; }
+    </style>
     ${companyHdr}
     <h2 style="margin:0 0 4px;font-size:17px;">ПРАЙС-ЛИСТ НА ЭЛЕКТРОМОНТАЖНЫЕ РАБОТЫ</h2>
     <p style="font-size:11px;color:#475569;margin:0 0 10px;">Актуален на ${new Date().toLocaleDateString('ru-RU')} · Указаны базовые расценки на работы без учёта стоимости материалов</p>
@@ -3673,6 +3678,13 @@ function exportClientPricePDF() {
 
   closeModal();
   const cleanName = `Прайс_лист_${new Date().toISOString().slice(0, 10)}.pdf`;
-  html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).save();
+  html2pdf().from(pdfHtml).set({
+    margin:,
+    filename: cleanName,
+    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
+    html2canvas: { scale: 2 },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  }).save();
 }
+
 

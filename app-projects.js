@@ -2115,7 +2115,7 @@ async function saveQuickWork() {
 }
 
 let officeAutoChecked = false;
-async function processAutoOfficeSalaries() {
+async function processAutoOfficeSalaries() { return; }
   if (officeAutoChecked || !user || user.role === 'worker') return;
   officeAutoChecked = true;
   const now = new Date();
@@ -2202,9 +2202,35 @@ function renderSalaryMod() {
     }).join('') || '<div style="font-size:12px;color:#94a3b8;">Нет работ на проверке</div>';
   }
 
-  if (isAdmin) {
+    if (isAdmin) {
+    const curYm = new Date().toISOString().slice(0, 7);
+    const isFixedSal = e => {
+      if (e.role === 'office') return true;
+      if (e.role === 'foreman') {
+        const p = typeof getEmpPerms === 'function' ? getEmpPerms(e) : {};
+        return p.pay_type !== 'shift' && Number(e.base_salary || 0) > 0;
+      }
+      return false;
+    };
+
     let totalDebt = 0;
     document.getElementById('s-debt-list').innerHTML = emps.map(e => {
+      if (isFixedSal(e)) {
+        const paidMonth = salPays
+          .filter(p => Number(p.employee_id) === Number(e.id) && String(p.pay_date || p.created_at || '').startsWith(curYm))
+          .reduce((s, p) => s + Number(p.amount || 0), 0);
+        return `<div class="list-row" style="gap:8px;padding:10px 0;">
+          <div onclick="openPayModal(${e.id})" style="flex:1;min-width:0;cursor:pointer;">
+            <strong style="font-size:14px;color:#0f172a;">${e.name}</strong>
+            <br><small style="color:#64748b;">Оклад (${e.role === 'office' ? 'АУП' : 'Прораб'}) · за мес.: ${paidMonth.toLocaleString('ru-RU')} ₽</small>
+          </div>
+          <div class="row" style="gap:8px;flex-shrink:0;">
+            <button type="button" onclick="openPayModal(${e.id})" class="btn-sm btn-green" style="margin:0;padding:6px 10px;">+ Выплата</button>
+            <button type="button" onclick="openEmpStatementModal(${e.id})" class="btn-sm btn-dark btn-icon" title="Выписка движений за период">📄</button>
+          </div>
+        </div>`;
+      }
+
       const earned = wLogs.filter(w => Number(w.employee_id) === Number(e.id) && w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
       const paid = salPays.filter(p => Number(p.employee_id) === Number(e.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
       const debt = earned - paid;
@@ -2247,6 +2273,26 @@ function renderSalaryMod() {
   document.getElementById('s-pay-history').innerHTML = groupedHtml || '<div style="font-size:12px;color:#94a3b8;">Выплат пока нет</div>';
   document.getElementById('sp-more-btn')?.classList.add('hidden');
   renderStaffWorkJournal();
+}
+
+function openPayModal(empId) {
+  const e = emps.find(x => Number(x.id) === Number(empId));
+  if (!e) return;
+  const isFixed = e.role === 'office' || (e.role === 'foreman' && Number(e.base_salary || 0) > 0 && (typeof getEmpPerms !== 'function' || getEmpPerms(e).pay_type !== 'shift'));
+  const earned = wLogs.filter(w => Number(w.employee_id) === Number(e.id) && w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
+  const paid = salPays.filter(p => Number(p.employee_id) === Number(e.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
+  const debt = Math.max(0, earned - paid);
+  const subHtml = isFixed
+    ? `Оклад в карточке: <strong>${Number(e.base_salary || 0).toLocaleString('ru-RU')} ₽/мес</strong>`
+    : `Текущий долг по табелю: <strong style="color:#e11d48;">${debt.toLocaleString('ru-RU')} ₽</strong>`;
+
+  openModal(`<h3>Выплата: ${e.name}</h3>
+    <p style="font-size:13px;color:#64748b;margin-bottom:8px;">${subHtml}</p>
+    <select id="pm-type"><option value="ЗП">ЗП</option><option value="Аванс">Аванс</option><option value="Премия">Премия</option></select>
+    <input id="pm-amt" type="number" value="${isFixed ? (Number(e.base_salary || 0) || '') : (debt || '')}" placeholder="Сумма выплаты, ₽">
+    <input id="pm-date" type="date" value="${new Date().toISOString().slice(0, 10)}">
+    <input id="pm-note" placeholder="Комментарий">
+    <div class="row"><button type="button" onclick="savePay(${e.id})" class="btn-green">Провести выплату</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
 
 function shareEmpStatementMessenger(empId) {
@@ -3126,6 +3172,18 @@ function renderReports() {
     return true;
   };
 
+  const isFixedSalEmp = emp => {
+    if (!emp) return false;
+    if (emp.role === 'office') return true;
+    if (emp.role === 'foreman') {
+      const p = typeof getEmpPerms === 'function' ? getEmpPerms(emp) : {};
+      return p.pay_type !== 'shift' && Number(emp.base_salary || 0) > 0;
+    }
+    return false;
+  };
+
+  const isLegacySalLog = w => w.unit === 'мес' || String(w.work_name || '').startsWith('Оклад ');
+
   const inc = isAllEmp ? stagePays
     .filter(p => (isAllObj ? true : (isAllSt ? (Number(p.object_id) === Number(oid) || stIds.has(Number(p.stage_id))) : Number(p.stage_id) === Number(sid))) && inRepPeriod(p.pay_date || p.created_at))
     .reduce((a, b) => a + Number(b.amount || 0), 0) : 0;
@@ -3136,6 +3194,7 @@ function renderReports() {
 
   const workLogs = wLogs.filter(w =>
     w.status === 'approved' &&
+    !isLegacySalLog(w) &&
     (isAllObj ? true : (isAllSt ? (Number(w.object_id) === Number(oid) || stIds.has(Number(w.stage_id))) : Number(w.stage_id) === Number(sid))) &&
     (isAllEmp || Number(w.employee_id) === Number(eid)) &&
     inRepPeriod(w.created_at)
@@ -3151,7 +3210,7 @@ function renderReports() {
   const oh = (isAllObj && isAllSt && isAllEmp) ? overheads.filter(o => inRepPeriod(o.expense_date || o.created_at)).reduce((a, b) => a + Number(b.amount || 0), 0) : 0;
   const officeSal = (isAllObj && isAllSt) ? salPays.filter(p => {
     const emp = emps.find(e => Number(e.id) === Number(p.employee_id));
-    return emp && emp.role === 'office' && (isAllEmp || Number(p.employee_id) === Number(eid)) && inRepPeriod(p.pay_date || p.created_at);
+    return isFixedSalEmp(emp) && (isAllEmp || Number(p.employee_id) === Number(eid)) && inRepPeriod(p.pay_date || p.created_at);
   }).reduce((a, b) => a + Number(b.amount || 0), 0) : 0;
 
   const profit = inc - mat - work - oh - officeSal;
@@ -3162,10 +3221,10 @@ function renderReports() {
     ${isAllEmp ? `<div class="list-row"><span>Поступило от заказчиков:</span><strong>${inc.toLocaleString('ru-RU')} ₽</strong></div>
     <div class="list-row"><span>Закупка материалов (факт):</span><strong>${mat.toLocaleString('ru-RU')} ₽</strong></div>` : ''}
     <div class="list-row"><span>Подтверждённая ЗП на объектах:</span><strong>${work.toLocaleString('ru-RU')} ₽</strong></div>
-    ${(isAllObj && isAllSt) ? `<div class="list-row"><span>Оклады АУП / офиса:</span><strong>${officeSal.toLocaleString('ru-RU')} ₽</strong></div>
+    ${(isAllObj && isAllSt) ? `<div class="list-row"><span>Оклады (АУП и прораб):</span><strong>${officeSal.toLocaleString('ru-RU')} ₽</strong></div>
     ${isAllEmp ? `<div class="list-row"><span>Накладные расходы компании:</span><strong>${oh.toLocaleString('ru-RU')} ₽</strong></div>` : ''}` : ''}
     ${(isAllEmp && showBonusReserve) ? `<div class="list-row" style="background:#f8fafc;padding:8px;border-radius:8px;margin-top:4px;">
-      <span>Резерв премии<br><small style="color:#64748b;">(Сметная ЗП − Оклад по сменам)</small></span>
+      <span>Индикатор эффективности бригады<br><small style="color:#64748b;">(Сметная ЗП − Оклад по сменам)</small></span>
       <strong style="color:${bonusReserve >= 0 ? '#059669' : '#e11d48'};">${bonusReserve >= 0 ? '+' : ''}${bonusReserve.toLocaleString('ru-RU')} ₽</strong>
     </div>` : ''}
     ${isAllEmp ? `<div class="list-row" style="border-top:2px solid #cbd5e1;margin-top:6px;padding-top:8px;">

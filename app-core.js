@@ -580,20 +580,32 @@ function openHub() {
    return sum + Math.max(0, oTotal - oPaid);
  }, 0);
 
-        const staffDebt = emps.reduce((sum, e) => {
-      const earned = wLogs.filter(w => Number(w.employee_id) === Number(e.id) && w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
+           const isFixedSalHub = emp => {
+      if (!emp) return false;
+      if (emp.role === 'office') return true;
+      if (emp.role === 'foreman') {
+        const p = typeof getEmpPerms === 'function' ? getEmpPerms(emp) : {};
+        return p.pay_type !== 'shift' && Number(emp.base_salary || 0) > 0;
+      }
+      return false;
+    };
+    const isLegacySalHub = w => w.unit === 'мес' || String(w.work_name || '').startsWith('Оклад ');
+
+    const staffDebt = emps.reduce((sum, e) => {
+      if (isFixedSalHub(e)) return sum;
+      const earned = wLogs.filter(w => Number(w.employee_id) === Number(e.id) && w.status === 'approved' && !isLegacySalHub(w)).reduce((s, w) => s + Number(w.total || 0), 0);
       const paid = salPays.filter(p => Number(p.employee_id) === Number(e.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
       return sum + Math.max(0, earned - paid);
     }, 0);
 
-       const inPeriod = d => String(d || '').startsWith(periodPrefix);
+    const inPeriod = d => String(d || '').startsWith(periodPrefix);
     const pInc = stagePays.filter(p => inPeriod(p.pay_date || p.created_at)).reduce((s, p) => s + Number(p.amount || 0), 0);
     const pOh = overheads.filter(o => inPeriod(o.expense_date || o.created_at)).reduce((s, o) => s + Number(o.amount || 0), 0);
-    const pWork = wLogs.filter(w => w.status === 'approved' && inPeriod(w.created_at)).reduce((s, w) => s + Number(w.total || 0), 0);
+    const pWork = wLogs.filter(w => w.status === 'approved' && !isLegacySalHub(w) && inPeriod(w.created_at)).reduce((s, w) => s + Number(w.total || 0), 0);
     const pMat = stageItems.filter(i => i.estimate_type === 'fact' && i.item_kind === 'mat' && inPeriod(i.created_at)).reduce((s, i) => s + Number(i.qty || 0) * Number(i.cost_price || 0), 0);
     const pOffice = salPays.filter(p => {
       const emp = emps.find(e => Number(e.id) === Number(p.employee_id));
-      return emp && emp.role === 'office' && inPeriod(p.pay_date || p.created_at);
+      return isFixedSalHub(emp) && inPeriod(p.pay_date || p.created_at);
     }).reduce((s, p) => s + Number(p.amount || 0), 0);
     const pProfit = pInc - pWork - pMat - pOh - pOffice;
 

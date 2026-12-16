@@ -483,7 +483,7 @@ function openFeaturesModal() {
       ${row('salary', 'Бригада, табель и ЗП', 'Сотрудники, смены, чеки и выплаты', f.salary)}
       ${row('price', 'Прайс-лист работ', 'Справочник расценок для сметы', f.price)}
       ${row('finance_all', 'Финансы, накладные и отчёты', 'Накладные расходы и сводная аналитика', finChecked)}
-      ${row('bonus_reserve', 'Резерв премии в отчётах', 'Сравнение сметной ЗП с выплаченными окладами', !!f.bonus_reserve)}
+      ${row('bonus_reserve', 'Индикатор эффективности бригады', 'Сравнение сметной ЗП с выплаченными окладами', !!f.bonus_reserve)}
     </div>
 
     <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:10px;margin-bottom:10px;">

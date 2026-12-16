@@ -3582,3 +3582,76 @@ async function delReceiptLog(id) {
   await refresh();
   renderReceiptsTab();
 }
+function openClientPricePdfModal() {
+  const list = Array.isArray(workTypes) ? workTypes : [];
+  if (!list.length) return alert('Прайс-лист пока пуст');
+
+  const cats = Array.from(new Set(list.map(w => String(w.category || 'Общие работы').trim()))).sort((a, b) => a.localeCompare(b, 'ru'));
+
+  const catsHtml = cats.map((cat, idx) => {
+    const cnt = list.filter(w => String(w.category || 'Общие работы').trim() === cat).length;
+    return `<label class="list-row" style="cursor:pointer;gap:10px;padding:8px 2px;">
+      <input type="checkbox" class="pdf-price-cat-chk" value="${cat.replace(/"/g, '&quot;')}" checked style="width:18px;height:18px;margin:0;accent-color:#2563eb;flex-shrink:0;">
+      <div style="flex:1;min-width:0;"><strong>${cat}</strong></div>
+      <small style="color:#64748b;">${cnt} поз.</small>
+    </label>`;
+  }).join('');
+
+  openModal(`
+    <h3>📄 Прайс-лист для заказчика (PDF)</h3>
+    <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Отметьте разделы, которые нужно включить в прайс (внутренняя себестоимость в документ не попадает):</p>
+    <div class="row" style="gap:6px;margin-bottom:8px;">
+      <button type="button" onclick="document.querySelectorAll('.pdf-price-cat-chk').forEach(c=>c.checked=true)" class="btn-sm" style="flex:1;margin:0;background:#e2e8f0;color:#1e293b;">Выбрать все</button>
+      <button type="button" onclick="document.querySelectorAll('.pdf-price-cat-chk').forEach(c=>c.checked=false)" class="btn-sm" style="flex:1;margin:0;background:#e2e8f0;color:#1e293b;">Снять все</button>
+    </div>
+    <div style="max-height:46vh;overflow-y:auto;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;margin-bottom:10px;">
+      ${catsHtml}
+    </div>
+    <div class="row" style="gap:8px;">
+      <button type="button" onclick="exportClientPricePDF()" class="btn-green" style="flex:1.4;margin:0;">Скачать PDF</button>
+      <button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;">Отмена</button>
+    </div>
+  `);
+}
+
+function exportClientPricePDF() {
+  if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');
+  const selectedCats = new Set(Array.from(document.querySelectorAll('.pdf-price-cat-chk:checked')).map(c => c.value));
+  if (!selectedCats.size) return alert('Выберите хотя бы один раздел прайс-листа');
+
+  const list = (Array.isArray(workTypes) ? workTypes : []).filter(w => selectedCats.has(String(w.category || 'Общие работы').trim()));
+  if (!list.length) return alert('В выбранных разделах нет позиций');
+
+  const companyHdr = typeof buildPdfCompanyHeader === 'function' ? buildPdfCompanyHeader() : '';
+  const catsOrdered = Array.from(selectedCats);
+
+  const tableHead = '<tr style="background:#e2e8f0;"><th style="border:1px solid #94a3b8;padding:5px;width:32px;">№</th><th style="border:1px solid #94a3b8;padding:5px;text-align:left;">Наименование работ</th><th style="border:1px solid #94a3b8;padding:5px;width:55px;">Ед. изм.</th><th style="border:1px solid #94a3b8;padding:5px;width:85px;">Цена, ₽</th></tr>';
+
+  let rowNum = 1;
+  const sectionsHtml = catsOrdered.map(cat => {
+    const items = list.filter(w => String(w.category || 'Общие работы').trim() === cat);
+    if (!items.length) return '';
+    const rows = items.map(it => {
+      const pr = Number(it.client_price ?? it.price ?? 0);
+      return `<tr>
+        <td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${rowNum++}</td>
+        <td style="border:1px solid #94a3b8;padding:5px;">${it.name}</td>
+        <td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${it.unit || 'шт'}</td>
+        <td style="border:1px solid #94a3b8;padding:5px;text-align:right;"><strong>${pr > 0 ? pr.toLocaleString('ru-RU') : 'по договор.'}</strong></td>
+      </tr>`;
+    }).join('');
+    return `<h4 style="margin:10px 0 4px;font-size:13px;background:#f1f5f9;padding:5px 8px;border-left:3px solid #0f172a;">${cat}</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${rows}</table>`;
+  }).join('');
+
+  const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">
+    ${companyHdr}
+    <h2 style="margin:0 0 4px;font-size:17px;">ПРАЙС-ЛИСТ НА ЭЛЕКТРОМОНТАЖНЫЕ РАБОТЫ</h2>
+    <p style="font-size:11px;color:#475569;margin:0 0 10px;">Актуален на ${new Date().toLocaleDateString('ru-RU')} · Указаны базовые расценки на работы без учёта стоимости материалов</p>
+    ${sectionsHtml}
+  </div>`;
+
+  closeModal();
+  const cleanName = `Прайс_лист_${new Date().toISOString().slice(0, 10)}.pdf`;
+  html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).save();
+}

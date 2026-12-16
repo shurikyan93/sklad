@@ -3582,14 +3582,32 @@ async function delReceiptLog(id) {
   await refresh();
   renderReceiptsTab();
 }
+function getPriceArraySafe() {
+  if (typeof wTypes !== 'undefined' && Array.isArray(wTypes)) return wTypes;
+  if (typeof prices !== 'undefined' && Array.isArray(prices)) return prices;
+  if (typeof priceList !== 'undefined' && Array.isArray(priceList)) return priceList;
+  return [];
+}
+
+function splitPriceCatAndName(w) {
+  const rawName = String(w.name || '').trim();
+  if (w.category && String(w.category).trim()) {
+    return { cat: String(w.category).trim(), name: rawName };
+  }
+  const m = rawName.match(/^\[([^\]]+)\]\s*(.+)$/);
+  if (m) return { cat: m[1].trim(), name: m[2].trim() };
+  return { cat: 'Общие работы', name: rawName };
+}
+
 function openClientPricePdfModal() {
-  const list = Array.isArray(workTypes) ? workTypes : [];
+  const list = getPriceArraySafe();
   if (!list.length) return alert('Прайс-лист пока пуст');
 
-  const cats = Array.from(new Set(list.map(w => String(w.category || 'Общие работы').trim()))).sort((a, b) => a.localeCompare(b, 'ru'));
+  const parsed = list.map(w => ({ ...w, ...splitPriceCatAndName(w) }));
+  const cats = Array.from(new Set(parsed.map(x => x.cat))).sort((a, b) => a.localeCompare(b, 'ru'));
 
-  const catsHtml = cats.map((cat, idx) => {
-    const cnt = list.filter(w => String(w.category || 'Общие работы').trim() === cat).length;
+  const catsHtml = cats.map(cat => {
+    const cnt = parsed.filter(x => x.cat === cat).length;
     return `<label class="list-row" style="cursor:pointer;gap:10px;padding:8px 2px;">
       <input type="checkbox" class="pdf-price-cat-chk" value="${cat.replace(/"/g, '&quot;')}" checked style="width:18px;height:18px;margin:0;accent-color:#2563eb;flex-shrink:0;">
       <div style="flex:1;min-width:0;"><strong>${cat}</strong></div>
@@ -3619,8 +3637,10 @@ function exportClientPricePDF() {
   const selectedCats = new Set(Array.from(document.querySelectorAll('.pdf-price-cat-chk:checked')).map(c => c.value));
   if (!selectedCats.size) return alert('Выберите хотя бы один раздел прайс-листа');
 
-  const list = (Array.isArray(workTypes) ? workTypes : []).filter(w => selectedCats.has(String(w.category || 'Общие работы').trim()));
-  if (!list.length) return alert('В выбранных разделах нет позиций');
+  const parsed = getPriceArraySafe()
+    .map(w => ({ ...w, ...splitPriceCatAndName(w) }))
+    .filter(x => selectedCats.has(x.cat));
+  if (!parsed.length) return alert('В выбранных разделах нет позиций');
 
   const companyHdr = typeof buildPdfCompanyHeader === 'function' ? buildPdfCompanyHeader() : '';
   const catsOrdered = Array.from(selectedCats);
@@ -3629,7 +3649,7 @@ function exportClientPricePDF() {
 
   let rowNum = 1;
   const sectionsHtml = catsOrdered.map(cat => {
-    const items = list.filter(w => String(w.category || 'Общие работы').trim() === cat);
+    const items = parsed.filter(x => x.cat === cat);
     if (!items.length) return '';
     const rows = items.map(it => {
       const pr = Number(it.client_price ?? it.price ?? 0);
@@ -3655,3 +3675,4 @@ function exportClientPricePDF() {
   const cleanName = `Прайс_лист_${new Date().toISOString().slice(0, 10)}.pdf`;
   html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).save();
 }
+

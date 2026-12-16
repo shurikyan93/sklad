@@ -282,13 +282,24 @@ function openObj(oid) {
     </div>`).join('') || '<div style="font-size:12px;color:#94a3b8;margin-top:4px;">Проекты, схемы щитов и чертежи ещё не прикреплены</div>'}
   </div>`;
 
-  const stagesList = oStages.map(s => {
+    const stagesList = oStages.map(s => {
     const st = getStageStatus(s);
     const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
     const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
     const paidSum = stagePays.filter(p => Number(p.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.amount || 0), 0);
     const sub = `<br><small style="color:#64748b;">Смета: ${totalClient.toLocaleString('ru-RU')} ₽ · Оплачено: ${paidSum.toLocaleString('ru-RU')} ₽</small>`;
-    return `<div class="card" onclick="openStage(${s.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;"><div style="flex:1;min-width:0;"><strong>${s.name}</strong>${sub}</div><span class="badge ${st}" style="flex-shrink:0;">${stNames[st]}</span></div></div>`;
+    const editBtn = !isWorker
+      ? `<button type="button" onclick="event.stopPropagation();renameStageModal(${s.id})" class="btn-sm btn-edit btn-icon" style="margin:0;flex-shrink:0;" title="Редактировать или удалить этап">${EDIT_SVG}</button>`
+      : '';
+    return `<div class="card" onclick="openStage(${s.id})" style="cursor:pointer;">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
+        <div style="flex:1;min-width:0;"><strong>${s.name}</strong>${sub}</div>
+        <div class="row" style="gap:6px;flex-shrink:0;">
+          <span class="badge ${st}">${stNames[st]}</span>
+          ${editBtn}
+        </div>
+      </div>
+    </div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапов пока нет</div>';
 
   const stagesHtml = isWorker ? '' : `<div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin:14px 4px 8px;">Этапы работ (${oStages.length})</div>${stagesList}`;
@@ -332,10 +343,30 @@ async function returnStageMatsToStock(sid) {
   }
 }
 
-async function delStage(sid) {
-  if (!confirm('Удалить этап? Материалы вернутся на склад, а сам этап сохранится в Корзине на 24 часа.')) return;
+function delStage(sid) {
+  const st = stages.find(x => Number(x.id) === Number(sid));
+  if (!st) return;
+  const matCnt = stageItems.filter(i => Number(i.stage_id) === Number(sid) && i.estimate_type === 'fact' && i.item_kind === 'mat').length;
+
+  openModal(`<h3 style="display:flex;align-items:center;gap:6px;color:#b91c1c;">${TRASH_SVG} <span>Удалить этап?</span></h3>
+    <p style="font-size:13px;color:#334155;margin-bottom:8px;">Этап <strong>«${st.name}»</strong> будет удалён (сохранится в Корзине на 24 часа).</p>
+    ${matCnt > 0 ? `<label class="list-row" style="cursor:pointer;gap:10px;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:10px;">
+      <input type="checkbox" id="del-st-ret-mats" style="width:18px;height:18px;margin:0;accent-color:#059669;flex-shrink:0;">
+      <div style="flex:1;min-width:0;font-size:12px;"><strong>Вернуть материалы на склад</strong><br><small style="color:#64748b;">Снимите галочку, если удаляете тестовые или сводные записи</small></div>
+    </label>` : ''}
+    <div class="row" style="gap:8px;">
+      <button type="button" id="btn-confirm-del-st" onclick="confirmDelStage(${sid})" class="btn-red" style="flex:1.3;margin:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${TRASH_SVG} <span>Удалить</span></button>
+      <button type="button" onclick="closeModal()" class="btn-dark" style="flex:1;margin:0;">Отмена</button>
+    </div>`);
+}
+
+async function confirmDelStage(sid) {
   const st = stages.find(x => Number(x.id) === Number(sid));
   const ob = st ? objs.find(o => Number(o.id) === Number(st.object_id)) : null;
+  const returnMats = !!document.getElementById('del-st-ret-mats')?.checked;
+  const btn = document.getElementById('btn-confirm-del-st');
+  if (btn) btn.textContent = 'Удаление...';
+
   if (st) {
     const snap = {
       type: 'stage', deletedAt: Date.now(), title: `Этап: ${st.name}`, sub: ob ? ob.name : '',
@@ -347,23 +378,41 @@ async function delStage(sid) {
     const tr = getDeletedItemsTrash(); tr.unshift(snap);
     localStorage.setItem('portal_items_trash', JSON.stringify(tr.slice(0, 100)));
   }
-  await returnStageMatsToStock(sid);
+  if (returnMats) await returnStageMatsToStock(sid);
   await api('stage_items?stage_id=eq.' + sid, 'DELETE').catch(() => {});
   await api('stage_payments?stage_id=eq.' + sid, 'DELETE').catch(() => {});
   await api('work_logs?stage_id=eq.' + sid, 'DELETE').catch(() => {});
   await api('object_stages?id=eq.' + sid, 'DELETE');
+  closeModal();
   await refresh();
-  openObj(curObjId);
+  if (curObjId) openObj(curObjId);
 }
 
-async function delObj(oid) {
-  if (!confirm('Удалить объект? Материалы вернутся на склад, а объект сохранится в Корзине на 24 часа.')) return;
+function delObj(oid) {
+  const ob = objs.find(x => Number(x.id) === Number(oid));
+  if (!ob) return;
+  openModal(`<h3 style="display:flex;align-items:center;gap:6px;color:#b91c1c;">${TRASH_SVG} <span>Удалить объект?</span></h3>
+    <p style="font-size:13px;color:#334155;margin-bottom:8px;">Объект <strong>«${ob.name}»</strong> и все его этапы будут удалены (сохранятся в Корзине на 24 часа).</p>
+    <label class="list-row" style="cursor:pointer;gap:10px;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:10px;">
+      <input type="checkbox" id="del-obj-ret-mats" style="width:18px;height:18px;margin:0;accent-color:#059669;flex-shrink:0;">
+      <div style="flex:1;min-width:0;font-size:12px;"><strong>Вернуть материалы на склад</strong><br><small style="color:#64748b;">Оставьте снятой, если удаляете тестовые данные</small></div>
+    </label>
+    <div class="row" style="gap:8px;">
+      <button type="button" id="btn-confirm-del-obj" onclick="confirmDelObj(${oid})" class="btn-red" style="flex:1.3;margin:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${TRASH_SVG} <span>Удалить объект</span></button>
+      <button type="button" onclick="closeModal()" class="btn-dark" style="flex:1;margin:0;">Отмена</button>
+    </div>`);
+}
+
+async function confirmDelObj(oid) {
   const ob = objs.find(x => Number(x.id) === Number(oid));
   const oStages = stages.filter(s => Number(s.object_id) === Number(oid));
   const stIds = new Set(oStages.map(s => Number(s.id)));
+  const returnMats = !!document.getElementById('del-obj-ret-mats')?.checked;
+  const btn = document.getElementById('btn-confirm-del-obj');
+  if (btn) btn.textContent = 'Удаление...';
 
   for (const s of oStages) {
-    await returnStageMatsToStock(s.id);
+    if (returnMats) await returnStageMatsToStock(s.id);
     await api('stage_items?stage_id=eq.' + s.id, 'DELETE').catch(() => {});
     await api('stage_payments?stage_id=eq.' + s.id, 'DELETE').catch(() => {});
     await api('work_logs?stage_id=eq.' + s.id, 'DELETE').catch(() => {});
@@ -378,6 +427,7 @@ async function delObj(oid) {
   try {
     await api('objects?id=eq.' + oid, 'DELETE');
   } catch (e) {
+    closeModal();
     return alert('Не удалось удалить объект из базы: ' + e.message);
   }
 
@@ -392,6 +442,7 @@ async function delObj(oid) {
     const tr = getDeletedItemsTrash(); tr.unshift(snap);
     localStorage.setItem('portal_items_trash', JSON.stringify(tr.slice(0, 100)));
   }
+  closeModal();
   await refresh();
   backToObjList();
 }
@@ -1254,10 +1305,12 @@ function renameStageModal(sid) {
   const s = stages.find(x => Number(x.id) === Number(sid));
   if (!s) return;
   const canDel = user && (user.role === 'admin' || user.role === 'foreman');
-  openModal(`<h3>✏️ Редактировать этап</h3>
-    <input id="ed-st-name" value="${s.name}" placeholder="Название этапа">
-    <div class="row"><button onclick="saveStageName(${sid})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-dark">Отмена</button></div>
-    ${canDel ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delStage(${sid})" class="btn-red" style="width:100%;">🗑️ Удалить этап целиком</button></div>` : ''}`);
+  openModal(`<h3 style="display:flex;align-items:center;gap:6px;">${EDIT_SVG} <span>Редактировать этап</span></h3>
+    <input id="ed-st-name" value="${String(s.name || '').replace(/"/g, '&quot;')}" placeholder="Название этапа">
+    <div class="row"><button type="button" onclick="saveStageName(${sid})" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-dark">Отмена</button></div>
+    ${canDel ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;">
+      <button type="button" onclick="closeModal();delStage(${sid})" class="btn-red" style="width:100%;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${TRASH_SVG} <span>Удалить этап целиком</span></button>
+    </div>` : ''}`);
 }
 async function saveStageName(sid) {
   const inp = document.getElementById('ed-stage-name') || document.getElementById('rn-stage-name') || document.querySelector('#modal-body input[type="text"], #modal-body input:not([type])');
@@ -2411,6 +2464,16 @@ function toggleEditShiftDate(iso) {
   renderEditShiftCal();
 }
 
+function onEditShiftObjChange(preselectStageId) {
+  const oid = Number(document.getElementById('es-obj')?.value || 0);
+  const stSel = document.getElementById('es-stage');
+  if (!stSel) return;
+  const list = stages.filter(s => Number(s.object_id) === oid);
+  stSel.innerHTML = list.length
+    ? list.map(s => `<option value="${s.id}" ${Number(s.id) === Number(preselectStageId) ? 'selected' : ''}>${s.name}</option>`).join('')
+    : '<option value="">Нет этапов у объекта</option>';
+}
+
 function editShiftModal(id) {
   const w = wLogs.find(x => Number(x.id) === Number(id));
   if (!w) return;
@@ -2421,13 +2484,19 @@ function editShiftModal(id) {
   const d0 = new Date(initDates.at(0) + 'T12:00:00');
   if (!isNaN(d0)) { editShiftCalY = d0.getFullYear(); editShiftCalM = d0.getMonth(); }
   const cleanNote = (w.comment || '').replace(/Даты:\s*[\d\-,\s]+(·\s*)?/g, '').trim();
+  const allObjs = objs.filter(o => o.id !== 1);
 
   openModal(`<h3>📅 Редактировать смены</h3>
+    <label style="font-size:11px;color:#64748b;">Объект:</label>
+    <select id="es-obj" onchange="onEditShiftObjChange()" style="margin-bottom:6px;">${allObjs.map(o => `<option value="${o.id}" ${Number(o.id) === Number(w.object_id) ? 'selected' : ''}>${o.name}</option>`).join('')}</select>
+    <label style="font-size:11px;color:#64748b;">Этап:</label>
+    <select id="es-stage" style="margin-bottom:8px;"></select>
     <div id="es-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:6px;background:#f8fafc;"></div>
     <div id="es-cal-info" style="font-size:12px;font-weight:bold;color:#059669;margin-bottom:8px;"></div>
     ${isStaff ? `<label style="font-size:12px;color:#64748b;">Ставка за 1 смену, ₽:</label><input id="es-rate" type="number" step="any" value="${Number(w.rate || 0)}">` : ''}
-    <input id="es-note" value="${cleanNote}" placeholder="Комментарий">
-    <div class="row"><button onclick="saveShiftEdit(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <input id="es-note" value="${cleanNote.replace(/"/g, '&quot;')}" placeholder="Комментарий">
+    <div class="row"><button type="button" onclick="saveShiftEdit(${id})" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  onEditShiftObjChange(w.stage_id);
   renderEditShiftCal();
 }
 
@@ -2436,16 +2505,29 @@ async function saveShiftEdit(id) {
   if (!w) return;
   const days = Array.from(editShiftDates).sort();
   if (!days.length) return alert('Выберите хотя бы одну дату');
+  const oid = Number(document.getElementById('es-obj')?.value || w.object_id || 0);
+  const sid = Number(document.getElementById('es-stage')?.value || 0);
+  if (!oid || !sid) return alert('Выберите объект и этап');
+
   const isStaff = user.role === 'admin' || user.role === 'foreman';
   const rate = isStaff ? (Number(document.getElementById('es-rate')?.value) || 0) : Number(w.rate || 0);
   const note = document.getElementById('es-note')?.value.trim() || '';
   const comment = ['Даты: ' + days.join(', '), note].filter(Boolean).join(' · ');
-  const upd = { qty: days.length, rate, total: days.length * rate, comment, created_at: days.at(0) + 'T12:00:00' };
+  const upd = {
+    object_id: oid,
+    stage_id: sid,
+    qty: days.length,
+    rate,
+    total: days.length * rate,
+    comment,
+    created_at: days.at(0) + 'T12:00:00'
+  };
   if (!isStaff && w.status === 'rejected') upd.status = 'pending';
   await api('work_logs?id=eq.' + id, 'PATCH', upd);
   closeModal();
   await refresh();
 }
+
 function getBatchLogs(key) {
   if (String(key).startsWith('SINGLE-')) {
     const id = Number(String(key).replace('SINGLE-', ''));

@@ -1665,7 +1665,7 @@ async function submitWorkerWork() {
   const btn = document.getElementById('sw-submit-btn');
   if (btn) { btn.disabled = true; btn.textContent = 'Отправка...'; }
 
-    if (mode === 'shift') {
+        if (mode === 'shift') {
     const daysList = Array.from(shiftSelectedDates).sort();
     if (!daysList.length) {
       if (btn) { btn.disabled = false; btn.textContent = 'Отправить смену на проверку'; }
@@ -1673,11 +1673,19 @@ async function submitWorkerWork() {
     }
     const rate = user.salary_type === 'day' ? Number(user.base_salary || 0) : 0;
     const note = document.getElementById('sw-shift-note')?.value.trim() || '';
-    const comment = ['Даты: ' + daysList.join(', '), note].filter(Boolean).join(' · ');
     const batchId = 'SHF-' + Date.now();
-    await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: 'Смена (оклад за день)', unit: 'смена', qty: daysList.length, rate, total: daysList.length * rate, comment, status: 'pending', batch_id: batchId });
+    for (const dIso of daysList) {
+      const comment = ['Даты: ' + dIso, note].filter(Boolean).join(' · ');
+      await api('work_logs', 'POST', {
+        employee_id: user.id, object_id: oid, stage_id: sid,
+        work_name: 'Смена (оклад за день)', unit: 'смена',
+        qty: 1, rate, total: rate, comment,
+        status: 'pending', batch_id: batchId,
+        created_at: dIso + 'T12:00:00'
+      });
+    }
     for (const it of items) {
-      await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: it.name, unit: it.unit, qty: it.qty, rate: 0, total: 0, comment: 'Объём в рамках оклада', status: 'pending', batch_id: batchId });
+      await api('work_logs', 'POST', { employee_id: user.id, object_id: oid, stage_id: sid, work_name: it.name, unit: it.unit, qty: it.qty, rate: 0, total: 0, comment: 'Объём в рамках оклада', status: 'pending', batch_id: batchId, created_at: daysList[0] + 'T12:00:00' });
     }
     shiftSelectedDates = new Set([new Date().toISOString().slice(0, 10)]);
     workerQtyMap = {};
@@ -2135,14 +2143,24 @@ async function saveQuickWork() {
   const m = document.getElementById('qw-mode')?.value || 'shift';
   if (!eid || !oid || !sid) return alert('Выберите сотрудника, объект и этап');
 
-  if (m === 'shift') {
+    if (m === 'shift') {
     const daysList = Array.from(qwShiftDates).sort();
     if (!daysList.length) return alert('Выберите хотя бы одну дату в календаре');
     const rate = Number(document.getElementById('qw-rate')?.value) || 0;
     const note = document.getElementById('qw-note')?.value.trim() || '';
-    const comment = ['Даты: ' + daysList.join(', '), note].filter(Boolean).join(' · ');
-    await api('work_logs', 'POST', { employee_id: eid, object_id: oid, stage_id: sid, work_name: 'Смена (оклад за день)', unit: 'смена', qty: daysList.length, rate, total: daysList.length * rate, comment, status: 'approved', batch_id: 'SHF-' + Date.now() });
+    const batchId = 'SHF-' + Date.now();
+    for (const dIso of daysList) {
+      const comment = ['Даты: ' + dIso, note].filter(Boolean).join(' · ');
+      await api('work_logs', 'POST', {
+        employee_id: eid, object_id: oid, stage_id: sid,
+        work_name: 'Смена (оклад за день)', unit: 'смена',
+        qty: 1, rate, total: rate, comment,
+        status: 'approved', batch_id: batchId,
+        created_at: dIso + 'T12:00:00'
+      });
+    }
   } else {
+
     const items = [];
     Object.entries(quickQtyMap).forEach(([id, q]) => {
       const qty = Number(q) || 0;

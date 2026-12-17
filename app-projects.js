@@ -2069,14 +2069,25 @@ function toggleQwShiftDate(iso) {
 function openQuickWorkModal() {
   quickQtyMap = {};
   quickCustomItems = [];
-  qwShiftDates = new Set([new Date().toISOString().slice(0, 10)]);
+  const now = new Date();
+  qwCalY = now.getFullYear();
+  qwCalM = now.getMonth();
+  qwShiftDates = new Set([now.toISOString().slice(0, 10)]);
   const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
   const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы'))).sort((a, b) => a.localeCompare(b, 'ru'));
 
   openModal(`<h3>➕ Записать смены или работы</h3>
-    <select id="qw-emp" onchange="onQuickWorkEmpChange()">${emps.filter(e => e.role !== 'office').map(e => `<option value="${e.id}" ${Number(e.id) === Number(user.id) ? 'selected' : ''}>${e.name}</option>`).join('')}</select>
-    <select id="qw-obj" onchange="onQuickWorkObjChange()">${activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}</select>
-    <select id="qw-stage"></select>
+    <select id="qw-emp" onchange="onQuickWorkEmpChange()">
+      <option value="">— Выберите сотрудника —</option>
+      ${emps.filter(e => e.role !== 'office').map(e => `<option value="${e.id}">${e.name}</option>`).join('')}
+    </select>
+    <select id="qw-obj" onchange="onQuickWorkObjChange()">
+      <option value="">— Выберите объект —</option>
+      ${activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}
+    </select>
+    <select id="qw-stage">
+      <option value="">— Выберите этап —</option>
+    </select>
     <select id="qw-mode" onchange="toggleQuickWorkMode()"><option value="shift">📅 Смены (оклад за день)</option><option value="piece">🛠️ Сдельно (прайс-лист)</option></select>
     <div id="qw-shift-box">
       <div id="qw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:6px;background:#f8fafc;"></div>
@@ -2118,7 +2129,7 @@ function openQuickWorkModal() {
 function onQuickWorkEmpChange() {
   const emp = emps.find(e => Number(e.id) === Number(document.getElementById('qw-emp')?.value));
   const rInp = document.getElementById('qw-rate');
-  if (rInp) rInp.value = (emp && emp.salary_type === 'day') ? Number(emp.base_salary || 0) : 0;
+  if (rInp) rInp.value = (emp && emp.salary_type === 'day') ? Number(emp.base_salary || 0) : '';
   renderQwShiftCal();
 }
 
@@ -2126,8 +2137,14 @@ function onQuickWorkObjChange() {
   const oid = Number(document.getElementById('qw-obj')?.value || 0);
   const stSel = document.getElementById('qw-stage');
   if (!stSel) return;
+  if (!oid) {
+    stSel.innerHTML = '<option value="">— Выберите этап —</option>';
+    return;
+  }
   const list = stages.filter(s => Number(s.object_id) === oid && s.status !== 'done');
-  stSel.innerHTML = list.length ? list.map(s => `<option value="${s.id}">${s.name}</option>`).join('') : '<option value="">Нет активных этапов</option>';
+  stSel.innerHTML = list.length
+    ? '<option value="">— Выберите этап —</option>' + list.map(s => `<option value="${s.id}">${s.name}</option>`).join('')
+    : '<option value="">Нет активных этапов</option>';
 }
 
 function toggleQuickWorkMode() {

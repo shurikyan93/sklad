@@ -2472,14 +2472,20 @@ function getEmpStatementRows(empId) {
 }
 
 function renderEmpStatement(empId) {
+  const emp = emps.find(e => Number(e.id) === Number(empId));
+  const isFixed = emp && (emp.role === 'office' || (emp.role === 'foreman' && Number(emp.base_salary || 0) > 0 && (typeof getEmpPerms !== 'function' || getEmpPerms(emp).pay_type !== 'shift')));
   const rows = getEmpStatementRows(empId);
   const sumPlus = rows.reduce((s, r) => s + r.plus, 0);
   const sumMinus = rows.reduce((s, r) => s + r.minus, 0);
   const diff = sumPlus - sumMinus;
-  document.getElementById('stmt-summary').innerHTML = `Начислено: <strong>${sumPlus.toLocaleString('ru-RU')} ₽</strong> · Выплачено: <strong style="color:#059669;">${sumMinus.toLocaleString('ru-RU')} ₽</strong> · Итог за период: <strong style="color:${diff > 0 ? '#e11d48' : '#059669'};">${diff.toLocaleString('ru-RU')} ₽</strong>`;
+
+  document.getElementById('stmt-summary').innerHTML = isFixed
+    ? `Оклад в карточке: <strong>${Number(emp.base_salary || 0).toLocaleString('ru-RU')} ₽/мес</strong> · Выплачено за период: <strong style="color:#059669;white-space:nowrap;">${sumMinus.toLocaleString('ru-RU')} ₽</strong>`
+    : `Начислено: <strong>${sumPlus.toLocaleString('ru-RU')} ₽</strong> · Выплачено: <strong style="color:#059669;">${sumMinus.toLocaleString('ru-RU')} ₽</strong> · Итог за период: <strong style="color:${diff > 0 ? '#e11d48' : '#059669'};white-space:nowrap;">${diff.toLocaleString('ru-RU')} ₽</strong>`;
+
   document.getElementById('stmt-list').innerHTML = rows.slice().reverse().map(r => `<div class="list-row" style="padding:5px 2px;font-size:12px;">
     <div style="flex:1;min-width:0;padding-right:6px;"><strong>${r.date}</strong> · ${r.title}${r.sub ? `<br><small style="color:#64748b;">${r.sub}</small>` : ''}</div>
-    <div style="text-align:right;white-space:nowrap;">${r.plus ? `<strong style="color:#059669;">+${r.plus.toLocaleString('ru-RU')} ₽</strong>` : `<strong style="color:#e11d48;">−${r.minus.toLocaleString('ru-RU')} ₽</strong>`}<br><small style="color:#64748b;font-size:10px;">Ост: ${r.bal.toLocaleString('ru-RU')} ₽</small></div>
+    <div style="text-align:right;white-space:nowrap;">${r.plus ? `<strong style="color:#059669;">+${r.plus.toLocaleString('ru-RU')} ₽</strong>` : `<strong style="color:${isFixed ? '#059669' : '#e11d48'};">${isFixed ? '' : '−'}${r.minus.toLocaleString('ru-RU')} ₽</strong>`}${!isFixed ? `<br><small style="color:#64748b;font-size:10px;">Ост: ${r.bal.toLocaleString('ru-RU')} ₽</small>` : ''}</div>
   </div>`).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;font-size:12px;">Движений за выбранный период нет</div>';
 }
 

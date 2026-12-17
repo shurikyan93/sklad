@@ -3420,23 +3420,15 @@ async function delStagePay(id) { if (!confirm('Удалить запись об 
 // === ПОДОТЧЁТ И ВОЗМЕЩЕНИЕ ЧЕКОВ СОТРУДНИКОВ ===
 function parseRecLog(l) {
   const raw = String(l.comment || '');
-  const st = (raw.match(/^\[(ОЖИДАЕТ|УТВЕРЖДЁН|ПРОРАБ|ВОЗМЕЩЕНО)\]/) || [])[1] || 'ОЖИДАЕТ';
+  const isDone = raw.startsWith('[ВОЗМЕЩЕНО]');
   const sum = Number((raw.match(/SUM:([0-9.]+)/) || [])[1]) || 0;
-  const qty = Number((raw.match(/QTY:([0-9.]+)/) || [])[1]) || 1;
-  const unit = (raw.match(/UNIT:([^\s|]+)/) || [])[1] || 'шт';
-  const target = (raw.match(/TGT:([^\s|]+)/) || [])[1] || 'overhead';
-  const sid = Number((raw.match(/SID:(\d+)/) || [])[1]) || 0;
   const docId = Number((raw.match(/DOC:(\d+)/) || [])[1]) || 0;
   const desc = raw.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*\|\s*(SUM|QTY|UNIT|TGT|SID|DOC):[^\s|]+/g, '').trim();
-  return { id: l.id, empId: l.employee_id, objId: l.object_id, date: String(l.created_at || '').slice(0, 10), st, sum, qty, unit, target, sid, docId, desc };
+  return { id: l.id, empId: l.employee_id, date: String(l.created_at || '').slice(0, 10), isDone, sum, docId, desc };
 }
 
 let openRecMonths = {};
-
-function toggleRecMonth(ym) {
-  openRecMonths[ym] = !openRecMonths[ym];
-  renderReceiptsTab();
-}
+function toggleRecMonth(ym) { openRecMonths[ym] = !openRecMonths[ym]; renderReceiptsTab(); }
 
 function renderReceiptsTab() {
   const box = document.getElementById('s-sec-receipts');
@@ -3444,12 +3436,17 @@ function renderReceiptsTab() {
   const isStaff = user.role === 'admin' || user.role === 'foreman';
   const all = (tLogs || []).filter(l => l.action === 'Подотчётный чек').map(parseRecLog);
   const myItems = isStaff ? all : all.filter(x => Number(x.empId) === Number(user.id));
+
   const curMonth = new Date().toISOString().slice(0, 7);
   if (openRecMonths[curMonth] === undefined) openRecMonths[curMonth] = true;
   const mNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
   const fmtYm = ym => { const [y, m] = ym.split('-'); return `${mNames[Number(m) - 1] || m} ${y}`; };
-  const tgtNames = { stage: '🏗️ В этап', stock: '📦 На склад', tool: '🧰 Инструмент', overhead: '⛽ Накладные' };
-  const stBadges = { 'ОЖИДАЕТ': '<span class="badge wait_pay">На проверке</span>', 'УТВЕРЖДЁН': '<span class="badge repair">Долг работнику</span>', 'ПРОРАБ': '<span class="badge work">К возмещению</span>', 'ВОЗМЕЩЕНО': '<span class="badge stock">Закрыто</span>' };
+
+  const unpaidTotal = myItems.filter(x => !x.isDone).reduce((s, x) => s + x.sum, 0);
+  const summaryBanner = unpaidTotal > 0
+    ? `<div style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:8px 10px;border-radius:10px;margin-bottom:10px;font-size:13px;display:flex;justify-content:space-between;align-items:center;"><span>Всего к возмещению:</span><strong>${unpaidTotal.toLocaleString('ru-RU')} ₽</strong></div>`
+    : '';
+
   let bodyHtml = '';
   if (!myItems.length) {
     bodyHtml = '<div style="text-align:center;color:#94a3b8;font-size:12px;padding:12px;">Чеков пока нет</div>';
@@ -3459,107 +3456,52 @@ function renderReceiptsTab() {
       const ym = String(r.date || '').slice(0, 7) || 'Без даты';
       (groups[ym] = groups[ym] || []).push(r);
     });
+
     bodyHtml = Object.entries(groups).map(([ym, arr]) => {
       const mSum = arr.reduce((s, r) => s + Number(r.sum || 0), 0);
       const isOpen = !!openRecMonths[ym];
       const rowsHtml = isOpen ? arr.map(r => {
-        const emp = emps.find(e => Number(e.id) === Number(r.empId)), ob = objs.find(o => Number(o.id) === Number(r.objId));
-        const stObj = r.sid ? (stages || []).find(s => Number(s.id) === Number(r.sid)) : null;
-        const placeText = (ob && ob.id !== 1) ? ` (${ob.name}${stObj ? ' · ' + stObj.name : ''})` : '';
-        const photoBtn = r.docId ? `<button type="button" onclick="viewDocPhoto(${r.docId})" class="btn-sm btn-dark btn-icon" title="Фото чека">🖼️</button>` : '';
-        const editDelBtns = (isStaff || r.st === 'ОЖИДАЕТ') ? `<button type="button" onclick="editReceiptLog(${r.id})" class="btn-sm btn-icon" title="Редактировать">✏️</button><button type="button" onclick="forceDelReceiptLog(${r.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>` : '';
-        let actBtns = '';
-        if (isStaff) {
-          if (r.st === 'ОЖИДАЕТ') actBtns = `<button type="button" onclick="approveReceiptLog(${r.id})" class="btn-sm btn-green">✓ Принять</button>`;
-          else if (r.st === 'УТВЕРЖДЁН') actBtns = `<button type="button" onclick="compensateWorkerReceipt(${r.id})" class="btn-sm btn-amber">💸 Возместить</button>`;
-          else if (r.st === 'ПРОРАБ') actBtns = `<button type="button" onclick="closeSingleBossReceipt(${r.id})" class="btn-sm btn-green">💸 Возместить</button>`;
-        }
-        const qtyInfo = (r.qty && Number(r.qty) !== 1) ? ` · ${r.qty} ${r.unit}` : '';
-        return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:5px;padding:9px 0;"><div class="row" style="justify-content:space-between;align-items:flex-start;"><div style="padding-right:6px;min-width:0;flex:1;"><strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong style="color:#0f172a;">${r.sum.toLocaleString('ru-RU')} ₽</strong> ${stBadges[r.st] || ''}<br><small style="color:#64748b;">${fmtDate(r.date)} · ${tgtNames[r.target] || ''}${placeText}</small></div><div class="row" style="gap:4px;flex-shrink:0;">${photoBtn}${editDelBtns}</div></div>${r.desc ? `<div style="font-size:12px;color:#334155;">💬 ${r.desc}${qtyInfo}</div>` : ''}${actBtns ? `<div class="row" style="gap:6px;margin-top:2px;">${actBtns}</div>` : ''}</div>`;
+        const emp = emps.find(e => Number(e.id) === Number(r.empId));
+        const badge = r.isDone ? '<span class="badge stock">Возмещено</span>' : '<span class="badge repair">К возмещению</span>';
+        const photoBtn = r.docId ? `<button type="button" onclick="viewDocPhoto(${r.docId})" class="btn-sm btn-dark btn-icon" title="Фото чека">${svgBox(UI_SVG_PATHS['🖼️'], 14)}</button>` : '';
+        const canEdit = isStaff || (!r.isDone && Number(r.empId) === Number(user.id));
+        const editDelBtns = canEdit ? `<button type="button" onclick="editReceiptLog(${r.id})" class="btn-sm btn-edit btn-icon" title="Редактировать">${EDIT_SVG}</button><button type="button" onclick="forceDelReceiptLog(${r.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>` : '';
+        const payBtn = (isStaff && !r.isDone && !(user.role === 'foreman' && Number(r.empId) === Number(user.id)))
+          ? `<button type="button" onclick="compensateReceipt(${r.id})" class="btn-sm btn-green" style="margin:0;">💸 Возместить</button>` : '';
+
+        return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:5px;padding:9px 0;">
+          <div class="row" style="justify-content:space-between;align-items:flex-start;">
+            <div style="padding-right:6px;min-width:0;flex:1;">
+              <strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong style="color:#0f172a;white-space:nowrap;">${r.sum.toLocaleString('ru-RU')} ₽</strong> ${badge}
+              <br><small style="color:#64748b;">${fmtDate(r.date)}${r.desc ? ' · ' + r.desc : ''}</small>
+            </div>
+            <div class="row" style="gap:4px;flex-shrink:0;">${photoBtn}${editDelBtns}</div>
+          </div>
+          ${payBtn ? `<div class="row" style="margin-top:2px;">${payBtn}</div>` : ''}
+        </div>`;
       }).join('') : '';
-      return `<div style="border:1px solid #e2e8f0;border-radius:10px;margin-bottom:8px;overflow:hidden;background:#fff;"><div onclick="toggleRecMonth('${ym}')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f8fafc;cursor:pointer;"><strong style="font-size:13px;color:#1e293b;">${isOpen ? '▾' : '▸'} ${fmtYm(ym)} <span style="color:#64748b;font-weight:normal;">(${arr.length})</span></strong><strong style="font-size:13px;color:#0f172a;">${mSum.toLocaleString('ru-RU')} ₽</strong></div>${isOpen ? `<div style="padding:0 12px;">${rowsHtml}</div>` : ''}</div>`;
+
+      return `<div style="border:1px solid #e2e8f0;border-radius:10px;margin-bottom:8px;overflow:hidden;background:#fff;">
+        <div onclick="toggleRecMonth('${ym}')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f8fafc;cursor:pointer;">
+          <strong style="font-size:13px;color:#1e293b;">${isOpen ? '▾' : '▸'} ${fmtYm(ym)} <span style="color:#64748b;font-weight:normal;">(${arr.length})</span></strong>
+          <strong style="font-size:13px;color:#0f172a;white-space:nowrap;">${mSum.toLocaleString('ru-RU')} ₽</strong>
+        </div>
+        ${isOpen ? `<div style="padding:0 12px;">${rowsHtml}</div>` : ''}
+      </div>`;
     }).join('');
   }
-  box.innerHTML = `<div class="card"><h3 style="margin:0 0 10px;">🧾 Реестр чеков (${myItems.length})</h3>${bodyHtml}</div>`;
-}
 
-function onEditRecTargetChange(preselectStageId) {
-  const tgt = document.getElementById('edit-rec-tgt')?.value;
-  const objBox = document.getElementById('edit-rec-obj-box'), objSel = document.getElementById('edit-rec-obj'), stSel = document.getElementById('edit-rec-stage');
-  if (!objBox) return;
-  objBox.classList.toggle('hidden', tgt !== 'stage');
-  if (tgt === 'stage' && objSel && stSel) {
-    const objStages = (stages || []).filter(s => Number(s.object_id) === Number(objSel.value));
-    stSel.innerHTML = objStages.length ? objStages.map(s => `<option value="${s.id}" ${Number(s.id) === Number(preselectStageId) ? 'selected' : ''}>${s.name}</option>`).join('') : '<option value="">Нет этапов у объекта</option>';
-  }
+  box.innerHTML = `<div class="card"><h3 style="margin:0 0 10px;">Реестр чеков (${myItems.length})</h3>${summaryBanner}${bodyHtml}</div>`;
 }
-
-function editReceiptLog(id) {
-  const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));
-  if (!rawLog) return;
-  const r = parseRecLog(rawLog), allObjs = (objs || []).filter(o => o.id !== 1), isStaff = user.role === 'admin' || user.role === 'foreman';
-  const unitOpts = typeof renderUnitOptions === 'function' ? renderUnitOptions(r.unit || 'шт') : `<option value="${r.unit || 'шт'}" selected>${r.unit || 'шт'}</option>`;
-  openModal(`<h3>✏️ Редактировать чек</h3><select id="edit-rec-tgt" onchange="onEditRecTargetChange()"><option value="stage" ${r.target === 'stage' ? 'selected' : ''}>🏗️ Материалы на объект (этап)</option><option value="overhead" ${r.target === 'overhead' ? 'selected' : ''}>⛽ Бензин / авто / накладные</option><option value="stock" ${r.target === 'stock' ? 'selected' : ''}>📦 Расходники на склад</option><option value="tool" ${r.target === 'tool' ? 'selected' : ''}>🧰 Инструмент</option></select><div id="edit-rec-obj-box"><select id="edit-rec-obj" onchange="onEditRecTargetChange()">${allObjs.map(o => `<option value="${o.id}" ${Number(o.id) === Number(r.objId) ? 'selected' : ''}>${o.name}</option>`).join('')}</select><select id="edit-rec-stage"></select></div><input id="edit-rec-desc" value="${String(r.desc || '').replace(/"/g, '&quot;')}" placeholder="Наименование / комментарий"><div class="row" style="gap:6px;"><input id="edit-rec-qty" type="number" step="any" value="${r.qty || 1}" placeholder="Кол-во" style="margin:0;flex:1;"><select id="edit-rec-unit" style="margin:0;width:85px;">${unitOpts}</select><input id="edit-rec-sum" type="number" step="any" value="${r.sum}" placeholder="Сумма, ₽" style="margin:0;flex:1.3;"></div><div class="row" style="gap:6px;margin-top:8px;"><input id="edit-rec-date" type="date" value="${r.date}" style="margin:0;flex:1;">${isStaff ? `<select id="edit-rec-st" style="margin:0;flex:1;"><option value="ОЖИДАЕТ" ${r.st === 'ОЖИДАЕТ' ? 'selected' : ''}>На проверке</option><option value="УТВЕРЖДЁН" ${r.st === 'УТВЕРЖДЁН' ? 'selected' : ''}>Долг работнику</option><option value="ПРОРАБ" ${r.st === 'ПРОРАБ' ? 'selected' : ''}>К возмещению</option><option value="ВОЗМЕЩЕНО" ${r.st === 'ВОЗМЕЩЕНО' ? 'selected' : ''}>Закрыто</option></select>` : ''}</div><div class="row" style="margin-top:10px;"><button type="button" onclick="saveEditedReceiptLog(${r.id})" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
-  onEditRecTargetChange(r.sid);
-}
-
-async function saveEditedReceiptLog(id) {
-  const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));
-  if (!rawLog) return;
-  const r = parseRecLog(rawLog), target = document.getElementById('edit-rec-tgt')?.value || r.target;
-  const objId = target === 'stage' ? (Number(document.getElementById('edit-rec-obj')?.value) || 1) : 1;
-  const sid = target === 'stage' ? (Number(document.getElementById('edit-rec-stage')?.value) || 0) : 0;
-  const desc = (document.getElementById('edit-rec-desc')?.value || '').trim(), qty = Number(document.getElementById('edit-rec-qty')?.value) || 1;
-  const unit = document.getElementById('edit-rec-unit')?.value || 'шт', sum = Number(document.getElementById('edit-rec-sum')?.value) || 0;
-  const dateVal = document.getElementById('edit-rec-date')?.value || r.date, stEl = document.getElementById('edit-rec-st'), st = stEl ? stEl.value : r.st;
-  if (sum <= 0) return alert('Укажите корректную сумму чека');
-  const metaParts = [`SUM:${sum}`, `QTY:${qty}`, `UNIT:${unit}`, `TGT:${target}`, sid ? `SID:${sid}` : '', r.docId ? `DOC:${r.docId}` : ''].filter(Boolean).join(' | ');
-  const patchData = { object_id: objId, comment: `[${st}] ${desc} | ${metaParts}` };
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) patchData.created_at = dateVal + 'T12:00:00';
-  await api('logs?id=eq.' + id, 'PATCH', patchData);
-  closeModal(); await refresh(); renderReceiptsTab();
-}
-
-async function forceDelReceiptLog(id) {
-  if (!confirm('Удалить этот чек безвозвратно?')) return;
-  await api('logs?id=eq.' + id, 'DELETE');
-  await refresh(); renderReceiptsTab();
-}
-
-async function closeSingleBossReceipt(id) {
-  const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));
-  if (!rawLog) return;
-  await api('logs?id=eq.' + id, 'PATCH', { comment: String(rawLog.comment).replace('[ПРОРАБ]', '[ВОЗМЕЩЕНО]') });
-  await refresh();
-  renderReceiptsTab();
-}
-
 function openSubmitReceiptModal() {
-  const activeObjs = objs.filter(o => o.id !== 1);
-  const firstObjId = activeObjs[0]?.id || 0;
-  const oStages = stages.filter(s => Number(s.object_id) === Number(firstObjId));
-
-  openModal(`<h3>🧾 Подать чек на возмещение</h3>
-    <select id="rc-type" onchange="onReceiptTypeChange()">
-      <option value="stage">Материалы на объект (этап)</option>
-      <option value="overhead">Накладные расходы</option>
-      <option value="stock">Расходники на склад</option>
-      <option value="tool">Инструмент</option>
-    </select>
-    <div id="rc-obj-box">
-      <select id="rc-obj" onchange="onReceiptObjChange()">${activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('') || '<option value="0">Нет объектов</option>'}</select>
-      <select id="rc-stage">${oStages.map(s => `<option value="${s.id}">${s.name}</option>`).join('') || '<option value="0">Без этапа</option>'}</select>
-    </div>
-    <input id="rc-name" placeholder="Что куплено (напр. Кабель ВВГ 3х2.5 или Бензин)">
-    <div class="row" style="gap:6px;">
-      <input id="rc-qty" type="number" step="any" value="1" placeholder="Кол-во" style="margin:0;flex:1;">
-      <select id="rc-unit" style="margin:0;width:85px;">${typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option><option value="м">м</option><option value="л">л</option>'}</select>
-      <input id="rc-sum" type="number" step="any" placeholder="Сумма чека, ₽" style="margin:0;flex:1.2;">
-    </div>
-    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-top:8px;">
+  const recSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>`;
+  openModal(`<h3 style="display:flex;align-items:center;gap:7px;">${recSvg} <span>Подать чек на возмещение</span></h3>
+    <input id="rc-sum" type="number" step="any" placeholder="Общая сумма по чеку, ₽">
+    <input id="rc-name" placeholder="Комментарий (напр. Леруа, расходники / заправка)">
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-top:6px;">
       <div class="row" style="gap:6px;">
-        <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">📷 Сделать фото<input id="rc-photo" type="file" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('rc-ph-st').textContent='✅ Фото чека прикреплено'"></label>
-        <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">🖼️ Из галереи<input id="rc-gal" type="file" accept="image/*" class="hidden" onchange="document.getElementById('rc-ph-st').textContent='✅ Фото из галереи выбрано'"></label>
+        <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">${svgBox(UI_SVG_PATHS['📷'], 15)} <span>Сделать фото</span><input id="rc-photo" type="file" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('rc-ph-st').textContent='Фото чека прикреплено'"></label>
+        <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">${svgBox(UI_SVG_PATHS['🖼️'], 15)} <span>Из галереи</span><input id="rc-gal" type="file" accept="image/*" class="hidden" onchange="document.getElementById('rc-ph-st').textContent='Фото из галереи выбрано'"></label>
       </div>
       <div id="rc-ph-st" style="font-size:11px;color:#059669;margin-top:4px;"></div>
     </div>
@@ -3569,113 +3511,91 @@ function openSubmitReceiptModal() {
     </div>`);
 }
 
-function onRecTargetChange() {
-  const tgt = document.getElementById('rec-tgt')?.value;
-  const objBox = document.getElementById('rec-obj-box');
-  const objSel = document.getElementById('rec-obj');
-  const stSel = document.getElementById('rec-stage');
-  if (!objBox) return;
+async function submitReceiptClaim() {
+  const sum = Number(document.getElementById('rc-sum')?.value) || 0;
+  const desc = (document.getElementById('rc-name')?.value || '').trim();
+  if (sum <= 0) return alert('Укажите сумму по чеку');
 
-  objBox.classList.toggle('hidden', tgt !== 'stage');
-  if (tgt === 'stage' && objSel && stSel) {
-    const oid = Number(objSel.value);
-    const objStages = (stages || []).filter(s => Number(s.object_id) === oid);
-    stSel.innerHTML = objStages.length
-      ? objStages.map(s => `<option value="${s.id}">${s.name}</option>`).join('')
-      : '<option value="">Нет этапов у объекта</option>';
-  }
-}
-
-async function submitReceiptLog() {
-  const tgt = document.getElementById('rec-tgt')?.value || 'stage';
-  const oid = tgt === 'stage' ? (Number(document.getElementById('rec-obj')?.value) || 1) : 1;
-  const sid = tgt === 'stage' ? (Number(document.getElementById('rec-stage')?.value) || 0) : 0;
-  const rawName = document.getElementById('rec-desc')?.value.trim();
-  const qty = Number(document.getElementById('rec-qty')?.value) || 1;
-  const unit = document.getElementById('rec-unit')?.value || 'шт';
-  const sum = Number(document.getElementById('rec-sum')?.value) || 0;
-  if (!rawName || sum <= 0) return alert('Укажите наименование и сумму по чеку');
-  const desc = `${rawName} (${qty} ${unit})`;
-
-  const btn = document.getElementById('btn-rec-send');
-  if (btn) { btn.disabled = true; btn.textContent = 'Сохранение...'; }
+  const btn = document.getElementById('btn-rc-send');
+  if (btn) { btn.disabled = true; btn.textContent = 'Отправка...'; }
 
   let docId = 0;
   if (typeof uploadToolPhoto === 'function') {
-    const photo = await uploadToolPhoto(['rec-cam', 'rec-gal']);
+    const photo = await uploadToolPhoto(['rc-photo', 'rc-gal']);
     if (photo) {
-      const resD = await api('object_docs', 'POST', { object_id: oid, title: `🧾 Чек (${user.name}): ${desc}`, url: photo }).catch(() => []);
+      const resD = await api('object_docs', 'POST', { object_id: 1, title: `Чек (${user.name}): ${desc || sum + ' ₽'}`, url: photo }).catch(() => []);
       if (Array.isArray(resD) && resD[0]) docId = resD[0].id;
     }
   }
 
-  const isStaff = user.role === 'admin' || user.role === 'foreman';
-  const initSt = isStaff ? 'ПРОРАБ' : 'ОЖИДАЕТ';
-  const comment = `[${initSt}] ${desc} | SUM:${sum} | QTY:${qty} | UNIT:${unit} | TGT:${tgt}${sid ? ' | SID:' + sid : ''}${docId ? ' | DOC:' + docId : ''}`;
-  await api('logs', 'POST', { employee_id: user.id, object_id: oid, action: 'Подотчётный чек', comment: comment.slice(0, 250), created_at: new Date().toISOString() });
-
-  if (isStaff) await applyReceiptToModule({ objId: oid, sid, tgt, desc: rawName, qty, unit, sum });
+  const comment = `[К_ВОЗМЕЩЕНИЮ] ${desc} | SUM:${sum}${docId ? ' | DOC:' + docId : ''}`;
+  await api('logs', 'POST', { employee_id: user.id, object_id: 1, action: 'Подотчётный чек', comment: comment.slice(0, 250), created_at: new Date().toISOString() });
   closeModal();
   await refresh();
   renderReceiptsTab();
 }
 
-async function applyReceiptToModule(r) {
-  const q = Number(r.qty) || 1;
-  const u = r.unit || 'шт';
-  const unitCost = Math.round((r.sum / q) * 100) / 100;
-  if (r.tgt === 'stage' && r.sid > 0) {
-    const markup = typeof getMatMarkupPct === 'function' ? getMatMarkupPct() : 20;
-    const clientP = Math.round(unitCost * (1 + markup / 100));
-    await api('stage_items', 'POST', { stage_id: r.sid, estimate_type: 'fact', item_kind: 'mat', name: r.desc, unit: u, qty: q, cost_price: unitCost, client_price: clientP }).catch(() => {});
-  } else if (r.tgt === 'overhead') {
-    await api('overhead_expenses', 'POST', { category: 'Бензин/ГСМ', amount: r.sum, expense_date: new Date().toISOString().slice(0, 10), comment: `По чеку: ${r.desc} (${q} ${u})` }).catch(() => {});
-  } else if (r.tgt === 'stock') {
-    await api('consumables', 'POST', { name: r.desc, qty: q, unit: u, price: unitCost }).catch(() => {});
-  } else if (r.tgt === 'tool') {
-    await api('tools', 'POST', { name: r.desc, purchase_date: new Date().toISOString().slice(0, 10), price: r.sum, status: 'stock', object_id: 1 }).catch(() => {});
-  }
-}
-
-
-async function approveReceiptLog(id) {
+async function compensateReceipt(id) {
   const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));
   if (!rawLog) return;
   const r = parseRecLog(rawLog);
-  await applyReceiptToModule(r);
-  const nextComm = String(rawLog.comment || '').replace('[ОЖИДАЕТ]', '[УТВЕРЖДЁН]');
-  await api('logs?id=eq.' + id, 'PATCH', { comment: nextComm });
-  await refresh();
-  renderReceiptsTab();
-}
+  const emp = emps.find(e => Number(e.id) === Number(r.empId));
 
-async function compensateWorkerReceipt(id) {
-  const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));
-  if (!rawLog) return;
-  const fromPocket = confirm('Вы возместили работнику ИЗ СВОИХ ЛИЧНЫХ ДЕНЕГ (чтобы потом получить возврат от руководства)?\n\n• ОК — Из своих (перейдёт в долг руководства перед вами)\n• Отмена — Из кассы фирмы (чек полностью закроется)');
-  const nextTag = fromPocket ? '[ПРОРАБ]' : '[ВОЗМЕЩЕНО]';
-  const nextComm = String(rawLog.comment || '').replace('[УТВЕРЖДЁН]', nextTag);
-  await api('logs?id=eq.' + id, 'PATCH', { comment: nextComm });
-  await refresh();
-  renderReceiptsTab();
-}
-
-async function closeBossReceiptDebt() {
-  if (!confirm('Отметить, что руководство возместило вам все ваши чеки?')) return;
-  const list = (tLogs || []).filter(l => l.action === 'Подотчётный чек' && String(l.comment || '').startsWith('[ПРОРАБ]'));
-  for (const l of list) {
-    await api('logs?id=eq.' + l.id, 'PATCH', { comment: String(l.comment).replace('[ПРОРАБ]', '[ВОЗМЕЩЕНО]') });
+  if (user.role === 'foreman' && Number(r.empId) !== Number(user.id)) {
+    const fromPocket = confirm(`Возместить ${r.sum.toLocaleString('ru-RU')} ₽ сотруднику (${emp ? emp.name : ''}) ИЗ СВОИХ ЛИЧНЫХ ДЕНЕГ?\n\n• ОК — Из своих (чек закроется, а долг перейдёт на вас для возврата от руководителя)\n• Отмена — Ничего не делать`);
+    if (!fromPocket) return;
+    await api('logs?id=eq.' + id, 'PATCH', { comment: `[ВОЗМЕЩЕНО] ${r.desc} | SUM:${r.sum}${r.docId ? ' | DOC:' + r.docId : ''}` });
+    const bossComment = `[К_ВОЗМЕЩЕНИЮ] Возмещение за ${emp ? emp.name : 'сотрудника'}${r.desc ? ' (' + r.desc + ')' : ''} | SUM:${r.sum}${r.docId ? ' | DOC:' + r.docId : ''}`;
+    await api('logs', 'POST', { employee_id: user.id, object_id: 1, action: 'Подотчётный чек', comment: bossComment.slice(0, 250), created_at: new Date().toISOString() });
+  } else {
+    if (!confirm(`Отметить чек на ${r.sum.toLocaleString('ru-RU')} ₽ как возмещённый?`)) return;
+    await api('logs?id=eq.' + id, 'PATCH', { comment: `[ВОЗМЕЩЕНО] ${r.desc} | SUM:${r.sum}${r.docId ? ' | DOC:' + r.docId : ''}` });
   }
   await refresh();
   renderReceiptsTab();
 }
 
-async function delReceiptLog(id) {
-  if (!confirm('Удалить запись о чеке?')) return;
+function editReceiptLog(id) {
+  const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));
+  if (!rawLog) return;
+  const r = parseRecLog(rawLog);
+  const isStaff = user.role === 'admin' || user.role === 'foreman';
+  openModal(`<h3 style="display:flex;align-items:center;gap:6px;">${EDIT_SVG} <span>Редактировать чек</span></h3>
+    <input id="edit-rec-sum" type="number" step="any" value="${r.sum}" placeholder="Сумма, ₽">
+    <input id="edit-rec-desc" value="${String(r.desc || '').replace(/"/g, '&quot;')}" placeholder="Комментарий">
+    <div class="row" style="gap:6px;margin-top:6px;">
+      <input id="edit-rec-date" type="date" value="${r.date}" style="margin:0;flex:1;">
+      ${isStaff ? `<select id="edit-rec-st" style="margin:0;flex:1;"><option value="К_ВОЗМЕЩЕНИЮ" ${!r.isDone ? 'selected' : ''}>К возмещению</option><option value="ВОЗМЕЩЕНО" ${r.isDone ? 'selected' : ''}>Возмещено</option></select>` : ''}
+    </div>
+    <div class="row" style="margin-top:10px;"><button type="button" onclick="saveEditedReceiptLog(${r.id})" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+async function saveEditedReceiptLog(id) {
+  const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));
+  if (!rawLog) return;
+  const r = parseRecLog(rawLog);
+  const sum = Number(document.getElementById('edit-rec-sum')?.value) || 0;
+  const desc = (document.getElementById('edit-rec-desc')?.value || '').trim();
+  const dateVal = document.getElementById('edit-rec-date')?.value || r.date;
+  const stEl = document.getElementById('edit-rec-st');
+  const st = stEl ? stEl.value : (r.isDone ? 'ВОЗМЕЩЕНО' : 'К_ВОЗМЕЩЕНИЮ');
+  if (sum <= 0) return alert('Укажите корректную сумму чека');
+
+  const patchData = { comment: `[${st}] ${desc} | SUM:${sum}${r.docId ? ' | DOC:' + r.docId : ''}`.slice(0, 250) };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) patchData.created_at = dateVal + 'T12:00:00';
+  await api('logs?id=eq.' + id, 'PATCH', patchData);
+  closeModal();
+  await refresh();
+  renderReceiptsTab();
+}
+
+async function forceDelReceiptLog(id) {
+  if (!confirm('Удалить этот чек?')) return;
   await api('logs?id=eq.' + id, 'DELETE');
   await refresh();
   renderReceiptsTab();
 }
+
 function getPriceArraySafe() {
   if (typeof wTypes !== 'undefined' && Array.isArray(wTypes)) return wTypes;
   if (typeof prices !== 'undefined' && Array.isArray(prices)) return prices;

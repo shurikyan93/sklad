@@ -2307,17 +2307,20 @@ async function processAutoOfficeSalaries() { return; }
 
     let totalDebt = 0;
     document.getElementById('s-debt-list').innerHTML = emps.map(e => {
-      if (isFixedSal(e)) {
+            if (isFixedSal(e)) {
         const paidMonth = salPays
           .filter(p => Number(p.employee_id) === Number(e.id) && String(p.pay_date || p.created_at || '').startsWith(curYm))
           .reduce((s, p) => s + Number(p.amount || 0), 0);
         return `<div class="list-row" style="gap:8px;padding:10px 0;">
           <div onclick="openPayModal(${e.id})" style="flex:1;min-width:0;cursor:pointer;">
             <strong style="font-size:14px;color:#0f172a;">${e.name}</strong>
-            <br><small style="color:#64748b;">Оклад (${e.role === 'office' ? 'АУП' : 'Прораб'}) · за мес.: ${paidMonth.toLocaleString('ru-RU')} ₽</small>
+            <br><small style="color:#64748b;">Оклад (${e.role === 'office' ? 'АУП' : 'Прораб'})</small>
           </div>
           <div class="row" style="gap:8px;flex-shrink:0;">
-            <button type="button" onclick="openPayModal(${e.id})" class="btn-sm btn-green" style="margin:0;padding:6px 10px;">+ Выплата</button>
+            <div onclick="openPayModal(${e.id})" style="cursor:pointer;text-align:right;white-space:nowrap;">
+              <strong style="font-size:14px;color:#059669;">${paidMonth.toLocaleString('ru-RU')} ₽</strong>
+              <br><small style="color:#94a3b8;font-size:10px;">за мес.</small>
+            </div>
             <button type="button" onclick="openEmpStatementModal(${e.id})" class="btn-sm btn-dark btn-icon" title="Выписка движений за период">📄</button>
           </div>
         </div>`;

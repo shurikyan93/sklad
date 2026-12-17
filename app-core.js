@@ -632,7 +632,7 @@ function openHub() {
     statsEl.innerHTML = `${alertHtml}
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг клиентов ➔</small><strong style="font-size:14px;color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${clientDebt.toLocaleString('ru-RU')} ₽</strong></div>
       ${(() => {
-        const recDebt = feat.receipts ? (tLogs || []).filter(l => l.action === 'Подотчётный чек' && /^\[(УТВЕРЖДЁН|ПРОРАБ)\]/.test(String(l.comment || ''))).reduce((s, l) => s + (Number((String(l.comment || '').match(/SUM:([0-9.]+)/) || [])[1]) || 0), 0) : 0;
+        const recDebt = feat.receipts ? (tLogs || []).filter(l => l.action === 'Подотчётный чек' && !/^\[ВОЗМЕЩЕНО\]/.test(String(l.comment || ''))).reduce((s, l) => s + (Number((String(l.comment || '').match(/SUM:([0-9.]+)/) || [])[1]) || 0), 0) : 0;
         const subRec = recDebt > 0 ? `<div style="font-size:10px;color:#fbbf24;margin-top:1px;">+ чеки: ${recDebt.toLocaleString('ru-RU')} ₽</div>` : '';
         return `<div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг по ЗП ➔</small><strong style="font-size:14px;color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong>${subRec}</div>`;
       })()}

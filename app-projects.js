@@ -3736,14 +3736,12 @@ function exportClientPricePDF() {
   const companyHdr = typeof buildPdfCompanyHeader === 'function' ? buildPdfCompanyHeader() : '';
   const catsOrdered = Array.from(selectedCats);
 
-  const tableHead = '<tr style="background:#e2e8f0;"><th style="border:1px solid #94a3b8;padding:5px;width:32px;">№</th><th style="border:1px solid #94a3b8;padding:5px;text-align:left;">Наименование работ</th><th style="border:1px solid #94a3b8;padding:5px;width:55px;">Ед. изм.</th><th style="border:1px solid #94a3b8;padding:5px;width:85px;">Цена, ₽</th></tr>';
-
   let rowNum = 1;
   const sectionsHtml = catsOrdered.map(cat => {
     const items = parsed.filter(x => x.cat === cat);
     if (!items.length) return '';
     const rows = items.map(it => {
-            const pr = Number(it.rate_client ?? it.client_price ?? it.price ?? it.rate ?? 0);
+      const pr = Number(it.rate_client ?? it.client_price ?? it.price ?? it.rate ?? 0);
       return `<tr>
         <td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${rowNum++}</td>
         <td style="border:1px solid #94a3b8;padding:5px;">${it.name}</td>
@@ -3751,13 +3749,26 @@ function exportClientPricePDF() {
         <td style="border:1px solid #94a3b8;padding:5px;text-align:right;"><strong>${pr > 0 ? pr.toLocaleString('ru-RU') : 'по договор.'}</strong></td>
       </tr>`;
     }).join('');
-    return `<h4 style="margin:10px 0 4px;font-size:13px;background:#f1f5f9;padding:5px 8px;border-left:3px solid #0f172a;">${cat}</h4>
-      <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${rows}</table>`;
+
+    return `<table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10px;">
+      <thead>
+        <tr>
+          <th colspan="4" style="text-align:left;font-size:13px;background:#f1f5f9;padding:6px 8px;border:1px solid #94a3b8;border-left:4px solid #0f172a;">${cat}</th>
+        </tr>
+        <tr style="background:#e2e8f0;">
+          <th style="border:1px solid #94a3b8;padding:5px;width:32px;">№</th>
+          <th style="border:1px solid #94a3b8;padding:5px;text-align:left;">Наименование работ</th>
+          <th style="border:1px solid #94a3b8;padding:5px;width:55px;">Ед. изм.</th>
+          <th style="border:1px solid #94a3b8;padding:5px;width:85px;">Цена, ₽</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
   }).join('');
 
-    const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">
+  const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">
     <style>
-      h4 { page-break-after: avoid; break-after: avoid; }
+      table { page-break-inside: auto; }
       tr { page-break-inside: avoid; break-inside: avoid; }
       thead { display: table-header-group; }
     </style>
@@ -3772,7 +3783,7 @@ function exportClientPricePDF() {
   html2pdf().from(pdfHtml).set({
     margin: 8,
     filename: cleanName,
-    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
+    pagebreak: { mode: ['css', 'legacy'] },
     html2canvas: { scale: 2 },
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
   }).save();

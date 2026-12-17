@@ -2877,6 +2877,17 @@ async function delPay(id) {
   await api('salary_payments?id=eq.' + id, 'DELETE');
   await refresh();
 }
+let ohCalYear = new Date().getFullYear(), ohCalMonth = new Date().getMonth(), ohDateFrom = '', ohDateTo = '';
+
+function updateOhDateLabel() {
+  const lbl = document.getElementById('oh-date-lbl');
+  if (!lbl) return;
+  lbl.textContent = (!ohDateFrom && !ohDateTo)
+    ? '📅 Период'
+    : (ohDateFrom && (!ohDateTo || ohDateFrom === ohDateTo))
+      ? `📅 ${fmtDate(ohDateFrom)}`
+      : `📅 ${fmtDate(ohDateFrom)} — ${fmtDate(ohDateTo)}`;
+}
 
 function toggleOhCal() {
   const box = document.getElementById('oh-cal-box');
@@ -2905,7 +2916,7 @@ function clearOhDates() {
   ohDateFrom = ''; ohDateTo = '';
   updateOhDateLabel();
   renderOhCal();
-  s();
+  renderOverheads();
 }
 
 function renderOhCal() {

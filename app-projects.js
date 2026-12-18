@@ -2295,32 +2295,20 @@ async function processAutoOfficeSalaries() { return; }
   }
 
     if (isAdmin) {
-    const curYm = new Date().toISOString().slice(0, 7);
-    const isFixedSal = e => {
-      if (e.role === 'office') return true;
-      if (e.role === 'foreman') {
-        const p = typeof getEmpPerms === 'function' ? getEmpPerms(e) : {};
-        return p.pay_type !== 'shift' && Number(e.base_salary || 0) > 0;
-      }
-      return false;
-    };
-
     let totalDebt = 0;
     document.getElementById('s-debt-list').innerHTML = emps.map(e => {
-            if (isFixedSal(e)) {
-        const paidMonth = salPays
-          .filter(p => Number(p.employee_id) === Number(e.id) && String(p.pay_date || p.created_at || '').startsWith(curYm))
-          .reduce((s, p) => s + Number(p.amount || 0), 0);
+      if (isFixedSalEmpGlobal(e)) {
+        const baseSal = Number(e.base_salary || 0);
+        const payDay = getEmpPayDay(e);
+        const debt = calcFixedEmpDebt(e);
+        if (debt > 0) totalDebt += debt;
         return `<div class="list-row" style="gap:8px;padding:10px 0;">
           <div onclick="openPayModal(${e.id})" style="flex:1;min-width:0;cursor:pointer;">
             <strong style="font-size:14px;color:#0f172a;">${e.name}</strong>
-            <br><small style="color:#64748b;">Оклад (${e.role === 'office' ? 'АУП' : 'Прораб'})</small>
+            <br><small style="color:#64748b;">Оклад: ${baseSal.toLocaleString('ru-RU')} ₽/мес · число: ${payDay}</small>
           </div>
           <div class="row" style="gap:8px;flex-shrink:0;">
-            <div onclick="openPayModal(${e.id})" style="cursor:pointer;text-align:right;white-space:nowrap;">
-              <strong style="font-size:14px;color:#059669;">${paidMonth.toLocaleString('ru-RU')} ₽</strong>
-              <br><small style="color:#94a3b8;font-size:10px;">за мес.</small>
-            </div>
+            <strong onclick="openPayModal(${e.id})" style="cursor:pointer;white-space:nowrap;font-size:14px;color:${debt > 0 ? '#e11d48' : '#059669'};">${debt.toLocaleString('ru-RU')} ₽</strong>
             <button type="button" onclick="openEmpStatementModal(${e.id})" class="btn-sm btn-dark btn-icon" title="Выписка движений за период">📄</button>
           </div>
         </div>`;

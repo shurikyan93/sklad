@@ -3058,6 +3058,31 @@ function pickOhDate(iso) {
   renderOverheads();
 }
 
+function getPresetPeriodRange(type) {
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth();
+  const pad = n => String(n).padStart(2, '0');
+  if (type === 'cur_m') {
+    const lastD = new Date(y, m + 1, 0).getDate();
+    return { from: `${y}-${pad(m + 1)}-01`, to: `${y}-${pad(m + 1)}-${pad(lastD)}`, y, m };
+  }
+  if (type === 'prev_m') {
+    const dPrev = new Date(y, m - 1, 1);
+    const py = dPrev.getFullYear(), pm = dPrev.getMonth();
+    const lastD = new Date(py, pm + 1, 0).getDate();
+    return { from: `${py}-${pad(pm + 1)}-01`, to: `${py}-${pad(pm + 1)}-${pad(lastD)}`, y: py, m: pm };
+  }
+  return { from: `${y}-01-01`, to: `${y}-12-31`, y, m };
+}
+
+function setOhPreset(type) {
+  const r = getPresetPeriodRange(type);
+  ohDateFrom = r.from; ohDateTo = r.to; ohCalYear = r.y; ohCalMonth = r.m;
+  updateOhDateLabel();
+  renderOhCal();
+  renderOverheads();
+}
+
 function clearOhDates() {
   ohDateFrom = ''; ohDateTo = '';
   updateOhDateLabel();
@@ -3078,7 +3103,12 @@ function renderOhCal() {
     const inSel = (ohDateFrom && iso === ohDateFrom) || (ohDateTo && iso === ohDateTo) || (ohDateFrom && ohDateTo && iso > ohDateFrom && iso < ohDateTo);
     grid += `<button type="button" onclick="pickOhDate('${iso}')" style="margin:0;padding:6px 0;font-size:12px;border-radius:8px;background:${inSel ? '#7c3aed' : '#fff'};color:${inSel ? '#fff' : '#1e293b'};border:1px solid ${inSel ? '#7c3aed' : '#cbd5e1'};">${d}</button>`;
   }
-  box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="changeOhCalMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[ohCalMonth]} ${ohCalYear}</strong><button type="button" onclick="changeOhCalMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div><div class="row" style="justify-content:space-between;margin-top:8px;"><button type="button" onclick="clearOhDates()" class="btn-sm btn-dark">Сбросить даты</button><button type="button" onclick="toggleOhCal()" class="btn-sm btn-green">Готово</button></div>`;
+  const presets = `<div class="row" style="gap:4px;margin-bottom:8px;">
+    <button type="button" onclick="setOhPreset('cur_m')" class="btn-sm" style="flex:1;margin:0;padding:5px;font-size:11px;background:#f3e8ff;color:#6b21a8;">Этот мес.</button>
+    <button type="button" onclick="setOhPreset('prev_m')" class="btn-sm" style="flex:1;margin:0;padding:5px;font-size:11px;background:#f3e8ff;color:#6b21a8;">Прошлый мес.</button>
+    <button type="button" onclick="setOhPreset('year')" class="btn-sm" style="flex:1;margin:0;padding:5px;font-size:11px;background:#f3e8ff;color:#6b21a8;">Этот год</button>
+  </div>`;
+  box.innerHTML = `${presets}<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="changeOhCalMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[ohCalMonth]} ${ohCalYear}</strong><button type="button" onclick="changeOhCalMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div><div class="row" style="justify-content:space-between;margin-top:8px;"><button type="button" onclick="clearOhDates()" class="btn-sm btn-dark">Сбросить даты</button><button type="button" onclick="toggleOhCal()" class="btn-sm btn-green">Готово</button></div>`;
 }
 
 function getOverheadCats() {
@@ -3304,6 +3334,13 @@ function updateRepDateLabel() {
     lbl.innerHTML = `${calSvg} <span>${f} — ${t}</span>`;
   }
 }
+function setRepPreset(type) {
+  const r = getPresetPeriodRange(type);
+  repDateFrom = r.from; repDateTo = r.to; repCalYear = r.y; repCalMonth = r.m;
+  updateRepDateLabel();
+  renderRepCal();
+  renderReports();
+}
 function toggleRepCal() { const box = document.getElementById('rep-cal-box'); if (!box) return; box.classList.toggle('hidden'); if (!box.classList.contains('hidden')) renderRepCal(); }
 function changeRepCalMonth(d) { repCalMonth += d; if (repCalMonth < 0) { repCalMonth = 11; repCalYear--; } if (repCalMonth > 11) { repCalMonth = 0; repCalYear++; } renderRepCal(); }
 function pickRepDate(iso) { if (!repDateFrom || (repDateFrom && repDateTo)) { repDateFrom = iso; repDateTo = ''; } else if (iso < repDateFrom) { repDateTo = repDateFrom; repDateFrom = iso; } else { repDateTo = iso; } updateRepDateLabel(); renderRepCal(); renderReports(); }
@@ -3319,7 +3356,12 @@ function renderRepCal() {
     const inSel = (repDateFrom && iso === repDateFrom) || (repDateTo && iso === repDateTo) || (repDateFrom && repDateTo && iso > repDateFrom && iso < repDateTo);
     grid += `<button type="button" onclick="pickRepDate('${iso}')" style="margin:0;padding:6px 0;font-size:12px;border-radius:8px;background:${inSel ? '#2563eb' : '#fff'};color:${inSel ? '#fff' : '#1e293b'};border:1px solid ${inSel ? '#2563eb' : '#cbd5e1'};">${d}</button>`;
   }
-  box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="changeRepCalMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[repCalMonth]} ${repCalYear}</strong><button type="button" onclick="changeRepCalMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div><div class="row" style="justify-content:space-between;margin-top:8px;"><button type="button" onclick="clearRepDates()" class="btn-sm btn-dark">Сбросить даты</button><button type="button" onclick="toggleRepCal()" class="btn-sm btn-green">Готово</button></div>`;
+  const presets = `<div class="row" style="gap:4px;margin-bottom:8px;">
+    <button type="button" onclick="setRepPreset('cur_m')" class="btn-sm" style="flex:1;margin:0;padding:5px;font-size:11px;background:#dbeafe;color:#1e40af;">Этот мес.</button>
+    <button type="button" onclick="setRepPreset('prev_m')" class="btn-sm" style="flex:1;margin:0;padding:5px;font-size:11px;background:#dbeafe;color:#1e40af;">Прошлый мес.</button>
+    <button type="button" onclick="setRepPreset('year')" class="btn-sm" style="flex:1;margin:0;padding:5px;font-size:11px;background:#dbeafe;color:#1e40af;">Этот год</button>
+  </div>`;
+  box.innerHTML = `${presets}<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="changeRepCalMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[repCalMonth]} ${repCalYear}</strong><button type="button" onclick="changeRepCalMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div><div class="row" style="justify-content:space-between;margin-top:8px;"><button type="button" onclick="clearRepDates()" class="btn-sm btn-dark">Сбросить даты</button><button type="button" onclick="toggleRepCal()" class="btn-sm btn-green">Готово</button></div>`;
 }
 
 function getFilteredReportData() {

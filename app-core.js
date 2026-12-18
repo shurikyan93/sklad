@@ -76,7 +76,10 @@ const UI_SVG_PATHS = {
   '🔍': '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
   '📁': '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
   '📂': '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v2"/><path d="M2 10h20l-2 9H4z"/>',
-  '✍️': '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'
+  '✍️': '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  '🖼️': '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+  '☑️': '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  '➕': '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>'
 };
 
 function unifyUiIcons(root) {
@@ -1259,4 +1262,52 @@ function attachSearchClearBtns() {
   });
 }
 setInterval(attachSearchClearBtns, 600);
+(function installUniversalVectorIcons() {
+  if (typeof UI_SVG_PATHS === 'undefined') return;
+  const KEYS = Object.keys(UI_SVG_PATHS).sort((a, b) => b.length - a.length);
+  const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const RX = new RegExp('(' + KEYS.map(escRe).join('|') + ')', 'g');
+
+  const mkSvg = (path, sz = 15) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;flex-shrink:0;">${path}</svg>`;
+
+  function sweepEmojis(root) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const p = node.parentElement;
+        if (!p || ['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'OPTION', 'SELECT'].includes(p.tagName)) return NodeFilter.FILTER_REJECT;
+        RX.lastIndex = 0;
+        return RX.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes = [];
+    let n;
+    while ((n = walker.nextNode())) nodes.push(n);
+
+    nodes.forEach(txtNode => {
+      const parent = txtNode.parentElement;
+      if (!parent) return;
+      const sz = ['H1', 'H2'].includes(parent.tagName) ? 19 : (parent.tagName === 'H3' ? 17 : 15);
+      RX.lastIndex = 0;
+      const html = txtNode.nodeValue.replace(RX, m => UI_SVG_PATHS[m] ? mkSvg(UI_SVG_PATHS[m], sz) : m);
+      if (html !== txtNode.nodeValue) {
+        const span = document.createElement('span');
+        span.innerHTML = html;
+        txtNode.replaceWith(...span.childNodes);
+      }
+    });
+  }
+
+  let scheduled = false;
+  const runSweep = () => {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => { scheduled = false; sweepEmojis(document.body); });
+  };
+
+  const obs = new MutationObserver(runSweep);
+  const init = () => { sweepEmojis(document.body); obs.observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
 

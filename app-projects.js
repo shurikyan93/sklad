@@ -168,8 +168,8 @@ function copyClientLink(oid) {
   if (navigator.share) {
     navigator.share({ title: o ? o.name : 'Кабинет заказчика', text: msgOnly, url: link }).catch(() => {});
   } else {
-    const waUrl = `https://wa.me{encodeURIComponent(fullText)}`;
-    const tgUrl = `https://t.me{encodeURIComponent(link)}&text=${encodeURIComponent(msgOnly)}`;
+    const waUrl = 'https://wa.me' + '?text=' + encodeURIComponent(fullText);
+    const tgUrl = 'https://t.me' + 'share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(msgOnly);
     openModal(`<h3>📲 Отправить ссылку заказчику</h3>
       <p style="font-size:12px;color:#475569;background:#f8fafc;padding:8px;border-radius:8px;white-space:pre-line;">${fullText}</p>
       <div class="row" style="margin-bottom:8px;">
@@ -2486,8 +2486,8 @@ function shareEmpStatementMessenger(empId) {
     openModal(`<h3>📲 Отправить расчётный листок</h3>
       <pre style="font-size:12px;background:#f8fafc;padding:10px;border-radius:10px;white-space:pre-wrap;border:1px solid #e2e8f0;margin-bottom:8px;">${text}</pre>
       <div class="row" style="margin-bottom:6px;">
-        <a href="https://wa.me{encodeURIComponent(text)}" target="_blank" rel="noopener" class="btn-green" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;">WhatsApp</a>
-<a href="https://t.me{encodeURIComponent(' ')}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener" class="btn-purple" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;">Telegram</a>
+        <a href="${'https://wa.me' + '?text=' + encodeURIComponent(text)}" target="_blank" rel="noopener" class="btn-green" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;">WhatsApp</a>
+        <a href="${'https://t.me' + 'share/url?url=' + encodeURIComponent(' ') + '&text=' + encodeURIComponent(text)}" target="_blank" rel="noopener" class="btn-purple" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;">Telegram</a>
       </div>
       <div class="row">
         <button type="button" onclick="navigator.clipboard?.writeText(\`${text.replace(/`/g, '')}\`);alert('Скопировано!')" class="btn-dark">📋 Скопировать</button>
@@ -3427,17 +3427,51 @@ function renderReports() {
 
 function exportReportExcel() {
   if (typeof XLSX === 'undefined') return alert('Excel библиотека не загружена');
-  const { pays, works, mats, estWorks, oh, offSum, isFiltered } = getFilteredReportData();
-  const inc = pays.reduce((s, p) => s + Number(p.amount || 0), 0), wSum = works.reduce((s, w) => s + Number(w.total || 0), 0), mSum = mats.reduce((s, m) => s + Number(m.qty || 0) * Number(m.cost_price || 0), 0), ohSum = oh.reduce((s, o) => s + Number(o.amount || 0), 0);
-  const premFund = estWorks.reduce((s, w) => s + Number(w.qty || 0) * Number(w.cost_price || 0), 0) - works.filter(w => w.unit === 'смена').reduce((s, w) => s + Number(w.total || 0), 0);
-  const rows = [['Показатель', 'Сумма, ₽'], ['Поступило от заказчиков', inc], ['Закупка материалов (факт)', mSum], ['Подтверждённая ЗП на объектах', wSum]];
-  if (offSum > 0) rows.push(['Оклады АУП / офиса', offSum]);
-  rows.push(['Резерв премии (Сметная ЗП - Оклад по сменам)', premFund]);
-  if (!isFiltered) rows.push(['Накладные расходы', ohSum]);
-  rows.push(['Итоговый результат', inc - wSum - mSum - ohSum - offSum]);
+  const oid = document.getElementById('rep-obj')?.value || 'all';
+  const sid = document.getElementById('rep-stage')?.value || 'all';
+  const eid = document.getElementById('rep-emp')?.value || 'all';
+  const isAllObj = oid === 'all', isAllSt = sid === 'all', isAllEmp = eid === 'all';
+  const stIds = new Set(stages.filter(s => (isAllObj || Number(s.object_id) === Number(oid)) && (isAllSt || Number(s.id) === Number(sid))).map(s => Number(s.id)));
+  const inRepPeriod = d => {
+    const dt = String(d || '').slice(0, 10);
+    if (typeof repDateFrom !== 'undefined' && repDateFrom && dt < repDateFrom) return false;
+    if (typeof repDateTo !== 'undefined' && repDateTo && dt > repDateTo) return false;
+    return true;
+  };
+  const isLegacySalLog = w => w.unit === 'мес' || String(w.work_name || '').startsWith('Оклад ');
+
+  const inc = isAllEmp ? stagePays.filter(p => (isAllObj ? true : (isAllSt ? (Number(p.object_id) === Number(oid) || stIds.has(Number(p.stage_id))) : Number(p.stage_id) === Number(sid))) && inRepPeriod(p.pay_date || p.created_at)).reduce((a, b) => a + Number(b.amount || 0), 0) : 0;
+  const mat = isAllEmp ? stageItems.filter(i => i.estimate_type === 'fact' && i.item_kind === 'mat' && stIds.has(Number(i.stage_id)) && inRepPeriod(i.created_at)).reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0) : 0;
+  const workLogs = wLogs.filter(w => w.status === 'approved' && !isLegacySalLog(w) && (isAllObj ? true : (isAllSt ? (Number(w.object_id) === Number(oid) || stIds.has(Number(w.stage_id))) : Number(w.stage_id) === Number(sid))) && (isAllEmp || Number(w.employee_id) === Number(eid)) && inRepPeriod(w.created_at));
+  const work = workLogs.reduce((a, b) => a + Number(b.total || 0), 0);
+  const estWorkCost = isAllEmp ? stageItems.filter(i => i.estimate_type === 'fact' && i.item_kind === 'work' && stIds.has(Number(i.stage_id)) && inRepPeriod(i.created_at)).reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0) : 0;
+  const shiftLogsCost = workLogs.filter(w => w.unit === 'смена').reduce((a, b) => a + Number(b.total || 0), 0);
+  const bonusReserve = estWorkCost - shiftLogsCost;
+  const oh = (isAllObj && isAllSt && isAllEmp) ? overheads.filter(o => inRepPeriod(o.expense_date || o.created_at)).reduce((a, b) => a + Number(b.amount || 0), 0) : 0;
+  const officeSal = (isAllObj && isAllSt) ? salPays.filter(p => {
+    const emp = emps.find(e => Number(e.id) === Number(p.employee_id));
+    return (typeof isFixedSalEmpGlobal === 'function' ? isFixedSalEmpGlobal(emp) : (emp && emp.role === 'office')) && (isAllEmp || Number(p.employee_id) === Number(eid)) && inRepPeriod(p.pay_date || p.created_at);
+  }).reduce((a, b) => a + Number(b.amount || 0), 0) : 0;
+
+  const rows = [['Показатель', 'Сумма, ₽']];
+  if (isAllEmp) {
+    rows.push(['Поступило от заказчиков', inc]);
+    rows.push(['Закупка материалов (факт)', mat]);
+  }
+  rows.push(['Подтверждённая ЗП на объектах', work]);
+  if (isAllObj && isAllSt) {
+    rows.push(['Оклады (АУП и прораб)', officeSal]);
+    if (isAllEmp) rows.push(['Накладные расходы компании', oh]);
+  }
+  if (isAllEmp && typeof getFeatures === 'function' && getFeatures().bonus_reserve) {
+    rows.push(['Индикатор эффективности бригады (Сметная ЗП - Смены)', bonusReserve]);
+  }
+  if (isAllEmp) {
+    rows.push(['Итоговый баланс за период', inc - mat - work - oh - officeSal]);
+  }
   const ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Отчёт');
-  XLSX.writeFile(wb, 'Финансовый_отчет.xlsx');
+  XLSX.writeFile(wb, `Финансовый_отчет_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 function getDeletedItemsTrash() {

@@ -199,7 +199,7 @@ function renderToolsMod() {
         <span class="badge ${Number(c.qty) > 0 ? 'stock' : 'repair'}">${c.qty} ${c.unit || 'шт'}</span>
       </div>`;
     }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Материалы не найдены</div>') + bottomActions;
-  } else if (curToolTab === 'logs') {
+   } else if (curToolTab === 'logs') {
     const logsBox = document.getElementById('t-logs-list');
     if (!logsBox) return;
     const q = (document.getElementById('t-log-search')?.value || '').trim().toLowerCase();
@@ -216,6 +216,7 @@ function renderToolsMod() {
       return 'На руках';
     };
     const list = (tLogs || []).filter(l => {
+      if (l.action === 'Подотчётный чек') return false;
       if (!q) return true;
       const tl = tools.find(x => x.id === l.tool_id), em = emps.find(x => x.id === l.employee_id);
       return [tl?.inv_number, tl?.name, l.action, em?.name, getLogPlace(l), formatCleanLogComment(l)].filter(Boolean).join(' ').toLowerCase().includes(q);

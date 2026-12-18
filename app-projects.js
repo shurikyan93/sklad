@@ -715,7 +715,7 @@ function renderStageWorkSheet() {
 
     return `<div style="margin:4px 0;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">
       <div onclick="if(openRefCats.has('${safeCat}'))openRefCats.delete('${safeCat}');else openRefCats.add('${safeCat}');renderStageWorkSheet();" style="cursor:pointer;background:${pickedCnt ? '#ecfdf5' : '#f8fafc'};padding:7px 8px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:bold;color:#1e293b;">
-        <span>${isOpen ? '📂' : '📁'} ${c}</span>
+                <span style="display:inline-flex;align-items:center;gap:6px;">${typeof svgBox === 'function' ? svgBox(isOpen ? '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v2"/><path d="M2 10h20l-2 9H4z"/>' : '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>', 15) : ''}<span>${c}</span></span>
         <span style="font-size:11px;color:${pickedCnt ? '#059669' : '#64748b'};">${pickedCnt ? `✓ ${pickedCnt} из ` : ''}${items.length} ${isOpen ? '▲' : '▼'}</span>
       </div>
       ${isOpen ? `<div style="padding:2px 6px;">${rows}</div>` : ''}
@@ -1093,7 +1093,7 @@ function openStageWorksModal() {
     </div>
     <div id="st-work-sheet" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:220px;overflow-y:auto;background:#fff;"></div>
     <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;">
-      <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;">✍️ + Своя работа (не из прайса)</summary>
+      <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">${typeof svgBox === 'function' ? svgBox('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 14) : ''}<span>+ Своя работа (не из прайса)</span></summary>
       <div style="margin-top:6px;">
         <input id="st-wc-name" placeholder="Наименование работы">
         <div class="row">
@@ -1605,7 +1605,7 @@ function openWorkerWorkModal() {
           </div>
           <div id="sw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:42vh;overflow-y:auto;background:#fff;"></div>
           <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;background:#f8fafc;">
-            <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;">✍️ + Своя работа (не из прайса)</summary>
+            <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">${typeof svgBox === 'function' ? svgBox('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 14) : ''}<span>+ Своя работа (не из прайса)</span></summary>
             <div style="margin-top:6px;">
               <input id="sw-cname" placeholder="Наименование работы">
               <div class="row" style="gap:6px;">
@@ -1970,7 +1970,7 @@ function renderQuickSheet() {
 
     return `<div style="margin:4px 0;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">
       <div onclick="if(openRefCats.has('${safeCat}'))openRefCats.delete('${safeCat}');else openRefCats.add('${safeCat}');renderQuickSheet();" style="cursor:pointer;background:${pickedCnt ? '#ecfdf5' : '#f8fafc'};padding:7px 8px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:bold;color:#1e293b;">
-        <span>${isOpen ? '📂' : '📁'} ${c}</span>
+        <span style="display:inline-flex;align-items:center;gap:6px;">${typeof svgBox === 'function' ? svgBox(isOpen ? '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v2"/><path d="M2 10h20l-2 9H4z"/>' : '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>', 15) : ''}<span>${c}</span></span>
         <span style="font-size:11px;color:${pickedCnt ? '#059669' : '#64748b'};">${pickedCnt ? `✓ ${pickedCnt} из ` : ''}${items.length} ${isOpen ? '▲' : '▼'}</span>
       </div>
       ${isOpen ? `<div style="padding:2px 6px;">${rows}</div>` : ''}
@@ -2102,7 +2102,7 @@ function openQuickWorkModal() {
       </div>
       <div id="qw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:210px;overflow-y:auto;background:#fff;"></div>
       <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;">
-        <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;">✍️ + Своя работа (не из прайса)</summary>
+        <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">${typeof svgBox === 'function' ? svgBox('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 14) : ''}<span>+ Своя работа (не из прайса)</span></summary>
         <div style="margin-top:6px;">
           <input id="qw-cname" placeholder="Наименование работы">
           <div class="row">

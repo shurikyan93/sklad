@@ -358,7 +358,7 @@ function openToolCard(id) {
   openModal(`
     <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong style="color:#2563eb;">${code}</strong><button type="button" onclick="closeModal()" class="btn-sm btn-icon">✕</button></div>
     <h3 style="margin-bottom:6px;">${t.name}</h3>
-    ${t.photo_url ? `<img src="${t.photo_url}" class="thumb">` : ''}
+    <div id="tool-photo-slot">${t.photo_url ? `<img src="${t.photo_url}" class="thumb">` : ''}</div>
     <p style="font-size:13px;color:#475569;margin-bottom:10px;">
       Место: <strong>${place}</strong> · У кого: <strong>${holderText}</strong><br>
       Поступил: <strong>${dtText}</strong>${canEdit ? ` · Стоимость: <strong>${prText}</strong>` : ''}${t.serial_number ? '<br>S/N: ' + t.serial_number : ''}
@@ -374,6 +374,15 @@ function openToolCard(id) {
       <div style="margin-top:6px;"><button type="button" onclick="printOneQR(${id})" class="btn-dark btn-sm" style="padding:7px 14px;">🖨️ Печать QR</button></div>
     </div>` : ''}
   `);
+
+  if (t.photo_url === undefined) {
+    api(`tools?id=eq.${id}&select=photo_url`).then(res => {
+      const url = res && res[0] ? (res[0].photo_url || null) : null;
+      t.photo_url = url;
+      const slot = document.getElementById('tool-photo-slot');
+      if (slot && url) slot.innerHTML = `<img src="${url}" class="thumb">`;
+    }).catch(() => {});
+  }
 }
 
 function editToolModal(id) {

@@ -208,7 +208,7 @@
     <div id="t-sec-cons" class="hidden">
       <div class="card" style="padding:10px;">
         <div id="c-total-box" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:8px 10px;border-radius:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;font-size:13px;">
-          <span style="color:#065f46;">💰 Общая стоимость склада:</span>
+          <span style="display:inline-flex;align-items:center;gap:5px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Общая стоимость склада:</span>
           <strong id="c-total-sum" style="color:#059669;font-size:15px;">0 ₽</strong>
         </div>
         <input id="c-search" placeholder="🔍 Поиск материала на складе..." oninput="renderToolsMod()" style="margin:0;">
@@ -413,9 +413,9 @@
     </div>
 
         <div id="ref-sec-price" class="card hidden">
-      <h3 style="margin:0 0 10px;">📑 Прайс-лист</h3>
-                  <div class="row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap;">
-        <button type="button" onclick="openClientPricePdfModal()" class="btn-sm btn-blue" style="width:100%;margin:0;padding:8px;">📄 Прайс для заказчика (PDF с выбором разделов)</button>
+      <h3 style="margin:0 0 10px;">Прайс-лист</h3>
+      <div class="row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+        <button type="button" onclick="openClientPricePdfModal()" class="btn-sm btn-blue" style="width:100%;margin:0;padding:8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>Прайс для заказчика (PDF с выбором разделов)</span></button>
       </div>
       <div class="row" style="gap:6px;margin-bottom:10px;">
         <button type="button" onclick="downloadPriceTemplate()" class="filter-pill" style="flex:1 !important;">📥 Шаблон</button>
@@ -458,11 +458,11 @@
 <div id="print-area" class="hidden"></div>
 <div id="pdf-render-box" style="position:fixed;left:-9999px;top:0;width:720px;background:#fff;color:#000;padding:24px;"></div>
 
-<script src="app-core.js?v=35"></script>
-<script src="app-tools.js?v=35"></script>
-<script src="app-projects.js?v=35"></script>
+<script src="app-core.js?v=36"></script>
+<script src="app-tools.js?v=36"></script>
+<script src="app-projects.js?v=36"></script>
   <script>
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=35');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=36');
 </script>
 </body>
 </html>

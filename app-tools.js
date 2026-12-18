@@ -125,7 +125,7 @@ function renderToolsMod() {
     const selSet = window._toolSelectedIds || (window._toolSelectedIds = new Set());
     const selBar = (isStaff && list.length > 0) ? `
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;">
-        <button type="button" onclick="toggleToolSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : '☑️ Выбрать'}</button>
+        <button type="button" onclick="toggleToolSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : `<span style="display:inline-flex;align-items:center;gap:5px;">${svgBox('<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>', 14)}<span>Выбрать</span></span>`}
         ${isSelMode ? `<button type="button" onclick="toggleSelectAllTools()" class="btn-sm" style="width:auto;margin:0;padding:6px 10px;background:#e2e8f0;color:#1e293b;">${selSet.size === list.length ? 'Снять все' : 'Выбрать все'}</button>` : ''}
       </div>` : '';
 
@@ -146,7 +146,7 @@ function renderToolsMod() {
         ${isSelMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation();toggleToolSelId(${t.id})" style="width:18px;height:18px;margin:0 10px 0 0;accent-color:#2563eb;flex-shrink:0;">` : ''}
         <div style="flex:1;min-width:0;padding-right:8px;">
           <strong>${code}</strong> · ${t.name}<br>
-          <small style="color:#64748b;">📍 ${place}${h ? ' · 👷 ' + h.name : ''}</small>
+          <small style="color:#64748b;display:inline-flex;align-items:center;gap:4px;margin-top:2px;">${svgBox('<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>', 12)}<span>${place}</span>${h ? `<span style="margin:0 2px;">·</span>${svgBox('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>', 12)}<span>${h.name}</span>` : ''}</small>
         </div>
         <span class="badge ${status}">${st[status] || 'На складе'}</span>
       </div>`;
@@ -172,7 +172,7 @@ function renderToolsMod() {
     const topActions = (isAdmin && (list.length > 0 || trashList.length > 0)) ? `
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
         <div class="row" style="gap:6px;">
-          ${list.length > 0 ? `<button type="button" onclick="toggleConsSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : '☑️ Выбрать'}</button>` : ''}
+          ${list.length > 0 ? `<button type="button" onclick="toggleConsSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : `<span style="display:inline-flex;align-items:center;gap:5px;">${svgBox('<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>', 14)}<span>Выбрать</span></span>`}
           ${isSelMode ? `<button type="button" onclick="toggleSelectAllCons()" class="btn-sm" style="width:auto;margin:0;padding:6px 10px;background:#e2e8f0;color:#1e293b;">${selSet.size === list.length ? 'Снять все' : 'Выбрать все'}</button>` : ''}
         </div>
         ${trashList.length > 0 ? `<button type="button" onclick="openConsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:6px 10px;">${UNDO_SVG} <span>Корзина (${trashList.length})</span></button>` : ''}

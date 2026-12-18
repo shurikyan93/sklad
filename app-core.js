@@ -223,6 +223,7 @@ function updateAppBadges() {
 }
 
 async function refresh() {
+  const prevScroll = window.scrollY || 0;
   const [e, o, wt, st] = await Promise.all([
     api('employees?order=name.asc'),
     api('objects?order=id.desc'),
@@ -237,7 +238,7 @@ async function refresh() {
   ]);
   const [oh, tl, cn, tlg, docs] = await Promise.all([
     api('overhead_expenses?order=expense_date.desc,id.desc'),
-    api('tools?order=id.desc'),
+    api('tools?select=id,name,inv_number,serial_number,purchase_date,price,status,object_id,holder_id&order=id.desc').catch(() => api('tools?order=id.desc')),
     api('consumables?order=id.asc'),
     api('logs?order=created_at.desc&limit=80'),
     api('object_docs?select=id,object_id,title,created_at&order=id.desc').catch(() => [])
@@ -252,6 +253,7 @@ async function refresh() {
   }
   updateAppBadges();
   renderActiveView();
+  if (prevScroll > 0) requestAnimationFrame(() => window.scrollTo(0, prevScroll));
 }
 
 let hubPeriod = 'month';
@@ -262,13 +264,21 @@ function setHubPeriod(p) {
 }
 const DEFAULT_FEATURES = { tools: false, salary: false, price: false, overhead: false, reports: false, kpi: false, receipts: false };
 
-function getFeatures() {
+function getSysConfigObj() {
   const sysObj = objs.find(o => Number(o.id) === 1);
   if (sysObj && sysObj.address && sysObj.address.startsWith('{')) {
-    try { return { ...DEFAULT_FEATURES, ...JSON.parse(sysObj.address) }; } catch (e) {}
+    try { return JSON.parse(sysObj.address); } catch (e) {}
+  }
+  return {};
+}
+
+function getFeatures() {
+  const parsed = getSysConfigObj();
+  if (Object.keys(parsed).length > 0) {
+    return { ...DEFAULT_FEATURES, ...parsed };
   }
   if (objs.length > 2 || tools.length > 0 || emps.length > 1) {
-    return { tools: true, salary: true, price: true, overhead: true, reports: true, kpi: true };
+    return { tools: true, salary: true, price: true, overhead: true, reports: true, kpi: true, receipts: false };
   }
   return { ...DEFAULT_FEATURES };
 }
@@ -284,7 +294,8 @@ async function saveFeatures(cfg) {
 }
 
 async function setFeaturePreset(isFull) {
-  const cfg = { tools: isFull, salary: isFull, price: isFull, overhead: isFull, reports: isFull, kpi: isFull };
+  const prev = getFeatures();
+  const cfg = { ...prev, tools: isFull, salary: isFull, price: isFull, overhead: isFull, reports: isFull, kpi: isFull };
   await saveFeatures(cfg);
   openFeaturesModal();
 }
@@ -300,22 +311,22 @@ async function toggleFeature(key, val) {
   }
   await saveFeatures(cfg);
 }
-
 function getCompanyProfile() {
-  try {
-    return {
-      enabled: true,
-      name: '',
-      phone: '',
-      address: '',
-      logo: '',
-      ...JSON.parse(localStorage.getItem('portal_company_profile') || '{}')
-    };
-  } catch (e) {
-    return { enabled: true, name: '', phone: '', address: '', logo: '' };
-  }
+  const sysCfg = getSysConfigObj();
+  let local = {};
+  try { local = JSON.parse(localStorage.getItem('portal_company_profile') || '{}'); } catch (e) {}
+  return {
+    enabled: true,
+    name: '',
+    phone: '',
+    address: '',
+    logo: '',
+    ...local,
+    ...(sysCfg.company_profile || {})
+  };
 }
 
+let _cmpSaveTimer = null;
 function saveCompanyProfileData() {
   const prev = getCompanyProfile();
   const next = {
@@ -325,15 +336,26 @@ function saveCompanyProfileData() {
     address: (document.getElementById('cmp-addr')?.value || '').trim(),
     logo: prev.logo || ''
   };
-  localStorage.setItem('portal_company_profile', JSON.stringify(next));
+  try { localStorage.setItem('portal_company_profile', JSON.stringify(next)); } catch (e) {}
+  clearTimeout(_cmpSaveTimer);
+  _cmpSaveTimer = setTimeout(async () => {
+    const cfg = getFeatures();
+    cfg.company_profile = next;
+    const sysObj = objs.find(o => Number(o.id) === 1);
+    const raw = JSON.stringify(cfg);
+    if (sysObj) {
+      sysObj.address = raw;
+      await api('objects?id=eq.1', 'PATCH', { address: raw }).catch(() => {});
+    }
+  }, 500);
 }
 
 function onCompanyLogoUpload(inp) {
   const file = inp?.files?.[0];
   if (!file) return;
   const img = new Image();
-  img.onload = () => {
-    const scale = Math.min(1, 260 / Math.max(img.width, img.height));
+  img.onload = async () => {
+    const scale = Math.min(1, 220 / Math.max(img.width, img.height));
     const c = document.createElement('canvas');
     c.width = Math.round(img.width * scale);
     c.height = Math.round(img.height * scale);
@@ -341,16 +363,22 @@ function onCompanyLogoUpload(inp) {
     const dataUrl = c.toDataURL('image/png');
     const cur = getCompanyProfile();
     cur.logo = dataUrl;
-    localStorage.setItem('portal_company_profile', JSON.stringify(cur));
+    try { localStorage.setItem('portal_company_profile', JSON.stringify(cur)); } catch (e) {}
+    const cfg = getFeatures();
+    cfg.company_profile = cur;
+    await saveFeatures(cfg);
     openFeaturesModal();
   };
   img.src = URL.createObjectURL(file);
 }
 
-function removeCompanyLogo() {
+async function removeCompanyLogo() {
   const cur = getCompanyProfile();
   cur.logo = '';
-  localStorage.setItem('portal_company_profile', JSON.stringify(cur));
+  try { localStorage.setItem('portal_company_profile', JSON.stringify(cur)); } catch (e) {}
+  const cfg = getFeatures();
+  cfg.company_profile = cur;
+  await saveFeatures(cfg);
   openFeaturesModal();
 }
 
@@ -387,7 +415,8 @@ function openFeaturesModal() {
     </div>
     <div style="border-top:1px solid #e2e8f0;margin-bottom:10px;">
       ${row('tools', 'Склад и инструмент', 'Учёт остатков, инструмента и QR-сканер', f.tools)}
-      ${row('salary', 'Бригада, табель и ЗП', 'Сотрудники, смены, чеки и выплаты', f.salary)}
+      ${row('salary', 'Бригада, табель и ЗП', 'Сотрудники, смены и выплаты', f.salary)}
+      ${row('receipts', 'Подотчёт и чеки сотрудников', 'Реестр чеков на возмещение в модуле ЗП', !!f.receipts)}
       ${row('price', 'Прайс-лист работ', 'Справочник расценок для сметы', f.price)}
       ${row('finance_all', 'Финансы, накладные и отчёты', 'Накладные расходы и сводная аналитика', finChecked)}
       ${row('bonus_reserve', 'Индикатор эффективности бригады', 'Сравнение сметной ЗП с выплаченными окладами', !!f.bonus_reserve)}
@@ -413,13 +442,16 @@ function openFeaturesModal() {
     <button type="button" onclick="saveCompanyProfileData();closeModal()" class="btn-dark">Готово</button>`);
 }
 
-function editHubPlanModal() {
-  const curPlan = Number(localStorage.getItem('portal_month_plan') || 500000);
+async function editHubPlanModal() {
+  const sysCfg = getSysConfigObj();
+  const curPlan = Number(sysCfg.month_plan || localStorage.getItem('portal_month_plan') || 500000);
   const val = prompt('План чистой прибыли на месяц, ₽:', String(curPlan));
   if (val === null) return;
   const num = Math.max(0, Number(val) || 0);
   try { localStorage.setItem('portal_month_plan', String(num)); } catch (e) {}
-  openHub();
+  const cfg = getFeatures();
+  cfg.month_plan = num;
+  await saveFeatures(cfg);
 }
 
 function openHub() {
@@ -1162,53 +1194,78 @@ function attachSearchClearBtns() {
     sync();
   });
 }
-setInterval(attachSearchClearBtns, 600);
-(function installUniversalVectorIcons() {
-  if (typeof UI_SVG_PATHS === 'undefined') return;
-  const KEYS = Object.keys(UI_SVG_PATHS).sort((a, b) => b.length - a.length);
-  const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const RX = new RegExp('(' + KEYS.map(escRe).join('|') + ')', 'g');
 
-  const mkSvg = (path, sz = 15) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;flex-shrink:0;">${path}</svg>`;
+(function installUniversalVectorIconsAndGuards() {
+  if (typeof UI_SVG_PATHS !== 'undefined') {
+    const KEYS = Object.keys(UI_SVG_PATHS).sort((a, b) => b.length - a.length);
+    const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const RX = new RegExp('(' + KEYS.map(escRe).join('|') + ')', 'g');
+    const mkSvg = (path, sz = 15) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;flex-shrink:0;">${path}</svg>`;
 
-  function sweepEmojis(root) {
-    if (!root) return;
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode(node) {
-        const p = node.parentElement;
-        if (!p || ['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'OPTION', 'SELECT'].includes(p.tagName)) return NodeFilter.FILTER_REJECT;
+    window._sweepEmojis = function (root) {
+      if (!root) return;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          const p = node.parentElement;
+          if (!p || ['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'OPTION', 'SELECT'].includes(p.tagName)) return NodeFilter.FILTER_REJECT;
+          RX.lastIndex = 0;
+          return RX.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        }
+      });
+      const nodes = [];
+      let n;
+      while ((n = walker.nextNode())) nodes.push(n);
+      nodes.forEach(txtNode => {
+        const parent = txtNode.parentElement;
+        if (!parent) return;
+        const sz = ['H1', 'H2'].includes(parent.tagName) ? 19 : (parent.tagName === 'H3' ? 17 : 15);
         RX.lastIndex = 0;
-        return RX.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-      }
-    });
-    const nodes = [];
-    let n;
-    while ((n = walker.nextNode())) nodes.push(n);
-
-    nodes.forEach(txtNode => {
-      const parent = txtNode.parentElement;
-      if (!parent) return;
-      const sz = ['H1', 'H2'].includes(parent.tagName) ? 19 : (parent.tagName === 'H3' ? 17 : 15);
-      RX.lastIndex = 0;
-      const html = txtNode.nodeValue.replace(RX, m => UI_SVG_PATHS[m] ? mkSvg(UI_SVG_PATHS[m], sz) : m);
-      if (html !== txtNode.nodeValue) {
-        const span = document.createElement('span');
-        span.innerHTML = html;
-        txtNode.replaceWith(...span.childNodes);
-      }
-    });
+        const html = txtNode.nodeValue.replace(RX, m => UI_SVG_PATHS[m] ? mkSvg(UI_SVG_PATHS[m], sz) : m);
+        if (html !== txtNode.nodeValue) {
+          const span = document.createElement('span');
+          span.innerHTML = html;
+          txtNode.replaceWith(...span.childNodes);
+        }
+      });
+    };
   }
 
   let scheduled = false;
   const runSweep = () => {
     if (scheduled) return;
     scheduled = true;
-    requestAnimationFrame(() => { scheduled = false; sweepEmojis(document.body); });
+    requestAnimationFrame(() => {
+      scheduled = false;
+      if (window._sweepEmojis) window._sweepEmojis(document.body);
+      attachSearchClearBtns();
+    });
   };
 
+  // Защита от двойного нажатия кнопок в модальных окнах при плохом интернете
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('#modal-body button.btn-green, #modal-body button.btn-blue, #modal-body button.btn-amber');
+    if (!btn || btn.type === 'button' && !String(btn.getAttribute('onclick') || '').match(/save|add|create|confirm|submit|update|transfer|copy|run/i)) return;
+    if (btn.dataset.busy === '1') { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    btn.dataset.busy = '1';
+    setTimeout(() => { if (btn) delete btn.dataset.busy; }, 2200);
+  }, true);
+
+  // Защита от случайного закрытия заполненной формы по клику на тёмный фон
+  const modalEl = document.getElementById('modal');
+  if (modalEl) {
+    modalEl.onclick = e => {
+      if (e.target !== modalEl) return;
+      const hasInputs = Array.from(modalEl.querySelectorAll('#modal-body input:not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([type="date"]), #modal-body textarea'))
+        .some(inp => inp.value && inp.value.trim() !== '' && inp.value.trim() !== '0' && inp.value.trim() !== '1');
+      if (hasInputs && !confirm('Закрыть окно? Введённые данные не сохранятся.')) return;
+      closeModal();
+    };
+  }
+
   const obs = new MutationObserver(runSweep);
-  const init = () => { sweepEmojis(document.body); obs.observe(document.body, { childList: true, subtree: true }); };
+  const init = () => { runSweep(); obs.observe(document.body, { childList: true, subtree: true }); };
   if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
 

@@ -2358,24 +2358,113 @@ async function processAutoOfficeSalaries() { return; }
   renderStaffWorkJournal();
 }
 
+function isFixedSalEmpGlobal(e) {
+  if (!e) return false;
+  if (e.role === 'office') return true;
+  if (e.role === 'foreman') {
+    const p = typeof getEmpPerms === 'function' ? getEmpPerms(e) : {};
+    return p.pay_type !== 'shift' && Number(e.base_salary || 0) > 0;
+  }
+  return false;
+}
+
+function getEmpPayDay(e) {
+  const raw = String(e?.pin || '').replace('AUTO-', '');
+  const d = Number(raw);
+  return (d >= 1 && d <= 31) ? d : 1;
+}
+
+function getFixedEmpMonthPaidMap(emp) {
+  const map = {};
+  const baseSal = Number(emp?.base_salary || 0);
+  const myPays = salPays
+    .filter(p => Number(p.employee_id) === Number(emp.id))
+    .slice()
+    .sort((a, b) => String(a.pay_date || a.created_at || '').localeCompare(String(b.pay_date || b.created_at || '')));
+
+  for (const p of myPays) {
+    let rem = Number(p.amount || 0);
+    if (rem <= 0) continue;
+    const mTag = String(p.comment || '').match(/\[МЕС:\s*([^\]]+)\]/);
+    let targetMonths = [];
+    if (mTag) {
+      targetMonths = mTag[1].split(',').map(s => s.trim()).filter(Boolean);
+    } else {
+      const dtYm = String(p.pay_date || p.created_at || '').slice(0, 7);
+      if (dtYm) targetMonths = [dtYm];
+    }
+
+    if (targetMonths.length === 1) {
+      const ym = targetMonths[0];
+      if (baseSal > 0 && rem > baseSal && !mTag) {
+        let [y, m] = ym.split('-').map(Number);
+        while (rem > 0 && y >= 2020) {
+          const curKey = `${y}-${String(m).padStart(2, '0')}`;
+          const add = Math.min(baseSal - (map[curKey] || 0), rem);
+          if (add > 0) { map[curKey] = (map[curKey] || 0) + add; rem -= add; }
+          m--; if (m < 1) { m = 12; y--; }
+        }
+      } else {
+        map[ym] = (map[ym] || 0) + rem;
+      }
+    } else if (targetMonths.length > 1) {
+      const perM = Math.round((rem / targetMonths.length) * 100) / 100;
+      targetMonths.forEach(ym => { map[ym] = (map[ym] || 0) + perM; });
+    }
+  }
+  return map;
+}
+
+function calcFixedEmpDebt(emp) {
+  const baseSal = Number(emp?.base_salary || 0);
+  if (baseSal <= 0) return 0;
+  const now = new Date();
+  const curYm = now.toISOString().slice(0, 7);
+  const payDay = getEmpPayDay(emp);
+  if (now.getDate() < payDay) return 0;
+  const paidMap = getFixedEmpMonthPaidMap(emp);
+  return Math.max(0, Math.round(baseSal - (paidMap[curYm] || 0)));
+}
+
+let paySelMonths = new Set(), payCalYear = new Date().getFullYear(), payCurEmpId = null;
+
 function openPayModal(empId) {
   const e = emps.find(x => Number(x.id) === Number(empId));
   if (!e) return;
-  const isFixed = e.role === 'office' || (e.role === 'foreman' && Number(e.base_salary || 0) > 0 && (typeof getEmpPerms !== 'function' || getEmpPerms(e).pay_type !== 'shift'));
-  const earned = wLogs.filter(w => Number(w.employee_id) === Number(e.id) && w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
-  const paid = salPays.filter(p => Number(p.employee_id) === Number(e.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
-  const debt = Math.max(0, earned - paid);
-  const subHtml = isFixed
-    ? `Оклад в карточке: <strong>${Number(e.base_salary || 0).toLocaleString('ru-RU')} ₽/мес</strong>`
-    : `Текущий долг по табелю: <strong style="color:#e11d48;">${debt.toLocaleString('ru-RU')} ₽</strong>`;
+  const isFixed = isFixedSalEmpGlobal(e);
+
+  if (!isFixed) {
+    const earned = wLogs.filter(w => Number(w.employee_id) === Number(e.id) && w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
+    const paid = salPays.filter(p => Number(p.employee_id) === Number(e.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
+    const debt = Math.max(0, earned - paid);
+    openModal(`<h3>Выплата: ${e.name}</h3>
+      <p style="font-size:13px;color:#64748b;margin-bottom:8px;">Текущий долг по табелю: <strong style="color:#e11d48;">${debt.toLocaleString('ru-RU')} ₽</strong></p>
+      <select id="pm-type"><option value="ЗП">ЗП</option><option value="Аванс">Аванс</option><option value="Премия">Премия</option></select>
+      <input id="pm-amt" type="number" value="${debt || ''}" placeholder="Сумма выплаты, ₽">
+      <input id="pm-date" type="date" value="${new Date().toISOString().slice(0, 10)}">
+      <input id="pm-note" placeholder="Комментарий">
+      <div class="row"><button type="button" onclick="savePay(${e.id})" class="btn-green">Провести выплату</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    return;
+  }
+
+  payCurEmpId = e.id;
+  payCalYear = new Date().getFullYear();
+  paySelMonths = new Set();
+  const baseSal = Number(e.base_salary || 0);
+  const payDay = getEmpPayDay(e);
+  const curYm = new Date().toISOString().slice(0, 7);
+  const paidMap = getFixedEmpMonthPaidMap(e);
+  if ((paidMap[curYm] || 0) < baseSal) paySelMonths.add(curYm);
 
   openModal(`<h3>Выплата: ${e.name}</h3>
-    <p style="font-size:13px;color:#64748b;margin-bottom:8px;">${subHtml}</p>
+    <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Оклад: <strong>${baseSal.toLocaleString('ru-RU')} ₽/мес</strong> · День выплаты: <strong>${payDay}-е число</strong></p>
+    <div id="pm-months-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
     <select id="pm-type"><option value="ЗП">ЗП</option><option value="Аванс">Аванс</option><option value="Премия">Премия</option></select>
-    <input id="pm-amt" type="number" value="${isFixed ? (Number(e.base_salary || 0) || '') : (debt || '')}" placeholder="Сумма выплаты, ₽">
+    <input id="pm-amt" type="number" step="any" placeholder="Сумма выплаты, ₽">
     <input id="pm-date" type="date" value="${new Date().toISOString().slice(0, 10)}">
     <input id="pm-note" placeholder="Комментарий">
     <div class="row"><button type="button" onclick="savePay(${e.id})" class="btn-green">Провести выплату</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  renderPayMonthsGrid();
 }
 
 function shareEmpStatementMessenger(empId) {
@@ -2836,13 +2925,82 @@ async function openStagePhotoModal(oid, sid) {
     <button type="button" onclick="closeModal()" class="btn-dark" style="margin-top:10px;">Готово</button>`);
 }
 
+function shiftPayCalYear(d) {
+  payCalYear += d;
+  renderPayMonthsGrid();
+}
+
+function togglePayMonth(ym) {
+  if (paySelMonths.has(ym)) paySelMonths.delete(ym);
+  else paySelMonths.add(ym);
+  renderPayMonthsGrid();
+}
+
+function renderPayMonthsGrid() {
+  const box = document.getElementById('pm-months-box');
+  const amtInp = document.getElementById('pm-amt');
+  const emp = emps.find(x => Number(x.id) === Number(payCurEmpId));
+  if (!box || !emp) return;
+
+  const baseSal = Number(emp.base_salary || 0);
+  const payDay = getEmpPayDay(emp);
+  const now = new Date();
+  const curYm = now.toISOString().slice(0, 7);
+  const paidMap = getFixedEmpMonthPaidMap(emp);
+  const mNames = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
+
+  let cells = '';
+  for (let m = 1; m <= 12; m++) {
+    const ym = `${payCalYear}-${String(m).padStart(2, '0')}`;
+    const paid = paidMap[ym] || 0;
+    const isFull = baseSal > 0 && paid >= baseSal - 0.5;
+    const isPart = paid > 0 && !isFull;
+    const isDue = (ym < curYm) || (ym === curYm && now.getDate() >= payDay);
+    const isSel = paySelMonths.has(ym);
+
+    let bg = '#ffffff', col = '#1e293b', bdr = '#cbd5e1', sub = '0 ₽';
+    if (isFull) { bg = '#dcfce7'; col = '#15803d'; bdr = '#86efac'; sub = 'Оплачен'; }
+    else if (isPart) { bg = '#fef3c7'; col = '#b45309'; bdr = '#fcd34d'; sub = `${Math.round(paid / 1000)}к/${Math.round(baseSal / 1000)}к`; }
+    else if (isDue) { bg = '#fee2e2'; col = '#b91c1c'; bdr = '#fca5a5'; sub = 'Долг'; }
+
+    if (isSel) { bg = '#2563eb'; col = '#ffffff'; bdr = '#1d4ed8'; }
+
+    cells += `<button type="button" onclick="togglePayMonth('${ym}')" style="margin:0;padding:6px 2px;border-radius:8px;background:${bg};color:${col};border:1.5px solid ${bdr};line-height:1.2;">
+      <strong style="font-size:12px;display:block;">${mNames[m - 1]}</strong>
+      <small style="font-size:9px;opacity:.9;">${sub}</small>
+    </button>`;
+  }
+
+  box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;">
+      <button type="button" onclick="shiftPayCalYear(-1)" class="btn-sm btn-dark" style="padding:3px 9px;">◀</button>
+      <strong style="font-size:13px;">Месяцы оплаты (${payCalYear} г.)</strong>
+      <button type="button" onclick="shiftPayCalYear(1)" class="btn-sm btn-dark" style="padding:3px 9px;">▶</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;">${cells}</div>
+    <div style="font-size:10px;color:#64748b;margin-top:6px;text-align:center;">Зелёный — закрыт · Жёлтый — аванс · Красный — наступил срок</div>`;
+
+  if (amtInp) {
+    let calcSum = 0;
+    paySelMonths.forEach(ym => {
+      const already = paidMap[ym] || 0;
+      const rest = Math.max(0, baseSal - already);
+      calcSum += rest > 0 ? rest : baseSal;
+    });
+    amtInp.value = calcSum > 0 ? calcSum : '';
+  }
+}
+
 async function savePay(empId) {
+  const emp = emps.find(x => Number(x.id) === Number(empId));
   const amt = Number(document.getElementById('pm-amt').value) || 0;
   const pay_date = document.getElementById('pm-date').value;
   const tp = document.getElementById('pm-type')?.value || '';
   const note = document.getElementById('pm-note').value.trim();
   if (amt <= 0) return alert('Введите сумму');
-  const comment = [tp, note].filter(Boolean).join(' · ');
+
+  const monthsList = isFixedSalEmpGlobal(emp) ? Array.from(paySelMonths).sort() : [];
+  const mTag = monthsList.length ? `[МЕС: ${monthsList.join(', ')}]` : '';
+  const comment = [tp, note, mTag].filter(Boolean).join(' · ');
   await api('salary_payments', 'POST', { employee_id: empId, amount: amt, pay_date, comment });
   closeModal();
   await refresh();

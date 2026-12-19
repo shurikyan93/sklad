@@ -121,12 +121,15 @@ function renderToolsMod() {
       return t.name.toLowerCase().includes(q) || code.includes(q) || (h && h.name.toLowerCase().includes(q));
     });
 
-        const isSelMode = !!window._toolSelectMode;
+          const isSelMode = !!window._toolSelectMode;
     const selSet = window._toolSelectedIds || (window._toolSelectedIds = new Set());
-    const selBar = (isStaff && list.length > 0) ? `
-      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;">
-        <button type="button" onclick="toggleToolSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : '☑️ Выбрать'}</button>
-        ${isSelMode ? `<button type="button" onclick="toggleSelectAllTools()" class="btn-sm" style="width:auto;margin:0;padding:6px 10px;background:#e2e8f0;color:#1e293b;">${selSet.size === list.length ? 'Снять все' : 'Выбрать все'}</button>` : ''}
+    const selBar = isStaff ? `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
+        <div class="row" style="gap:6px;">
+          ${!isSelMode ? `<button type="button" onclick="openAddToolModal()" class="btn-sm btn-green" style="width:auto;margin:0;padding:6px 12px;">+ Инструмент</button>` : ''}
+          ${list.length > 0 ? `<button type="button" onclick="toggleToolSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : '☑️ Выбрать'}</button>` : ''}
+          ${isSelMode ? `<button type="button" onclick="toggleSelectAllTools()" class="btn-sm" style="width:auto;margin:0;padding:6px 10px;background:#e2e8f0;color:#1e293b;">${selSet.size === list.length ? 'Снять все' : 'Выбрать все'}</button>` : ''}
+        </div>
       </div>` : '';
 
     const bottomActions = (isSelMode && selSet.size > 0) ? `
@@ -169,13 +172,14 @@ function renderToolsMod() {
     const selSet = window._consSelectedIds || (window._consSelectedIds = new Set());
     const trashList = typeof getConsTrash === 'function' ? getConsTrash() : [];
 
-    const topActions = (isAdmin && (list.length > 0 || trashList.length > 0)) ? `
+    const topActions = isStaff ? `
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
         <div class="row" style="gap:6px;">
-          ${list.length > 0 ? `<button type="button" onclick="toggleConsSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : '☑️ Выбрать'}</button>` : ''}
-          ${isSelMode ? `<button type="button" onclick="toggleSelectAllCons()" class="btn-sm" style="width:auto;margin:0;padding:6px 10px;background:#e2e8f0;color:#1e293b;">${selSet.size === list.length ? 'Снять все' : 'Выбрать все'}</button>` : ''}
+          ${!isSelMode ? `<button type="button" onclick="openAddConsModal()" class="btn-sm btn-green" style="width:auto;margin:0;padding:6px 12px;">+ Приход</button>` : ''}
+          ${(isAdmin && list.length > 0) ? `<button type="button" onclick="toggleConsSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : '☑️ Выбрать'}</button>` : ''}
+          ${(isAdmin && isSelMode) ? `<button type="button" onclick="toggleSelectAllCons()" class="btn-sm" style="width:auto;margin:0;padding:6px 10px;background:#e2e8f0;color:#1e293b;">${selSet.size === list.length ? 'Снять все' : 'Выбрать все'}</button>` : ''}
         </div>
-        ${trashList.length > 0 ? `<button type="button" onclick="openConsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:6px 10px;">${UNDO_SVG} <span>Корзина (${trashList.length})</span></button>` : ''}
+        ${(isAdmin && trashList.length > 0) ? `<button type="button" onclick="openConsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:6px 10px;">${UNDO_SVG} <span>Корзина (${trashList.length})</span></button>` : ''}
       </div>` : '';
 
     const bottomActions = (isSelMode && selSet.size > 0) ? `
@@ -199,6 +203,7 @@ function renderToolsMod() {
         <span class="badge ${Number(c.qty) > 0 ? 'stock' : 'repair'}">${c.qty} ${c.unit || 'шт'}</span>
       </div>`;
     }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;">Материалы не найдены</div>') + bottomActions;
+
    } else if (curToolTab === 'logs') {
     const logsBox = document.getElementById('t-logs-list');
     if (!logsBox) return;

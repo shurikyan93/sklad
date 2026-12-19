@@ -116,7 +116,100 @@ function addNewUnitPrompt(selId) {
   if (sel) sel.innerHTML = renderUnitOptions(clean);
 }
 
+function isDemoMode() {
+  return localStorage.getItem('portal_demo_mode') === '1';
+}
+
+function getDemoDb() {
+  try {
+    const raw = localStorage.getItem('portal_demo_db');
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  const initDb = {
+    employees: [{ id: 1, name: 'Руководитель (Тест)', role: 'admin', job_title: 'Руководитель', pin: '0000', salary_type: 'month', base_salary: 0 }],
+    objects: [{ id: 1, name: 'Системный склад', address: '{"tools":true,"salary":true,"price":true,"overhead":true,"reports":true,"kpi":true,"receipts":true}' }],
+    work_types: [],
+    object_stages: [],
+    stage_items: [],
+    stage_payments: [],
+    work_logs: [],
+    salary_payments: [],
+    overhead_expenses: [],
+    tools: [],
+    consumables: [],
+    logs: [],
+    object_docs: []
+  };
+  localStorage.setItem('portal_demo_db', JSON.stringify(initDb));
+  return initDb;
+}
+
+function saveDemoDb(db) {
+  try { localStorage.setItem('portal_demo_db', JSON.stringify(db)); } catch (e) {}
+}
+
+async function startDemoMode() {
+  localStorage.setItem('portal_demo_mode', '1');
+  localStorage.removeItem('portal_demo_db');
+  const db = getDemoDb();
+  saveSession(db.employees[0]);
+  await refresh();
+  openHub();
+  document.getElementById('login-screen')?.classList.add('hidden');
+}
+
+async function resetDemoMode() {
+  if (!confirm('Очистить все тестовые данные в Демо-режиме и начать с чистого листа?')) return;
+  localStorage.removeItem('portal_demo_db');
+  const db = getDemoDb();
+  saveSession(db.employees[0]);
+  await refresh();
+  openHub();
+}
+
+function exitDemoMode() {
+  localStorage.removeItem('portal_demo_mode');
+  localStorage.removeItem('portal_demo_db');
+  logout();
+}
+
 async function api(path, method = 'GET', body = null, attempt = 1) {
+  if (isDemoMode()) {
+    const db = getDemoDb();
+    const [tbl, qs] = String(path).replace(/^\/+/, '').split('?');
+    if (!db[tbl]) db[tbl] = [];
+    const rows = db[tbl];
+    const params = new URLSearchParams(qs || '');
+    let filterId = null;
+    params.forEach((v, k) => { if (k === 'id' && v.startsWith('eq.')) filterId = Number(v.slice(3)); });
+
+    if (method === 'GET') {
+      return filterId !== null ? rows.filter(r => Number(r.id) === filterId) : [...rows];
+    }
+    if (method === 'POST') {
+      const items = Array.isArray(body) ? body : [body];
+      const created = items.map((it, idx) => {
+        const nextId = rows.reduce((m, r) => Math.max(m, Number(r.id) || 0), 0) + 1 + idx;
+        const rec = { id: nextId, created_at: new Date().toISOString(), ...it };
+        rows.unshift(rec);
+        return rec;
+      });
+      saveDemoDb(db);
+      return created;
+    }
+    if (method === 'PATCH') {
+      rows.forEach(r => { if (filterId === null || Number(r.id) === filterId) Object.assign(r, body); });
+      saveDemoDb(db);
+      return rows.filter(r => filterId === null || Number(r.id) === filterId);
+    }
+    if (method === 'DELETE') {
+      db[tbl] = filterId === null ? [] : rows.filter(r => Number(r.id) !== filterId);
+      saveDemoDb(db);
+      return [];
+    }
+    return [];
+  }
+
   const headers = { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' };
   headers.Authorization = 'Bearer ' + SB_KEY;
   const opts = { method, headers };
@@ -152,6 +245,19 @@ function renderLoginUsers() {
   const sel = document.getElementById('login-emp-sel');
   if (!sel) return;
   sel.innerHTML = emps.filter(e => e.role !== 'office').map(e => `<option value="${e.id}">${e.name} (${roleName(e.role)})</option>`).join('');
+
+  const loginScreen = document.getElementById('login-screen');
+  if (loginScreen && !document.getElementById('btn-start-demo')) {
+    const card = loginScreen.querySelector('.card') || loginScreen;
+    const demoBtn = document.createElement('button');
+    demoBtn.id = 'btn-start-demo';
+    demoBtn.type = 'button';
+    demoBtn.className = 'btn-amber';
+    demoBtn.style.cssText = 'width:100%;margin-top:10px;';
+    demoBtn.textContent = '🧪 Демо-режим (тест с чистого листа)';
+    demoBtn.onclick = startDemoMode;
+    card.appendChild(demoBtn);
+  }
 }
 
 async function login() {
@@ -174,14 +280,16 @@ async function login() {
 }
 
 function logout() {
+  localStorage.removeItem('portal_demo_mode');
   clearSession();
   activeMod = null;
   if (typeof stopCam === 'function') stopCam();
   if (typeof stopReceiptCam === 'function') stopReceiptCam();
   document.querySelectorAll('[id^="mod-"], nav, #hub-screen').forEach(el => el.classList.add('hidden'));
   document.getElementById('login-screen').classList.remove('hidden');
-  renderLoginUsers();
+  initLoginScreen();
 }
+
 function updateAppBadges() {
   if (!user) return;
   const isAdmin = user.role === 'admin', isForeman = user.role === 'foreman', isWorker = user.role === 'worker';
@@ -460,6 +568,20 @@ function openHub() {
   const isAdmin = user.role === 'admin', isForeman = user.role === 'foreman', isWorker = user.role === 'worker';
 
   const hubHdrCard = document.querySelector('#hub-screen > .card:first-child');
+  let demoBar = document.getElementById('hub-demo-banner');
+if (isDemoMode()) {
+  if (!demoBar && hubHdrCard) {
+    demoBar = document.createElement('div');
+    demoBar.id = 'hub-demo-banner';
+    hubHdrCard.parentNode.insertBefore(demoBar, hubHdrCard.nextSibling);
+  }
+  if (demoBar) {
+    demoBar.innerHTML = `<div class="card" style="background:#fef3c7;border:1px solid #fcd34d;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div style="font-size:12px;color:#92400e;"><strong>🧪 Демо-режим</strong> · данные хранятся только на этом устройстве</div>
+      <button type="button" onclick="resetDemoMode()" class="btn-sm btn-red" style="width:auto;margin:0;padding:5px 10px;white-space:nowrap;">Сбросить</button>
+    </div>`;
+  }
+} else if (demoBar) demoBar.remove();
   if (hubHdrCard) {
     const topRow = hubHdrCard.querySelector('.row');
     if (topRow) {
@@ -1145,6 +1267,10 @@ async function importPriceExcel(input) {
 }
 
 async function initLoginScreen() {
+  const urlParams = new URLSearchParams(location.search);
+if (urlParams.get('demo') === '1' || isDemoMode()) {
+  return startDemoMode();
+}
   const clientObjParam = new URLSearchParams(location.search).get('client_obj');
   if (clientObjParam && typeof openClientPortal === 'function') {
     document.getElementById('login-screen')?.classList.add('hidden');

@@ -1319,11 +1319,12 @@ function attachSearchClearBtns() {
     if (inp.dataset.hasClear) return;
     inp.dataset.hasClear = '1';
     const wrap = document.createElement('div');
-    wrap.style.cssText = 'position:relative;flex:1;min-width:0;display:flex;align-items:center;';
+    wrap.style.cssText = 'position:relative;width:100%;flex:1;min-width:0;display:flex;align-items:center;';
     if (inp.style.margin) wrap.style.margin = inp.style.margin;
     else if (inp.style.marginBottom) wrap.style.marginBottom = inp.style.marginBottom;
     else wrap.style.marginBottom = '8px';
     inp.style.margin = '0';
+    inp.style.width = '100%';
     inp.style.paddingRight = '30px';
     inp.parentNode.insertBefore(wrap, inp);
     wrap.appendChild(inp);

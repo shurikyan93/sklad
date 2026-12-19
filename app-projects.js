@@ -637,7 +637,7 @@ function exportObjectActPDF(oid) {
   const tableHead = '<tr style="background:#e2e8f0;"><th style="border:1px solid #94a3b8;padding:4px;width:28px;">№</th><th style="border:1px solid #94a3b8;padding:4px;text-align:left;">Наименование</th><th style="border:1px solid #94a3b8;padding:4px;width:50px;">Кол-во</th><th style="border:1px solid #94a3b8;padding:4px;width:42px;">Ед.</th><th style="border:1px solid #94a3b8;padding:4px;width:70px;">Цена, ₽</th><th style="border:1px solid #94a3b8;padding:4px;width:80px;">Сумма, ₽</th></tr>';
   const makeRows = list => list.map((it, idx) => {
     const sum = Number(it.qty || 0) * Number(it.client_price || 0);
-    return `<tr><td style="border:1px solid #94a3b8;padding:4px;text-align:center;">${idx + 1}</td><td style="border:1px solid #94a3b8;padding:4px;">${it.name}</td><td style="border:1px solid #94a3b8;padding:4px;text-align:right;">${Number(it.qty)}</td><td style="border:1px solid #94a3b8;padding:4px;text-align:center;">${it.unit || 'шт'}</td><td style="border:1px solid #94a3b8;padding:4px;text-align:right;">${Number(it.client_price || 0).toLocaleString('ru-RU')}</td><td style="border:1px solid #94a3b8;padding:4px;text-align:right;"><strong>${sum.toLocaleString('ru-RU')}</strong></td></tr>`;
+    return `<tr style="page-break-inside:avoid;break-inside:avoid;"><td style="border:1px solid #94a3b8;padding:4px;text-align:center;">${idx + 1}</td><td style="border:1px solid #94a3b8;padding:4px;">${it.name}</td><td style="border:1px solid #94a3b8;padding:4px;text-align:right;">${Number(it.qty)}</td><td style="border:1px solid #94a3b8;padding:4px;text-align:center;">${it.unit || 'шт'}</td><td style="border:1px solid #94a3b8;padding:4px;text-align:right;">${Number(it.client_price || 0).toLocaleString('ru-RU')}</td><td style="border:1px solid #94a3b8;padding:4px;text-align:right;"><strong>${sum.toLocaleString('ru-RU')}</strong></td></tr>`;
   }).join('');
 
   let grandTotal = 0;
@@ -656,23 +656,61 @@ function exportObjectActPDF(oid) {
   }).join('');
 
   const stIds = new Set(oStages.map(s => Number(s.id)));
-  const paidTotal = stagePays.filter(p => Number(p.object_id) === Number(oid) || stIds.has(Number(p.stage_id))).reduce((a, b) => a + Number(b.amount || 0), 0);
+  const objPays = stagePays
+    .filter(p => Number(p.object_id) === Number(oid) || stIds.has(Number(p.stage_id)))
+    .slice()
+    .sort((a, b) => String(a.pay_date || a.created_at || '').localeCompare(String(b.pay_date || b.created_at || '')));
+  const paidTotal = objPays.reduce((a, b) => a + Number(b.amount || 0), 0);
   const rest = grandTotal - paidTotal;
+
+  const paysTableHtml = objPays.length ? `<div style="margin-top:12px;page-break-inside:avoid;break-inside:avoid;">
+    <h3 style="margin:0 0 4px;font-size:13px;background:#f1f5f9;padding:5px 8px;border-left:3px solid #059669;">Сверка поступивших оплат от заказчика</h3>
+    <table style="width:100%;border-collapse:collapse;font-size:10px;">
+      <tr style="background:#e2e8f0;">
+        <th style="border:1px solid #94a3b8;padding:4px;width:28px;">№</th>
+        <th style="border:1px solid #94a3b8;padding:4px;width:72px;">Дата</th>
+        <th style="border:1px solid #94a3b8;padding:4px;text-align:left;">Этап / Назначение платежа</th>
+        <th style="border:1px solid #94a3b8;padding:4px;width:85px;">Сумма, ₽</th>
+      </tr>
+      ${objPays.map((p, idx) => {
+        const stObj = oStages.find(s => Number(s.id) === Number(p.stage_id));
+        const desc = [stObj ? stObj.name : '', p.comment || ''].filter(Boolean).join(' · ') || 'Оплата по объекту';
+        const dt = fmtDate(p.pay_date || p.created_at);
+        return `<tr>
+          <td style="border:1px solid #94a3b8;padding:4px;text-align:center;">${idx + 1}</td>
+          <td style="border:1px solid #94a3b8;padding:4px;text-align:center;">${dt}</td>
+          <td style="border:1px solid #94a3b8;padding:4px;">${desc}</td>
+          <td style="border:1px solid #94a3b8;padding:4px;text-align:right;"><strong>${Number(p.amount || 0).toLocaleString('ru-RU')}</strong></td>
+        </tr>`;
+      }).join('')}
+    </table>
+  </div>` : '';
 
   const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">
     ${companyHdr}
-    <h2 style="margin:0 0 4px;font-size:17px;">СВОДНЫЙ АКТ ВЫПОЛНЕННЫХ РАБОТ И МАТЕРИАЛОВ</h2>
+    <h2 style="margin:0 0 4px;font-size:17px;">АКТ ВЫПОЛНЕННЫХ РАБОТ И СВЕРКИ ВЗАИМОРАСЧЁТОВ</h2>
     <p style="font-size:12px;color:#334155;margin:0 0 10px;">Объект: <strong>${o.name}</strong>${cleanAddr ? ' (' + cleanAddr + ')' : ''} · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>
     ${blocksHtml || '<p style="font-size:12px;color:#64748b;">Выполненных позиций пока нет</p>'}
-    <div style="margin-top:12px;padding:10px;background:#f8fafc;border:1px solid #94a3b8;font-size:13px;line-height:1.5;">
-      <div>Всего по объекту: <strong>${grandTotal.toLocaleString('ru-RU')} ₽</strong></div>
-      <div>Оплачено заказчиком: <strong style="color:#059669;">${paidTotal.toLocaleString('ru-RU')} ₽</strong></div>
-      <div style="font-size:15px;margin-top:4px;">${rest > 0 ? `Остаток к оплате: <strong style="color:#e11d48;">${rest.toLocaleString('ru-RU')} ₽</strong>` : `Оплачено полностью (переплата: <strong>${Math.abs(rest).toLocaleString('ru-RU')} ₽</strong>)`}</div>
+    ${paysTableHtml}
+    <div style="margin-top:12px;padding:10px;background:#f8fafc;border:1px solid #94a3b8;font-size:13px;line-height:1.5;page-break-inside:avoid;break-inside:avoid;">
+      <div>Всего выполнено работ и материалов: <strong>${grandTotal.toLocaleString('ru-RU')} ₽</strong></div>
+      <div>Всего оплачено заказчиком: <strong style="color:#059669;">${paidTotal.toLocaleString('ru-RU')} ₽</strong></div>
+      <div style="font-size:15px;margin-top:4px;">${rest > 0 ? `Остаток задолженности заказчика: <strong style="color:#e11d48;">${rest.toLocaleString('ru-RU')} ₽</strong>` : `Взаиморасчёты закрыты полностью${rest < 0 ? ` (аванс / переплата: <strong>${Math.abs(rest).toLocaleString('ru-RU')} ₽</strong>)` : ''}`}</div>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:24px;margin-top:18px;font-size:11px;color:#334155;page-break-inside:avoid;break-inside:avoid;">
+      <div style="flex:1;border-top:1px solid #94a3b8;padding-top:4px;">Исполнитель: ______________________</div>
+      <div style="flex:1;border-top:1px solid #94a3b8;padding-top:4px;">Заказчик: ______________________</div>
     </div>
   </div>`;
 
-  const cleanName = `Сводный_акт_${o.name}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
-  html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).save();
+  const cleanName = `Акт_сверки_${o.name}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
+  html2pdf().from(pdfHtml).set({
+    margin: 8,
+    filename: cleanName,
+    pagebreak: { mode: ['avoid-all', 'css', 'legacy'], avoid: ['tr', 'thead'] },
+    html2canvas: { scale: 2 },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  }).save();
 }
 
 let stageWorkQtyMap = {}, stageCustomWorks = [];

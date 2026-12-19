@@ -1198,6 +1198,19 @@ function openStageMatsModal() {
 }
 
 async function saveStageMatsFromModal() { await addStageMatItem(); closeModal(); }
+function openStagePayModal() {
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const items = stageItems.filter(i => Number(i.stage_id) === Number(curStageId) && i.estimate_type === 'fact');
+  const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+  const paidSum = stagePays.filter(p => Number(p.stage_id) === Number(curStageId)).reduce((a, b) => a + Number(b.amount || 0), 0);
+  const rest = Math.max(0, Math.round((totalClient - paidSum) * 100) / 100);
+  openModal(`<h3>💵 Оплата от заказчика</h3>
+    <div class="row"><input id="st-pay-amt" type="number" step="any" value="${rest || ''}" placeholder="Сумма, ₽"><input id="st-pay-date" type="date" value="${todayIso}"></div>
+    <input id="st-pay-note" placeholder="Комментарий">
+    <div class="row"><button onclick="saveStagePayFromModal()" class="btn-green">Внести оплату</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+async function saveStagePayFromModal() { await addStagePay(); closeModal(); }
 function renderStageDetail() {
   const s = stages.find(x => Number(x.id) === Number(curStageId)), o = objs.find(x => Number(x.id) === Number(curObjId));
   if (!s || !o) return backToObjList();

@@ -797,13 +797,20 @@ function openPriceSettingsModal() {
       </div>
     </div>`).join('');
 
-  openModal(`<h3>⚙️ Настройки прайс-листа</h3>
+  openModal(`<h3>⚙️ Настройки и импорт прайса</h3>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-bottom:10px;">
+      <strong style="font-size:12px;color:#334155;display:block;margin-bottom:6px;">📊 Массовая загрузка из Excel:</strong>
+      <div class="row" style="gap:6px;">
+        <button type="button" onclick="downloadPriceTemplate()" class="btn-sm btn-amber" style="flex:1;margin:0;">📥 Шаблон Excel</button>
+        <label class="btn-sm btn-green" style="flex:1;margin:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;">📤 Загрузить Excel<input type="file" accept=".xlsx,.xls" class="hidden" onchange="importPriceExcel(this);closeModal();"></label>
+      </div>
+    </div>
     <strong style="font-size:12px;color:#334155;display:block;margin-bottom:4px;">📁 Категории прайс-листа:</strong>
     <div class="row" style="margin-bottom:6px;">
       <input id="new-cat-name" placeholder="Новая категория" style="margin:0;">
       <button type="button" onclick="addWorkCategory()" class="btn-sm btn-green" style="width:auto;padding:10px 14px;margin:0;">+</button>
     </div>
-    <div style="max-height:42vh;overflow-y:auto;margin-bottom:8px;">${rows}</div>
+    <div style="max-height:36vh;overflow-y:auto;margin-bottom:8px;">${rows}</div>
     <button type="button" onclick="closeModal()" class="btn-dark">Готово</button>`);
 }
 

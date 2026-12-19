@@ -1671,12 +1671,19 @@ function toggleShiftVolsOverlay(show) {
   if (!wrap) return;
   if (show) {
     if (pBox) pBox.classList.remove('hidden');
-    wrap.style.cssText = 'position:fixed;inset:0;background:#ffffff;z-index:1200;padding:14px;overflow-y:auto;display:flex;flex-direction:column;';
-    if (hdr) hdr.classList.remove('hidden');
+    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1200;padding:12px;overflow-y:auto;display:flex;flex-direction:column;align-items:center;';
+    if (hdr) {
+      hdr.classList.remove('hidden');
+      hdr.style.cssText = 'width:100%;max-width:640px;background:#ffffff;padding:12px 14px 8px;border-radius:14px 14px 0 0;display:flex;justify-content:space-between;align-items:center;margin:0;';
+    }
+    const host = document.getElementById('sw-piece-host');
+    if (host) host.style.cssText = 'width:100%;max-width:640px;background:#ffffff;padding:0 14px 14px;border-radius:0 0 14px 14px;box-shadow:0 10px 25px rgba(15,23,42,.2);';
     renderWorkerSheet();
   } else {
     wrap.style.cssText = '';
-    if (hdr) hdr.classList.add('hidden');
+    if (hdr) { hdr.classList.add('hidden'); hdr.style.cssText = ''; }
+    const host = document.getElementById('sw-piece-host');
+    if (host) host.style.cssText = '';
     if (pBox && isShift) pBox.classList.add('hidden');
     updateWorkerSheetSummary();
   }

@@ -1867,11 +1867,23 @@ function renderStaffWorkJournal() {
   entries.forEach(en => { if (!byDate[en.date]) byDate[en.date] = []; byDate[en.date].push(en); });
   const dates = Object.keys(byDate).sort((a, b) => b.localeCompare(a));
 
-  const monthsGen = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+    const monthsGen = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const monthsNom = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
   const daysWeek = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
   const colors = ['#059669', '#2563eb', '#d97706', '#7c3aed', '#e11d48', '#0891b2'];
 
-    document.getElementById('s-journal-list').innerHTML = dates.map(d => {
+  if (!window._openJournalMonths) window._openJournalMonths = {};
+  const curYm = new Date().toISOString().slice(0, 7);
+  if (window._openJournalMonths[curYm] === undefined) window._openJournalMonths[curYm] = true;
+  const hasActiveFilter = !!(dFrom || dTo || fObj !== 'all' || (!isWorker && fEmp !== 'all'));
+
+  const byMonth = {};
+  dates.forEach(d => {
+    const ym = d.slice(0, 7) || '0000-00';
+    (byMonth[ym] = byMonth[ym] || []).push(d);
+  });
+
+  const renderDayCard = d => {
     const dtObj = new Date(d + 'T12:00:00');
     const title = isNaN(dtObj) ? d : `${dtObj.getDate()} ${monthsGen[dtObj.getMonth()]}, ${daysWeek[dtObj.getDay()]}`;
     const itemsHtml = byDate[d].map(en => {
@@ -1906,6 +1918,21 @@ function renderStaffWorkJournal() {
     }).join('');
     const daySum = byDate[d].reduce((s, x) => s + Math.round(x.sum || 0), 0);
     return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #f1f5f9;"><strong>📅 ${title}</strong><strong style="color:#059669;white-space:nowrap;">${daySum.toLocaleString('ru-RU')} ₽</strong></div>${itemsHtml}</div>`;
+  };
+
+  document.getElementById('s-journal-list').innerHTML = Object.entries(byMonth).map(([ym, mDates]) => {
+    const [y, m] = ym.split('-');
+    const mTitle = Number(m) ? `${monthsNom[Number(m) - 1]} ${y}` : 'Без даты';
+    const mSum = mDates.reduce((acc, d) => acc + byDate[d].reduce((s, x) => s + Math.round(x.sum || 0), 0), 0);
+    const isOpen = !!window._openJournalMonths[ym] || hasActiveFilter;
+    const bodyHtml = isOpen ? `<div style="margin-top:8px;">${mDates.map(renderDayCard).join('')}</div>` : '';
+    return `<div style="margin-bottom:10px;">
+      <div onclick="window._openJournalMonths['${ym}']=!window._openJournalMonths['${ym}'];renderStaffWorkJournal();" style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;cursor:pointer;box-shadow:0 1px 3px rgba(15,23,42,.04);">
+        <strong style="font-size:14px;color:#0f172a;">${isOpen ? '▾' : '▸'} ${mTitle} <span style="color:#64748b;font-weight:normal;font-size:12px;">(${mDates.length} дн.)</span></strong>
+        <strong style="font-size:14px;color:#059669;white-space:nowrap;">${mSum.toLocaleString('ru-RU')} ₽</strong>
+      </div>
+      ${bodyHtml}
+    </div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Записей в журнале пока нет</div>';
 }
 

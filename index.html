@@ -188,12 +188,12 @@
     </div>
   </div>
 
-  <!-- МОДУЛЬ 1: ИНСТРУМЕНТ И РАСХОДНИКИ -->
+<!-- МОДУЛЬ 1: ИНСТРУМЕНТ И РАСХОДНИКИ -->
   <div id="mod-tools" class="hidden">
     <div id="t-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
     <div id="t-sec-tools" class="hidden">
       <div class="card" style="padding:10px;">
-        <input id="t-search" placeholder="🔍 Поиск по названию, номеру или сотруднику..." oninput="renderToolsMod()" style="margin-bottom:8px;">
+        <input id="t-search" placeholder="Поиск по названию, номеру или сотруднику..." oninput="renderToolsMod()" style="margin-bottom:8px;">
         <div class="row" style="gap:5px;">
           <button id="tf-all" onclick="setToolFilter('all')" class="btn-sm" style="flex:1;padding:7px 2px;font-size:11px;white-space:nowrap;">Все</button>
           <button id="tf-stock" onclick="setToolFilter('stock')" class="btn-sm btn-green" style="flex:1;padding:7px 2px;font-size:11px;white-space:nowrap;">На складе</button>
@@ -202,7 +202,6 @@
         </div>
       </div>
       <div id="t-list" class="card" style="padding:6px 12px;"></div>
-      <button id="fab-add-tool" onclick="openAddToolModal()" class="hidden" title="Добавить инструмент" style="position:fixed;right:18px;bottom:76px;width:56px;height:56px;border-radius:50%;background:#059669;color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(5,150,105,.45);z-index:900;margin:0;padding:0;display:flex;align-items:center;justify-content:center;">+</button>
     </div>
 
     <div id="t-sec-cons" class="hidden">
@@ -211,10 +210,9 @@
           <span style="display:inline-flex;align-items:center;gap:5px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Общая стоимость склада:</span>
           <strong id="c-total-sum" style="color:#059669;font-size:15px;">0 ₽</strong>
         </div>
-        <input id="c-search" placeholder="🔍 Поиск материала на складе..." oninput="renderToolsMod()" style="margin:0;">
+        <input id="c-search" placeholder="Поиск материала на складе..." oninput="renderToolsMod()" style="margin:0;">
       </div>
       <div id="c-list" class="card" style="padding:6px 12px;"></div>
-      <button id="fab-add-cons" onclick="openAddConsModal()" class="hidden" title="Поступление на склад" style="position:fixed;right:18px;bottom:76px;width:56px;height:56px;border-radius:50%;background:#2563eb;color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(37,99,235,.45);z-index:900;margin:0;padding:0;display:flex;align-items:center;justify-content:center;">+</button>
     </div>
 
     <div id="t-sec-scan" class="hidden">
@@ -223,7 +221,7 @@
         <button id="sc-mode-inv" onclick="setScanMode('inv')" class="btn-sm btn-dark" style="margin:0;padding:8px 6px;border-radius:10px;opacity:0.7;white-space:nowrap;">📋 Ревизия</button>
       </div>
 
-            <div id="scan-single-box">
+      <div id="scan-single-box">
         <div class="card" style="padding:14px;">
           <video id="qr-video" class="hidden" style="width:100%;border-radius:12px;margin-bottom:8px;background:#000;"></video>
           <div id="scan-status" style="margin-bottom:8px;">
@@ -278,33 +276,32 @@
 
     <div id="t-sec-logs" class="hidden">
       <div class="card" style="padding:10px;">
-        <input id="t-log-search" placeholder="🔍 Поиск по инструменту, сотруднику, объекту или действию..." oninput="renderToolsMod()" style="margin:0;">
+        <input id="t-log-search" placeholder="Поиск по инструменту, сотруднику, объекту или действию..." oninput="renderToolsMod()" style="margin:0;">
       </div>
       <div id="t-logs-list"></div>
     </div>
   </div>
 
-  <!-- МОДУЛЬ 2: ОБЪЕКТЫ, ЭТАПЫ И СМЕТА -->
-      <div id="mod-projects" class="hidden">
+<!-- МОДУЛЬ 2: ОБЪЕКТЫ, ЭТАПЫ И СМЕТА -->
+  <div id="mod-projects" class="hidden">
     <div id="p-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
 
     <div id="p-view-list">
       <div class="card" style="padding:10px;">
-        <input id="p-search" placeholder="🔍 Поиск объекта..." oninput="renderProjList()" style="margin-bottom:8px;">
+        <input id="p-search" placeholder="Поиск объекта..." oninput="renderProjList()" style="margin-bottom:8px;">
         <div class="row">
-          <button onclick="setProjFilter('all')" class="btn-sm" style="flex:1;">Все</button>
-          <button onclick="setProjFilter('work')" class="btn-sm btn-green" style="flex:1;">В работе</button>
-          <button onclick="setProjFilter('done')" class="btn-sm btn-dark" style="flex:1;">Завершены</button>
+          <button id="pf-all" onclick="setProjFilter('all')" class="btn-sm" style="flex:1;">Все</button>
+          <button id="pf-work" onclick="setProjFilter('work')" class="btn-sm btn-green" style="flex:1;">В работе</button>
+          <button id="pf-done" onclick="setProjFilter('done')" class="btn-sm btn-dark" style="flex:1;">Завершены</button>
         </div>
       </div>
       <div id="p-list"></div>
     </div>
-        <div id="p-view-stages" class="hidden"></div>
+    <div id="p-view-stages" class="hidden"></div>
     <div id="p-view-stage-detail" class="hidden"></div>
-    <button id="fab-add-obj" onclick="openAddObjModal()" class="hidden" title="Добавить объект">+</button>
   </div>
 
-               <!-- МОДУЛЬ 3: ЗАРПЛАТА И ТАБЕЛЬ РАБОТ -->
+              <!-- МОДУЛЬ 3: ЗАРПЛАТА И ТАБЕЛЬ РАБОТ -->
   <div id="mod-salary" class="hidden">
     <div id="s-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
 
@@ -339,6 +336,7 @@
       </div>
 
       <div class="card" style="padding:10px;">
+        <button type="button" id="btn-top-add-work" onclick="user.role==='worker'?openWorkerWorkModal():openQuickWorkModal()" class="btn-green" style="width:100%;margin:0 0 8px;">+ Записать смену или работы</button>
         <div class="row" style="margin-bottom:6px;">
           <select id="sj-filter-emp" onchange="renderStaffWorkJournal()" style="margin:0;padding:7px;font-size:12px;"></select>
           <select id="sj-filter-obj" onchange="renderStaffWorkJournal()" style="margin:0;padding:7px;font-size:12px;"></select>
@@ -358,16 +356,17 @@
 
     <!-- Вкладка 3: Чеки -->
     <div id="s-sec-receipts" class="hidden"></div>
-
-    <button id="fab-add-work" onclick="openQuickWorkModal()" title="Записать смену или работу">+</button>
   </div>
 
-    <!-- МОДУЛЬ 4: НАКЛАДНЫЕ РАСХОДЫ -->
+<!-- МОДУЛЬ 4: НАКЛАДНЫЕ РАСХОДЫ -->
   <div id="mod-overhead" class="hidden">
     <div id="oh-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
 
-            <div class="card">
-      <h3 style="margin:0 0 10px;">📊 Структура расходов</h3>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;">📊 Структура расходов</h3>
+        <button type="button" onclick="openAddOverheadModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Расход</button>
+      </div>
       <div class="row" style="gap:8px;margin-bottom:10px;">
         <button type="button" onclick="openOhCatsModal()" class="filter-pill">📁 Категории</button>
         <button type="button" id="oh-date-lbl" onclick="toggleOhCal()" class="filter-pill">📅 Период</button>
@@ -377,11 +376,9 @@
     </div>
 
     <div class="card">
-      <input id="oh-search" placeholder="🔍 Поиск по расходам..." oninput="renderOverheads()">
+      <input id="oh-search" placeholder="Поиск по расходам..." oninput="renderOverheads()">
       <div id="oh-list"></div>
     </div>
-
-    <button id="fab-add-oh" onclick="openAddOverheadModal()" title="Добавить расход" style="position:fixed;right:18px;bottom:22px;width:56px;height:56px;border-radius:50%;background:#7c3aed;color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(124,58,237,.45);z-index:900;margin:0;padding:0;display:flex;align-items:center;justify-content:center;">+</button>
   </div>
 
     <!-- МОДУЛЬ 5: ОТЧЁТЫ -->
@@ -402,25 +399,29 @@
     <div id="rep-summary" class="card"></div>
   </div>
 
-    <!-- МОДУЛЬ 6: СПРАВОЧНИКИ -->
+   <!-- МОДУЛЬ 6: СПРАВОЧНИКИ -->
   <div id="mod-references" class="hidden">
     <div id="ref-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
 
     <div id="ref-sec-emps" class="card">
-      <h3>👷 Сотрудники и оклады</h3>
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <h3 style="margin:0;">👷 Сотрудники и оклады</h3>
+        <button type="button" onclick="openAddEmpModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Сотрудник</button>
+      </div>
       <div id="ref-emp-list" style="margin-top:8px;"></div>
-      <button id="fab-add-emp" onclick="openAddEmpModal()" title="Добавить сотрудника" style="position:fixed;right:18px;bottom:76px;width:56px;height:56px;border-radius:50%;background:#059669;color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(5,150,105,.45);z-index:900;margin:0;padding:0;display:flex;align-items:center;justify-content:center;">+</button>
     </div>
 
-            <div id="ref-sec-price" class="card hidden">
+    <div id="ref-sec-price" class="card hidden">
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;">
         <h3 style="margin:0;">Прайс-лист</h3>
-        <button type="button" onclick="openPriceSettingsModal()" class="btn-sm btn-dark" style="width:auto;margin:0;padding:7px 12px;">⚙️ Настройки и Excel</button>
+        <div class="row" style="gap:6px;">
+          <button type="button" onclick="openAddWorkTypeModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Работа</button>
+          <button type="button" onclick="openPriceSettingsModal()" class="btn-sm btn-dark btn-icon" style="margin:0;" title="Настройки и Excel">⚙️</button>
+        </div>
       </div>
       <button type="button" onclick="openClientPricePdfModal()" class="btn-sm btn-blue" style="width:100%;margin:0 0 10px;padding:9px;display:inline-flex;align-items:center;justify-content:center;gap:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>Прайс для заказчика (PDF с выбором разделов)</span></button>
       <input id="ref-wt-search" placeholder="Поиск по прайсу..." oninput="renderRefPriceList()" style="margin-bottom:6px;">
       <div id="ref-wt-list"></div>
-      <button id="fab-add-wt" onclick="openAddWorkTypeModal()" title="Добавить работу в прайс" style="position:fixed;right:18px;bottom:76px;width:56px;height:56px;border-radius:50%;background:#2563eb;color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(37,99,235,.45);z-index:900;margin:0;padding:0;display:flex;align-items:center;justify-content:center;">+</button>
     </div>
   </div>
 </div>
@@ -438,15 +439,16 @@
   <button id="nr-emps" onclick="showRefTab('emps')" class="nb-blue active"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Сотрудники</button>
   <button id="nr-price" onclick="showRefTab('price')" class="nb-green"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>Прайс-лист</button>
 </nav>
-  <!-- НИЖНЯЯ ПАНЕЛЬ ЗАРПЛАТЫ -->
+
+<!-- НИЖНЯЯ ПАНЕЛЬ ЗАРПЛАТЫ -->
 <nav id="nav-salary" class="hidden">
   <button id="ns-journal" onclick="showSalTab('journal')" class="nb-green active"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>Табель и работы</button>
   <button id="ns-pays" onclick="showSalTab('pays')" class="nb-amber"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>Выплаты и долг</button>
   <button id="ns-receipts" onclick="showSalTab('receipts')" class="nb-purple"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg></span>Чеки</button>
 </nav>
-  
+
 <!-- МОДАЛЬНОЕ ОКНО -->
-<div id="modal" class="modal hidden" onclick="if(event.target===this)closeModal()">
+<div id="modal" class="modal hidden">
   <div id="modal-body" class="card" style="width:100%;max-width:440px;max-height:90vh;overflow-y:auto;"></div>
 </div>
 
@@ -454,11 +456,11 @@
 <div id="print-area" class="hidden"></div>
 <div id="pdf-render-box" style="position:fixed;left:-9999px;top:0;width:720px;background:#fff;color:#000;padding:24px;"></div>
 
-<script src="app-core.js?v=41"></script>
-<script src="app-tools.js?v=41"></script>
-<script src="app-projects.js?v=41"></script>
-  <script>
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=41');
+<script src="app-core.js?v=95"></script>
+<script src="app-tools.js?v=95"></script>
+<script src="app-projects.js?v=95"></script>
+<script>
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=95');
 </script>
 </body>
 </html>

@@ -1596,10 +1596,10 @@ function openWorkerWorkModal() {
           <h3 style="margin:0;">📋 Выполненные объёмы</h3>
           <button type="button" onclick="toggleShiftVolsOverlay(false)" class="btn-sm btn-green" style="margin:0;">✅ Готово</button>
         </div>
-        <div id="sw-piece-host">
-          <div class="row" style="margin-bottom:6px;">
-            <select id="sw-cat-filter" onchange="renderWorkerSheet()" style="margin:0;padding:7px;font-size:12px;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
-            <input id="sw-search" placeholder="🔍 Поиск..." oninput="renderWorkerSheet()" style="margin:0;padding:7px;font-size:12px;">
+          <div id="sw-piece-host">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+            <select id="sw-cat-filter" onchange="renderWorkerSheet()" style="margin:0;padding:8px;font-size:12px;width:100%;min-width:0;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+            <input id="sw-search" placeholder="Поиск по прайсу..." oninput="renderWorkerSheet()" style="margin:0;padding:8px;font-size:12px;width:100%;min-width:0;">
           </div>
           <div id="sw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:42vh;overflow-y:auto;background:#fff;"></div>
           <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;background:#f8fafc;">

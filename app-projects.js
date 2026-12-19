@@ -1928,18 +1928,16 @@ function renderQuickSheet() {
   const sumEl = document.getElementById('qw-sheet-summary');
   if (!box) return;
 
-  const cat = document.getElementById('qw-cat-filter')?.value || 'all';
   const q = (document.getElementById('qw-search')?.value || '').trim().toLowerCase();
   const baseList = typeof sortWorkTypes === 'function' ? sortWorkTypes(wTypes) : wTypes;
 
   const list = baseList.filter(w => {
     const wCat = w.category || 'Общие работы';
-    if (cat !== 'all' && wCat !== cat) return false;
     if (q && !w.name.toLowerCase().includes(q) && !wCat.toLowerCase().includes(q)) return false;
     return true;
   });
 
-      const groups = {};
+  const groups = {};
   list.forEach(w => {
     const c = w.category || 'Общие работы';
     if (!groups[c]) groups[c] = [];
@@ -1949,7 +1947,7 @@ function renderQuickSheet() {
   box.innerHTML = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'ru')).map(c => {
     const items = groups[c];
     const pickedCnt = items.filter(w => Number(quickQtyMap[w.id] || 0) > 0).length;
-    const isOpen = q.length > 0 || cat !== 'all' || openRefCats.has('qw_' + c);
+    const isOpen = q.length > 0 || openRefCats.has('qw_' + c);
     const safeCat = ('qw_' + c).replace(/'/g, "\\'");
     const rows = isOpen ? items.map(w => {
       const val = quickQtyMap[w.id] || '';
@@ -2088,10 +2086,9 @@ function openQuickWorkModal() {
       <input id="qw-note" placeholder="Комментарий">
     </div>
 
-    <div id="qw-piece-box" class="hidden">
-      <div class="row" style="margin-bottom:6px;">
-        <select id="qw-cat-filter" onchange="renderQuickSheet()" style="margin:0;padding:7px;font-size:12px;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
-        <input id="qw-search" placeholder="🔍 Поиск..." oninput="renderQuickSheet()" style="margin:0;padding:7px;font-size:12px;">
+       <div id="qw-piece-box" class="hidden">
+      <div style="margin-bottom:6px;">
+        <input id="qw-search" placeholder="Поиск по прайсу..." oninput="renderQuickSheet()" style="margin:0;padding:8px;font-size:13px;width:100%;">
       </div>
       <div id="qw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:210px;overflow-y:auto;background:#fff;"></div>
       <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;">
@@ -2110,13 +2107,16 @@ function openQuickWorkModal() {
         </div>
       </details>
       <div id="qw-custom-list" style="margin-top:4px;"></div>
-      <div id="qw-sheet-summary" style="font-size:13px;margin:8px 0;text-align:right;"></div>
     </div>
-    <div class="row"><button type="button" id="btn-qw-save" onclick="saveQuickWork()" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <div style="position:sticky;bottom:-14px;background:#ffffff;padding:8px 0 4px;margin-top:10px;border-top:1px solid #f1f5f9;z-index:10;">
+      <div id="qw-sheet-summary" class="hidden" style="font-size:13px;margin-bottom:6px;text-align:right;"></div>
+      <div class="row" style="margin:0;"><button type="button" id="btn-qw-save" onclick="saveQuickWork()" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>
+    </div>`);
   onQuickWorkObjChange();
   renderQuickSheet();
   renderQwShiftCal();
 }
+
 function onQuickWorkEmpChange() {}
 
 function onQuickWorkObjChange() {
@@ -2143,6 +2143,7 @@ function toggleQuickWorkMode() {
   document.getElementById('qw-multi-emp-box')?.classList.toggle('hidden', !isShift);
   document.getElementById('qw-piece-box')?.classList.toggle('hidden', isShift);
   document.getElementById('qw-emp')?.classList.toggle('hidden', isShift);
+  document.getElementById('qw-sheet-summary')?.classList.toggle('hidden', isShift);
 }
 
 function renderQwShiftCal() {

@@ -408,11 +408,6 @@ function openFeaturesModal() {
   </label>`;
 
   openModal(`<h3>⚙️ Настройки приложения</h3>
-    <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Оставьте только нужные модули — лишнее скроется в меню:</p>
-    <div class="row" style="margin-bottom:8px;">
-      <button type="button" onclick="setFeaturePreset(false)" class="btn-sm btn-green" style="flex:1;">Работаю один</button>
-      <button type="button" onclick="setFeaturePreset(true)" class="btn-sm btn-dark" style="flex:1;">Полный режим</button>
-    </div>
     <div style="border-top:1px solid #e2e8f0;margin-bottom:10px;">
       ${row('tools', 'Склад и инструмент', 'Учёт остатков, инструмента и QR-сканер', f.tools)}
       ${row('salary', 'Бригада, табель и ЗП', 'Сотрудники, смены и выплаты', f.salary)}
@@ -501,6 +496,25 @@ function openHub() {
   document.getElementById('hub-reports-btn')?.classList.toggle('hidden', !isAdmin || !feat.reports);
   document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (!feat.salary && !feat.price));
 
+  const realObjsCount = objs.filter(x => Number(x.id) !== 1).length;
+  let onbBox = document.getElementById('hub-onboarding-card');
+  if (isAdmin && realObjsCount === 0) {
+    if (!onbBox) {
+      onbBox = document.createElement('div');
+      onbBox.id = 'hub-onboarding-card';
+      hubHdrCard?.parentNode?.insertBefore(onbBox, hubHdrCard.nextSibling);
+    }
+    const step1Done = wTypes.length > 0;
+    const step2Done = emps.length > 1;
+    onbBox.innerHTML = `<div class="card" style="background:#eff6ff;border:1px solid #bfdbfe;">
+      <strong style="font-size:14px;color:#1e3a8a;display:block;margin-bottom:6px;">🚀 Быстрый старт за 3 шага</strong>
+      <div onclick="openModule('references');showRefTab('price')" style="cursor:pointer;padding:6px 0;font-size:13px;color:${step1Done ? '#059669' : '#1e293b'};">${step1Done ? '✅' : '1️⃣'} Заполнить прайс-лист работ (${wTypes.length} поз.) ➔</div>
+      <div onclick="openModule('references');showRefTab('emps')" style="cursor:pointer;padding:6px 0;font-size:13px;color:${step2Done ? '#059669' : '#1e293b'};">${step2Done ? '✅' : '2️⃣'} Добавить сотрудников и оклады (${emps.length} чел.) ➔</div>
+      <div onclick="openModule('projects');openAddObjModal()" style="cursor:pointer;padding:6px 0;font-size:13px;font-weight:700;color:#2563eb;">3️⃣ Создать первый объект ➔</div>
+    </div>`;
+  } else if (onbBox) {
+    onbBox.remove();
+  }
   const statsEl = document.getElementById('admin-hub-stats');
   if (isAdmin) {
     statsEl.classList.remove('hidden');
@@ -511,15 +525,15 @@ function openHub() {
     const monthsNom = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
     const periodTitle = hubPeriod === 'month' ? `${monthsNom[now.getMonth()]} ${now.getFullYear()}` : `С начала ${now.getFullYear()} года`;
 
-     const activeObjsList = objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) !== 'done' : x.status !== 'done'));
- const clientDebt = activeObjsList.reduce((sum, o) => {
-   const oStIds = new Set(stages.filter(s => Number(s.object_id) === Number(o.id)).map(s => Number(s.id)));
-   const oTotal = stageItems.filter(i => i.estimate_type === 'fact' && oStIds.has(Number(i.stage_id))).reduce((s, i) => s + Number(i.qty || 0) * Number(i.client_price || 0), 0);
-   const oPaid = stagePays.filter(p => Number(p.object_id) === Number(o.id) || oStIds.has(Number(p.stage_id))).reduce((s, p) => s + Number(p.amount || 0), 0);
-   return sum + Math.max(0, oTotal - oPaid);
- }, 0);
+    const activeObjsList = objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) !== 'done' : x.status !== 'done'));
+    const clientDebt = activeObjsList.reduce((sum, o) => {
+      const oStIds = new Set(stages.filter(s => Number(s.object_id) === Number(o.id)).map(s => Number(s.id)));
+      const oTotal = stageItems.filter(i => i.estimate_type === 'fact' && oStIds.has(Number(i.stage_id))).reduce((s, i) => s + Number(i.qty || 0) * Number(i.client_price || 0), 0);
+      const oPaid = stagePays.filter(p => Number(p.object_id) === Number(o.id) || oStIds.has(Number(p.stage_id))).reduce((s, p) => s + Number(p.amount || 0), 0);
+      return sum + Math.max(0, oTotal - oPaid);
+    }, 0);
 
-           const isFixedSalHub = emp => {
+    const isFixedSalHub = emp => {
       if (!emp) return false;
       if (emp.role === 'office') return true;
       if (emp.role === 'foreman') {
@@ -548,7 +562,8 @@ function openHub() {
     }).reduce((s, p) => s + Number(p.amount || 0), 0);
     const pProfit = pInc - pWork - pMat - pOh - pOffice;
 
-    const monthPlan = Number(localStorage.getItem('portal_month_plan') || 500000);
+    const sysCfg = getSysConfigObj();
+    const monthPlan = Number(sysCfg.month_plan || localStorage.getItem('portal_month_plan') || 500000);
     const monthsPassed = now.getMonth() + 1;
     const targetPlan = hubPeriod === 'month' ? monthPlan : monthPlan * monthsPassed;
     const planLabel = hubPeriod === 'month' ? 'План месяца' : `План за ${monthsPassed} мес.`;
@@ -721,10 +736,17 @@ function renderActiveView() {
 }
 
 function openModal(html) {
-  document.getElementById('modal-body').innerHTML = html;
+  const body = document.getElementById('modal-body');
+  body.innerHTML = html;
+  const rows = body.querySelectorAll(':scope > .row');
+  const lastRow = rows[rows.length - 1];
+  if (lastRow && lastRow.querySelector('button')) {
+    lastRow.style.cssText += ';position:sticky;bottom:-14px;background:#ffffff;padding:8px 0 4px;margin-top:10px;border-top:1px solid #f1f5f9;z-index:10;';
+  }
   document.getElementById('modal').classList.remove('hidden');
   document.querySelectorAll('[id^="fab-"]').forEach(b => b.style.visibility = 'hidden');
 }
+
 function closeModal() {
   document.getElementById('modal').classList.add('hidden');
   document.getElementById('modal-body').innerHTML = '';
@@ -898,6 +920,16 @@ function onEmpRoleFormChange(prefix) {
     if (isOff && (!pinInp.value || isNaN(Number(pinInp.value)))) pinInp.value = '1';
   }
   if (stSel && isOff) stSel.value = 'month';
+
+  const p = PERM_PRESETS[role];
+  if (p) {
+    const tEl = document.getElementById(prefix + '-title');
+    if (tEl && !tEl.dataset.custom) tEl.value = p.title;
+    ['shifts', 'price', 'tools', 'docs', 'approve', 'finance'].forEach(k => {
+      const cb = document.getElementById(`${prefix}-p-${k}`);
+      if (cb) cb.checked = !!p[k];
+    });
+  }
 }
 
 const PERM_PRESETS = {
@@ -905,7 +937,7 @@ const PERM_PRESETS = {
   helper: { title: 'Разнорабочий', baseRole: 'worker', shifts: true, price: false, tools: false, docs: false, approve: false, finance: false },
   supply: { title: 'Снабженец', baseRole: 'worker', shifts: false, price: false, tools: true, docs: true, approve: false, finance: false },
   solo: { title: 'Мастер-одиночка', baseRole: 'admin', shifts: false, price: true, tools: true, docs: true, approve: false, finance: true },
-  foreman: { title: 'Начальник', baseRole: 'foreman', shifts: true, price: true, tools: true, docs: true, approve: true, finance: false },
+  foreman: { title: 'Прораб', baseRole: 'foreman', shifts: true, price: true, tools: true, docs: true, approve: true, finance: false },
   admin: { title: 'Руководитель', baseRole: 'admin', shifts: true, price: true, tools: true, docs: true, approve: true, finance: true },
   office: { title: 'Офис / АУП', baseRole: 'office', shifts: false, price: false, tools: false, docs: false, approve: false, finance: false }
 };
@@ -914,20 +946,6 @@ function getEmpPerms(e) {
   if (!e) return PERM_PRESETS.worker;
   if (e.perms && typeof e.perms === 'object') return e.perms;
   return PERM_PRESETS[e.role] || PERM_PRESETS.worker;
-}
-
-function applyEmpPreset(prefix, key) {
-  const p = PERM_PRESETS[key];
-  if (!p) return;
-  const tEl = document.getElementById(prefix + '-title');
-  const rEl = document.getElementById(prefix + '-role');
-  if (tEl && !tEl.dataset.custom) tEl.value = p.title;
-  if (rEl) rEl.value = p.baseRole;
-  ['shifts', 'price', 'tools', 'docs', 'approve', 'finance'].forEach(k => {
-    const cb = document.getElementById(`${prefix}-p-${k}`);
-    if (cb) cb.checked = !!p[k];
-  });
-  onEmpRoleFormChange(prefix);
 }
 
 function renderEmpPermForm(prefix, e = null) {
@@ -939,18 +957,11 @@ function renderEmpPermForm(prefix, e = null) {
   const salType = e ? e.salary_type : 'month';
   const salVal = e ? Number(e.base_salary || 0) : '';
 
-    return `<label style="font-size:12px;color:#64748b;">ФИО сотрудника:</label>
+  return `<label style="font-size:12px;color:#64748b;">ФИО сотрудника:</label>
     <input id="${prefix}-name" value="${e ? e.name : ''}" placeholder="Иванов Иван">
-    <label style="font-size:12px;color:#64748b;">Быстрый шаблон роли:</label>
-    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:4px 0 8px;">
-      <button type="button" onclick="applyEmpPreset('${prefix}','worker')" class="btn-sm btn-dark" style="margin:0;padding:7px 6px;font-size:12px;">Монтажник</button>
-      <button type="button" onclick="applyEmpPreset('${prefix}','foreman')" class="btn-sm btn-dark" style="margin:0;padding:7px 6px;font-size:12px;">Прораб</button>
-      <button type="button" onclick="applyEmpPreset('${prefix}','admin')" class="btn-sm btn-dark" style="margin:0;padding:7px 6px;font-size:12px;">Руководитель</button>
-      <button type="button" onclick="applyEmpPreset('${prefix}','office')" class="btn-sm btn-dark" style="margin:0;padding:7px 6px;font-size:12px;">Офис / АУП</button>
-    </div>
     <div class="row">
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Базовый уровень:</small><select id="${prefix}-role" onchange="onEmpRoleFormChange('${prefix}')" style="margin:2px 0 0;"><option value="worker" ${roleVal === 'worker' ? 'selected' : ''}>Исполнитель</option><option value="foreman" ${roleVal === 'foreman' ? 'selected' : ''}>Начальник / Прораб</option><option value="admin" ${roleVal === 'admin' ? 'selected' : ''}>Руководитель</option><option value="office" ${roleVal === 'office' ? 'selected' : ''}>Офис (без входа)</option></select></div>
       <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Должность (любая):</small><input id="${prefix}-title" value="${titleVal}" oninput="this.dataset.custom='1'" style="margin:2px 0 0;"></div>
-      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Базовый уровень:</small><select id="${prefix}-role" onchange="onEmpRoleFormChange('${prefix}')" style="margin:2px 0 0;"><option value="worker" ${roleVal === 'worker' ? 'selected' : ''}>Исполнитель</option><option value="foreman" ${roleVal === 'foreman' ? 'selected' : ''}>Начальник</option><option value="admin" ${roleVal === 'admin' ? 'selected' : ''}>Руководитель</option><option value="office" ${roleVal === 'office' ? 'selected' : ''}>Офис (без входа)</option></select></div>
     </div>
     <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin:8px 0;font-size:12px;">
       <strong style="display:block;margin-bottom:4px;color:#334155;">🔐 Права доступа:</strong>
@@ -962,7 +973,7 @@ function renderEmpPermForm(prefix, e = null) {
       <label style="display:block;margin:3px 0;"><input type="checkbox" id="${prefix}-p-finance" ${p.finance ? 'checked' : ''} style="width:auto;margin-right:6px;">💰 Видит цены заказчика, прибыль и расходы</label>
     </div>
     <div class="row">
-      <div style="flex:1;"><small id="${prefix}-pin-lbl" style="color:#64748b;font-size:11px;">${isOff ? 'День начисления (1–31):' : 'ПИН-код:'}</small><input id="${prefix}-pin" value="${pinVal}" placeholder="ПИН" style="margin:2px 0 0;"></div>
+      <div style="flex:1;"><small id="${prefix}-pin-lbl" style="color:#64748b;font-size:11px;">${isOff ? 'День выплаты (1–31):' : 'ПИН-код:'}</small><input id="${prefix}-pin" value="${pinVal}" placeholder="ПИН" style="margin:2px 0 0;"></div>
       <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Тип оклада:</small><select id="${prefix}-saltype" style="margin:2px 0 0;"><option value="month" ${salType !== 'day' ? 'selected' : ''}>В месяц</option><option value="day" ${salType === 'day' ? 'selected' : ''}>В день (смена)</option></select></div>
       <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Оклад, ₽:</small><input id="${prefix}-sal" type="number" value="${salVal}" placeholder="0" style="margin:2px 0 0;"></div>
     </div>`;

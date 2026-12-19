@@ -85,12 +85,15 @@ function renderProjList() {
       return getObjLastTs(b.id) - getObjLastTs(a.id);
     });
 
-  const trashCnt = typeof getDeletedItemsTrash === 'function' ? getDeletedItemsTrash().length : 0;
-  const trashTopBar = (isStaff && trashCnt > 0)
-    ? `<div style="margin-bottom:8px;text-align:right;"><button type="button" onclick="openItemsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:6px 12px;">${TRASH_SVG} <span>Корзина (${trashCnt})</span></button></div>`
+    const trashCnt = typeof getDeletedItemsTrash === 'function' ? getDeletedItemsTrash().length : 0;
+  const topBarBtns = isStaff
+    ? `<div class="row" style="gap:8px;margin-bottom:8px;">
+        <button type="button" onclick="openAddObjModal()" class="btn-green" style="flex:1;margin:0;">+ Новый объект</button>
+        ${trashCnt > 0 ? `<button type="button" onclick="openItemsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:10px 12px;white-space:nowrap;">${TRASH_SVG} <span>Корзина (${trashCnt})</span></button>` : ''}
+      </div>`
     : '';
 
-  document.getElementById('p-list').innerHTML = trashTopBar + (list.map(o => {
+  document.getElementById('p-list').innerHTML = topBarBtns + (list.map(o => {
     const st = getObjStatus(o.id);
     const oStages = stages.filter(s => Number(s.object_id) === Number(o.id));
     const stIds = new Set(oStages.map(s => Number(s.id)));
@@ -302,7 +305,10 @@ function openObj(oid) {
     </div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапов пока нет</div>';
 
-  const stagesHtml = isWorker ? '' : `<div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin:14px 4px 8px;">Этапы работ (${oStages.length})</div>${stagesList}`;
+    const stagesHtml = isWorker ? '' : `<div class="row" style="justify-content:space-between;align-items:center;margin:14px 4px 8px;">
+    <span style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;">Этапы работ (${oStages.length})</span>
+    <button type="button" onclick="openAddStageModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Новый этап</button>
+  </div>${stagesList}`;
 
   box.innerHTML = `<div class="card">
     <div style="margin-bottom:10px;">
@@ -3724,7 +3730,7 @@ function renderReceiptsTab() {
     }).join('');
   }
 
-  box.innerHTML = `<div class="card"><h3 style="margin:0 0 10px;">Реестр чеков (${myItems.length})</h3>${summaryBanner}${bodyHtml}</div>`;
+    box.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;"><h3 style="margin:0;">Реестр чеков (${myItems.length})</h3><button type="button" onclick="openSubmitReceiptModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Подать чек</button></div>${summaryBanner}${bodyHtml}</div>`;
 }
 function openSubmitReceiptModal() {
   const recSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>`;

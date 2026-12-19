@@ -2283,7 +2283,7 @@ async function processAutoOfficeSalaries() { return; }
     document.getElementById('s-worker-summary').innerHTML = `<h3>💰 Мой баланс по ЗП</h3>${rejAlert}<div class="list-row"><span>Подтверждено (начислено):</span><strong>${earned.toLocaleString('ru-RU')} ₽</strong></div><div class="list-row"><span>На проверке у прораба:</span><strong style="color:#d97706;">${pendingSum.toLocaleString('ru-RU')} ₽</strong></div><div class="list-row"><span>Выплачено:</span><strong style="color:#059669;">${paid.toLocaleString('ru-RU')} ₽</strong></div><div class="list-row"><strong>Остаток к выплате:</strong><strong style="color:${debt > 0 ? '#e11d48' : '#059669'};font-size:15px;">${debt.toLocaleString('ru-RU')} ₽</strong></div>`;
   }
 
-  if (isAdmin || isForeman) {
+    if (isAdmin || isForeman) {
     const pend = wLogs.filter(w => w.status === 'pending');
     const groups = [], byBatch = {};
     pend.forEach(w => {
@@ -2291,13 +2291,15 @@ async function processAutoOfficeSalaries() { return; }
       if (!byBatch[key]) { byBatch[key] = { key, items: [] }; groups.push(byBatch[key]); }
       byBatch[key].items.push(w);
     });
+    const appBox = document.getElementById('s-approve-box');
+    if (appBox) appBox.classList.toggle('hidden', !canApprove || groups.length === 0);
     document.getElementById('s-pending-list').innerHTML = groups.map(g => {
       const first = g.items.at(0), emp = emps.find(e => Number(e.id) === Number(first.employee_id));
       const st = stages.find(s => Number(s.id) === Number(first.stage_id)), ob = objs.find(o => Number(o.id) === Number(first.object_id));
       const totalSum = g.items.reduce((s, x) => s + Number(x.total || 0), 0);
       const linesHtml = g.items.map((x, idx) => `<div style="font-size:12px;color:#334155;padding:2px 0;">${g.items.length > 1 ? (idx + 1) + '. ' : ''}${x.work_name} — <strong>${x.qty} ${x.unit || 'шт'}</strong> × ${Number(x.rate || 0).toLocaleString('ru-RU')} ₽ = <strong>${Number(x.total || 0).toLocaleString('ru-RU')} ₽</strong>${x.comment ? ' <small style="color:#64748b;">(' + x.comment + ')</small>' : ''}</div>`).join('');
       return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:6px;"><div class="row" style="justify-content:space-between;"><div><strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong style="color:#059669;">${totalSum.toLocaleString('ru-RU')} ₽</strong><br><small style="color:#64748b;">${ob ? ob.name : ''}${st ? ' · ' + st.name : ''}${g.items.length > 1 ? ' · Позиций: ' + g.items.length : ''}</small></div><div class="row" style="gap:4px;"><button onclick="editOrderBatchModal('${g.key}')" class="btn-sm btn-icon" title="Изменить">✏️</button><button onclick="approveOrderBatch('${g.key}')" class="btn-sm btn-green btn-icon" title="Утвердить">✓</button><button onclick="rejectOrderBatchModal('${g.key}')" class="btn-sm btn-red btn-icon" title="Вернуть на исправление">↩️</button></div></div><div style="background:#f8fafc;border-radius:8px;padding:6px 8px;">${linesHtml}</div></div>`;
-    }).join('') || '<div style="font-size:12px;color:#94a3b8;">Нет работ на проверке</div>';
+    }).join('');
   }
 
     if (isAdmin) {
@@ -3904,24 +3906,24 @@ function exportClientPricePDF() {
     if (!items.length) return '';
     const rows = items.map(it => {
       const pr = Number(it.rate_client ?? it.client_price ?? it.price ?? it.rate ?? 0);
-      return `<tr>
-        <td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${rowNum++}</td>
-        <td style="border:1px solid #94a3b8;padding:5px;">${it.name}</td>
-        <td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${it.unit || 'шт'}</td>
-        <td style="border:1px solid #94a3b8;padding:5px;text-align:right;"><strong>${pr > 0 ? pr.toLocaleString('ru-RU') : 'по договор.'}</strong></td>
+      return `<tr style="page-break-inside:avoid;break-inside:avoid;">
+        <td style="border-bottom:1px solid #94a3b8;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;padding:5px;text-align:center;">${rowNum++}</td>
+        <td style="border-bottom:1px solid #94a3b8;border-right:1px solid #94a3b8;padding:5px;">${it.name}</td>
+        <td style="border-bottom:1px solid #94a3b8;border-right:1px solid #94a3b8;padding:5px;text-align:center;">${it.unit || 'шт'}</td>
+        <td style="border-bottom:1px solid #94a3b8;border-right:1px solid #94a3b8;padding:5px;text-align:right;"><strong>${pr > 0 ? pr.toLocaleString('ru-RU') : 'по договор.'}</strong></td>
       </tr>`;
     }).join('');
 
-    return `<table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10px;">
+    return `<table style="width:100%;border-collapse:separate;border-spacing:0;font-size:11px;margin-bottom:12px;">
       <thead>
-        <tr>
+        <tr style="page-break-inside:avoid;break-inside:avoid;">
           <th colspan="4" style="text-align:left;font-size:13px;background:#f1f5f9;padding:6px 8px;border:1px solid #94a3b8;border-left:4px solid #0f172a;">${cat}</th>
         </tr>
-        <tr style="background:#e2e8f0;">
-          <th style="border:1px solid #94a3b8;padding:5px;width:32px;">№</th>
-          <th style="border:1px solid #94a3b8;padding:5px;text-align:left;">Наименование работ</th>
-          <th style="border:1px solid #94a3b8;padding:5px;width:55px;">Ед. изм.</th>
-          <th style="border:1px solid #94a3b8;padding:5px;width:85px;">Цена, ₽</th>
+        <tr style="background:#e2e8f0;page-break-inside:avoid;break-inside:avoid;">
+          <th style="border-bottom:1px solid #94a3b8;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;padding:5px;width:32px;">№</th>
+          <th style="border-bottom:1px solid #94a3b8;border-right:1px solid #94a3b8;padding:5px;text-align:left;">Наименование работ</th>
+          <th style="border-bottom:1px solid #94a3b8;border-right:1px solid #94a3b8;padding:5px;width:55px;">Ед. изм.</th>
+          <th style="border-bottom:1px solid #94a3b8;border-right:1px solid #94a3b8;padding:5px;width:85px;">Цена, ₽</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
@@ -3929,11 +3931,6 @@ function exportClientPricePDF() {
   }).join('');
 
   const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">
-    <style>
-      table { page-break-inside: auto; }
-      tr { page-break-inside: avoid; break-inside: avoid; }
-      thead { display: table-header-group; }
-    </style>
     ${companyHdr}
     <h2 style="margin:0 0 4px;font-size:17px;">ПРАЙС-ЛИСТ НА ЭЛЕКТРОМОНТАЖНЫЕ РАБОТЫ</h2>
     <p style="font-size:11px;color:#475569;margin:0 0 10px;">Актуален на ${new Date().toLocaleDateString('ru-RU')} · Указаны базовые расценки на работы без учёта стоимости материалов</p>
@@ -3945,7 +3942,7 @@ function exportClientPricePDF() {
   html2pdf().from(pdfHtml).set({
     margin: 8,
     filename: cleanName,
-    pagebreak: { mode: ['css', 'legacy'] },
+    pagebreak: { mode: ['avoid-all', 'css', 'legacy'], avoid: ['tr', 'thead'] },
     html2canvas: { scale: 2 },
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
   }).save();

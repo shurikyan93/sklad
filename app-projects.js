@@ -2039,16 +2039,20 @@ function openQuickWorkModal() {
   qwCalM = now.getMonth();
   qwShiftDates = new Set([now.toISOString().slice(0, 10)]);
   const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
-  const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы'))).sort((a, b) => a.localeCompare(b, 'ru'));
   const fieldEmps = emps.filter(e => e.role !== 'office');
 
   const empChksHtml = fieldEmps.map(e => {
     const r = e.salary_type === 'day' ? Number(e.base_salary || 0) : 0;
-    return `<label class="list-row" style="cursor:pointer;gap:8px;padding:6px 4px;">
-      <input type="checkbox" class="qw-emp-chk" value="${e.id}" data-rate="${r}" onchange="renderQwShiftCal()" style="width:17px;height:17px;margin:0;accent-color:#059669;flex-shrink:0;">
-      <span style="flex:1;min-width:0;font-size:13px;font-weight:600;">${e.name}</span>
-      <small style="color:#64748b;white-space:nowrap;">${r > 0 ? r.toLocaleString('ru-RU') + ' ₽/см' : 'без ставки'}</small>
-    </label>`;
+    return `<div class="list-row" style="gap:8px;padding:6px 4px;">
+      <label style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer;margin:0;">
+        <input type="checkbox" id="qw-chk-${e.id}" class="qw-emp-chk" value="${e.id}" onchange="renderQwShiftCal()" style="width:17px;height:17px;margin:0;accent-color:#059669;flex-shrink:0;">
+        <span style="flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${e.name}</span>
+      </label>
+      <div class="row" style="gap:3px;flex-shrink:0;">
+        <input type="number" step="any" id="qw-erate-${e.id}" value="${r || ''}" placeholder="0" oninput="document.getElementById('qw-chk-${e.id}').checked=true;renderQwShiftCal()" style="width:76px;margin:0;padding:5px 6px;font-size:12px;text-align:right;font-weight:600;">
+        <small style="color:#64748b;font-size:11px;">₽</small>
+      </div>
+    </div>`;
   }).join('');
 
   openModal(`<h3>➕ Записать смены или работы</h3>
@@ -2059,13 +2063,13 @@ function openQuickWorkModal() {
 
     <div id="qw-multi-emp-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:6px 8px;margin-bottom:8px;background:#f8fafc;">
       <div class="row" style="justify-content:space-between;margin-bottom:4px;">
-        <small style="font-weight:700;color:#334155;">Сотрудники на смене:</small>
+        <small style="font-weight:700;color:#334155;">Сотрудники и ставка за смену:</small>
         <div class="row" style="gap:4px;">
           <button type="button" onclick="toggleQwAllEmps(true)" class="btn-sm" style="margin:0;padding:3px 7px;font-size:11px;background:#e2e8f0;color:#1e293b;">Все</button>
           <button type="button" onclick="toggleQwAllEmps(false)" class="btn-sm" style="margin:0;padding:3px 7px;font-size:11px;background:#e2e8f0;color:#1e293b;">Снять</button>
         </div>
       </div>
-      <div style="max-height:135px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:0 6px;">${empChksHtml}</div>
+      <div style="max-height:150px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:0 6px;">${empChksHtml}</div>
     </div>
 
     <select id="qw-emp" class="hidden" onchange="onQuickWorkEmpChange()">
@@ -2081,12 +2085,11 @@ function openQuickWorkModal() {
 
     <div id="qw-shift-box">
       <div id="qw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:6px;background:#f8fafc;"></div>
-      <input id="qw-rate" type="number" step="any" placeholder="Своя ставка за смену (пусто = ставка сотрудника)" oninput="renderQwShiftCal()">
       <div id="qw-shift-info" style="font-weight:bold;color:#059669;font-size:12px;margin-bottom:6px;"></div>
       <input id="qw-note" placeholder="Комментарий">
     </div>
 
-       <div id="qw-piece-box" class="hidden">
+    <div id="qw-piece-box" class="hidden">
       <div style="margin-bottom:6px;">
         <input id="qw-search" placeholder="Поиск по прайсу..." oninput="renderQuickSheet()" style="margin:0;padding:8px;font-size:13px;width:100%;">
       </div>
@@ -2116,7 +2119,6 @@ function openQuickWorkModal() {
   renderQuickSheet();
   renderQwShiftCal();
 }
-
 function onQuickWorkEmpChange() {}
 
 function onQuickWorkObjChange() {
@@ -2163,9 +2165,11 @@ function renderQwShiftCal() {
   box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="shiftQwCalMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[qwCalM]} ${qwCalY}</strong><button type="button" onclick="shiftQwCalMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div>`;
 
   const checkedEmps = Array.from(document.querySelectorAll('.qw-emp-chk:checked'));
-  const customRate = Number(document.getElementById('qw-rate')?.value || 0);
   const daysCnt = qwShiftDates.size;
-  const perDayTotal = checkedEmps.reduce((s, cb) => s + (customRate > 0 ? customRate : Number(cb.dataset.rate || 0)), 0);
+  const perDayTotal = checkedEmps.reduce((s, cb) => {
+    const r = Number(document.getElementById('qw-erate-' + cb.value)?.value || 0);
+    return s + r;
+  }, 0);
   if (info) {
     info.textContent = checkedEmps.length
       ? `Сотрудников: ${checkedEmps.length} · Дней: ${daysCnt} · Итого: ${(perDayTotal * daysCnt).toLocaleString('ru-RU')} ₽`
@@ -2197,14 +2201,13 @@ async function saveQuickWork() {
     const daysList = Array.from(qwShiftDates).sort();
     if (!daysList.length) return alert('Выберите хотя бы одну дату в календаре');
 
-    const customRate = Number(document.getElementById('qw-rate')?.value || 0);
     const note = document.getElementById('qw-note')?.value.trim() || '';
     const btn = document.getElementById('btn-qw-save');
     if (btn) { btn.disabled = true; btn.textContent = 'Сохранение...'; }
 
     for (const cb of checkedEmps) {
       const eid = Number(cb.value);
-      const rate = customRate > 0 ? customRate : Number(cb.dataset.rate || 0);
+      const rate = Number(document.getElementById('qw-erate-' + eid)?.value || 0);
       const batchId = 'SHF-' + Date.now() + '-' + eid;
       for (const dIso of daysList) {
         const comment = ['Даты: ' + dIso, note].filter(Boolean).join(' · ');

@@ -727,11 +727,7 @@ function renderStageWorkSheet() {
   const q = (document.getElementById('st-wsearch')?.value || '').trim().toLowerCase();
   const baseList = typeof sortWorkTypes === 'function' ? sortWorkTypes(wTypes) : wTypes;
 
-  const list = baseList.filter(w => {
-    const wCat = w.category || 'Общие работы';
-    if (q && !w.name.toLowerCase().includes(q) && !wCat.toLowerCase().includes(q)) return false;
-    return true;
-  });
+  const list = baseList.filter(w => !q || (w.name || '').toLowerCase().includes(q));
 
   const groups = {};
   list.forEach(w => {
@@ -1524,12 +1520,12 @@ function renderWorkerSheet() {
   const cat = document.getElementById('sw-cat-filter')?.value || 'all';
   const q = (document.getElementById('sw-search')?.value || '').trim().toLowerCase();
 
-  const list = sortWorkTypes(wTypes).filter(w => {
+    const list = sortWorkTypes(wTypes).filter(w => {
     const wCat = w.category || 'Общие работы';
     if (cat !== 'all' && wCat !== cat) return false;
-    if (q && !w.name.toLowerCase().includes(q) && !wCat.toLowerCase().includes(q)) return false;
-    return true;
+    return !q || (w.name || '').toLowerCase().includes(q);
   });
+
 
   box.innerHTML = list.map(w => {
     const val = workerQtyMap[w.id] || '';
@@ -2027,11 +2023,7 @@ function renderQuickSheet() {
   const q = (document.getElementById('qw-search')?.value || '').trim().toLowerCase();
   const baseList = typeof sortWorkTypes === 'function' ? sortWorkTypes(wTypes) : wTypes;
 
-  const list = baseList.filter(w => {
-    const wCat = w.category || 'Общие работы';
-    if (q && !w.name.toLowerCase().includes(q) && !wCat.toLowerCase().includes(q)) return false;
-    return true;
-  });
+    const list = baseList.filter(w => !q || (w.name || '').toLowerCase().includes(q));
 
   const groups = {};
   list.forEach(w => {

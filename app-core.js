@@ -408,7 +408,7 @@ function setHubPeriod(p) {
   hubPeriod = p;
   openHub();
 }
-const DEFAULT_FEATURES = { tools: false, salary: false, price: false, overhead: false, reports: false, kpi: false, receipts: false };
+const DEFAULT_FEATURES = { tools: false, salary: false, price: false, overhead: false, reports: false, kpi: false, receipts: false, prelim: false };
 
 function getSysConfigObj() {
   const sysObj = objs.find(o => Number(o.id) === 1);
@@ -421,10 +421,15 @@ function getSysConfigObj() {
 function getFeatures() {
   const parsed = getSysConfigObj();
   if (Object.keys(parsed).length > 0) {
-    return { ...DEFAULT_FEATURES, ...parsed };
+    const hasPrelimItems = typeof stageItems !== 'undefined' && Array.isArray(stageItems) && stageItems.some(i => i.estimate_type === 'prelim');
+    return {
+      ...DEFAULT_FEATURES,
+      ...(parsed.prelim === undefined && hasPrelimItems ? { prelim: true } : {}),
+      ...parsed
+    };
   }
   if (objs.length > 2 || tools.length > 0 || emps.length > 1) {
-    return { tools: true, salary: true, price: true, overhead: true, reports: true, kpi: true, receipts: false };
+    return { tools: true, salary: true, price: true, overhead: true, reports: true, kpi: true, receipts: false, prelim: true };
   }
   return { ...DEFAULT_FEATURES };
 }
@@ -553,8 +558,9 @@ function openFeaturesModal() {
     <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleFeature('${key}', this.checked)" style="width:20px;height:20px;margin:0;accent-color:#059669;">
   </label>`;
 
-  openModal(`<h3>⚙️ Настройки приложения</h3>
+    openModal(`<h3>⚙️ Настройки приложения</h3>
     <div style="border-top:1px solid #e2e8f0;margin-bottom:10px;">
+      ${row('prelim', 'Предварительное КП (два режима сметы)', 'Разделение этапа на КП (предвар.) и Отчёт (факт)', !!f.prelim)}
       ${row('tools', 'Склад и инструмент', 'Учёт остатков, инструмента и QR-сканер', f.tools)}
       ${row('salary', 'Бригада, табель и ЗП', 'Сотрудники, смены и выплаты', f.salary)}
       ${row('receipts', 'Подотчёт и чеки сотрудников', 'Реестр чеков на возмещение в модуле ЗП', !!f.receipts)}
@@ -568,6 +574,7 @@ function openFeaturesModal() {
         <strong style="font-size:13px;color:#0f172a;">🏢 Шапка компании в PDF (КП и Отчёты)</strong>
         <input type="checkbox" id="cmp-pdf-en" ${c.enabled ? 'checked' : ''} onchange="saveCompanyProfileData()" style="width:18px;height:18px;margin:0;accent-color:#059669;">
       </div>
+
       <input id="cmp-name" value="${String(c.name || '').replace(/"/g, '&quot;')}" oninput="saveCompanyProfileData()" placeholder="Название компании или ИП" style="margin:4px 0;">
       <div class="row" style="gap:6px;margin:4px 0;">
         <input id="cmp-phone" value="${String(c.phone || '').replace(/"/g, '&quot;')}" oninput="saveCompanyProfileData()" placeholder="Телефон" style="margin:0;flex:1;">

@@ -109,7 +109,7 @@ function renderProjList() {
       if (st === 'done') badges.push(`<span class="badge ${profitObj >= 0 ? 'stock' : 'repair'}" style="font-size:10px;">💰 Прибыль: ${profitObj >= 0 ? '+' : ''}${profitObj.toLocaleString('ru-RU')} ₽</span>`);
     }
     const tagsHtml = badges.length ? `<div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap;">${badges.join('')}</div>` : '';
-    return `<div class="card" onclick="openObj(${o.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:flex-start;"><div><strong>${o.name}</strong><br><small style="color:#64748b;">Этапов: ${oStages.length}${cleanAddr ? ' · ' + cleanAddr : ''}</small>${tagsHtml}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
+    return `<div class="card" onclick="(${o.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:flex-start;"><div><strong>${o.name}</strong><br><small style="color:#64748b;">Этапов: ${oStages.length}${cleanAddr ? ' · ' + cleanAddr : ''}</small>${tagsHtml}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Объектов не найдено</div>');
 }
 
@@ -305,10 +305,8 @@ function openObj(oid) {
     </div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Этапов пока нет</div>';
 
-    const stagesHtml = isWorker ? '' : `<div class="row" style="justify-content:space-between;align-items:center;margin:14px 4px 8px;">
-    <span style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;">Этапы работ (${oStages.length})</span>
-    <button type="button" onclick="openAddStageModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Добавить этап</button>
-  </div>${stagesList}`;
+    const stagesHtml = isWorker ? '' : `<div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin:14px 4px 6px;">Этапы работ (${oStages.length})</div>
+    <button type="button" onclick="openAddStageModal()" class="btn-green" style="width:100%;margin:0 0 8px;">+ Добавить этап</button>${stagesList}`;
 
   box.innerHTML = `<div class="card">
     <div style="margin-bottom:10px;">
@@ -3814,7 +3812,7 @@ function renderReceiptsTab() {
     }).join('');
   }
 
-    box.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;"><h3 style="margin:0;">Реестр чеков (${myItems.length})</h3><button type="button" onclick="openSubmitReceiptModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Подать чек</button></div>${summaryBanner}${bodyHtml}</div>`;
+      box.innerHTML = `<div class="card"><h3 style="margin:0 0 10px;">Реестр чеков (${myItems.length})</h3><button type="button" onclick="openSubmitReceiptModal()" class="btn-green" style="width:100%;margin:0 0 10px;">+ Добавить чек</button>${summaryBanner}${bodyHtml}</div>`;
 }
 function openSubmitReceiptModal() {
   const recSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>`;

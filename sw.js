@@ -1,4 +1,4 @@
-const CACHE_V = 'v105';
+const CACHE_V = 'v107';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', event => {

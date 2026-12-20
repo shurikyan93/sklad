@@ -40,12 +40,12 @@ function showToolTab(t) {
     document.getElementById('nt-' + x)?.classList.toggle('active', x === t);
   });
   stopCam();
-  ();
+  renderToolsMod();
 }
 let openLogMonths = {};
 let logMonthLimits = {};
-function toggleLogMonth(ym) { openLogMonths[ym] = !openLogMonths[ym]; (); }
-function moreLogMonth(ym) { logMonthLimits[ym] = (logMonthLimits[ym] || 40) + 40; (); }
+function toggleLogMonth(ym) { openLogMonths[ym] = !openLogMonths[ym]; renderToolsMod(); }
+function moreLogMonth(ym) { logMonthLimits[ym] = (logMonthLimits[ym] || 40) + 40; renderToolsMod(); }
 function formatCleanLogComment(l) {
   const raw = String(l.comment || '').trim();
   if (!raw) return '';
@@ -64,10 +64,6 @@ function renderToolsMod() {
   if (!user) return;
   const isAdmin = user.role === 'admin';
   const isStaff = isAdmin || user.role === 'foreman';
-  const fabT = document.getElementById('fab-add-tool');
-  const fabC = document.getElementById('fab-add-cons');
-  if (fabT) fabT.classList.toggle('hidden', !isStaff || curToolTab !== 'tools');
-  if (fabC) fabC.classList.toggle('hidden', !isStaff || curToolTab !== 'cons');
   const scBar = document.getElementById('sc-mode-bar');
   const scPrint = document.getElementById('sc-print-box');
   if (scBar) scBar.classList.toggle('hidden', !isStaff);
@@ -78,7 +74,7 @@ function renderToolsMod() {
     hdrEl.innerHTML = makeHdr('🧰 Инструмент и расходники');
   }
 
-    if (curToolTab === 'tools') {
+  if (curToolTab === 'tools') {
     const searchInp = document.getElementById('t-search');
     if (searchInp) {
       searchInp.placeholder = 'Поиск инструмента...';

@@ -119,13 +119,13 @@ function renderToolsMod() {
 
           const isSelMode = !!window._toolSelectMode;
     const selSet = window._toolSelectedIds || (window._toolSelectedIds = new Set());
-    const selBar = isStaff ? `
-      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
-        <div class="row" style="gap:6px;">
-          ${!isSelMode ? `<button type="button" onclick="openAddToolModal()" class="btn-sm btn-green" style="width:auto;margin:0;padding:6px 12px;">+ Добавить инструмент</button>` : ''}
-          ${list.length > 0 ? `<button type="button" onclick="toggleToolSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : '☑️ Выбрать'}</button>` : ''}
+        const selBar = isStaff ? `
+      <div style="margin-bottom:8px;">
+        ${!isSelMode ? `<button type="button" onclick="openAddToolModal()" class="btn-green" style="width:100%;margin:0 0 6px;">+ Добавить инструмент</button>` : ''}
+        ${list.length > 0 ? `<div class="row" style="gap:6px;">
+          <button type="button" onclick="toggleToolSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : '☑️ Выбрать'}</button>
           ${isSelMode ? `<button type="button" onclick="toggleSelectAllTools()" class="btn-sm" style="width:auto;margin:0;padding:6px 10px;background:#e2e8f0;color:#1e293b;">${selSet.size === list.length ? 'Снять все' : 'Выбрать все'}</button>` : ''}
-        </div>
+        </div>` : ''}
       </div>` : '';
 
     const bottomActions = (isSelMode && selSet.size > 0) ? `
@@ -168,14 +168,16 @@ function renderToolsMod() {
     const selSet = window._consSelectedIds || (window._consSelectedIds = new Set());
     const trashList = typeof getConsTrash === 'function' ? getConsTrash() : [];
 
-    const topActions = isStaff ? `
-      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
-        <div class="row" style="gap:6px;">
-          ${!isSelMode ? `<button type="button" onclick="openAddConsModal()" class="btn-sm btn-green" style="width:auto;margin:0;padding:6px 12px;">+ Добавить материал</button>` : ''}
-          ${(isAdmin && list.length > 0) ? `<button type="button" onclick="toggleConsSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : '☑️ Выбрать'}</button>` : ''}
-          ${(isAdmin && isSelMode) ? `<button type="button" onclick="toggleSelectAllCons()" class="btn-sm" style="width:auto;margin:0;padding:6px 10px;background:#e2e8f0;color:#1e293b;">${selSet.size === list.length ? 'Снять все' : 'Выбрать все'}</button>` : ''}
-        </div>
-        ${(isAdmin && trashList.length > 0) ? `<button type="button" onclick="openConsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:6px 10px;">${UNDO_SVG} <span>Корзина (${trashList.length})</span></button>` : ''}
+        const topActions = isStaff ? `
+      <div style="margin-bottom:8px;">
+        ${!isSelMode ? `<button type="button" onclick="openAddConsModal()" class="btn-green" style="width:100%;margin:0 0 6px;">+ Добавить материал</button>` : ''}
+        ${(isAdmin && (list.length > 0 || trashList.length > 0)) ? `<div class="row" style="justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <div class="row" style="gap:6px;">
+            ${list.length > 0 ? `<button type="button" onclick="toggleConsSelectMode()" class="btn-sm ${isSelMode ? 'btn-amber' : 'btn-dark'}" style="width:auto;margin:0;padding:6px 12px;">${isSelMode ? '✕ Отмена' : '☑️ Выбрать'}</button>` : ''}
+            ${isSelMode ? `<button type="button" onclick="toggleSelectAllCons()" class="btn-sm" style="width:auto;margin:0;padding:6px 10px;background:#e2e8f0;color:#1e293b;">${selSet.size === list.length ? 'Снять все' : 'Выбрать все'}</button>` : ''}
+          </div>
+          ${trashList.length > 0 ? `<button type="button" onclick="openConsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:6px 10px;">${UNDO_SVG} <span>Корзина (${trashList.length})</span></button>` : ''}
+        </div>` : ''}
       </div>` : '';
 
     const bottomActions = (isSelMode && selSet.size > 0) ? `

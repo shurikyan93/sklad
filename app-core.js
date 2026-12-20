@@ -1081,9 +1081,9 @@ function toggleRefCat(cat) {
 function renderRefPriceList() {
   const q = (document.getElementById('ref-wt-search')?.value || '').trim().toLowerCase();
   const list = sortWorkTypes(wTypes).filter(w => {
-    const wCat = w.category || 'Общие работы';
-    return !q || w.name.toLowerCase().includes(q) || wCat.toLowerCase().includes(q) || (w.unit || '').toLowerCase().includes(q);
+    return !q || (w.name || '').toLowerCase().includes(q) || (w.unit || '').toLowerCase().includes(q);
   });
+
 
   const groups = {};
   list.forEach(w => {

@@ -88,7 +88,7 @@ function renderProjList() {
     const trashCnt = typeof getDeletedItemsTrash === 'function' ? getDeletedItemsTrash().length : 0;
   const topBarBtns = isStaff
     ? `<div class="row" style="gap:8px;margin-bottom:8px;">
-        <button type="button" onclick="openAddObjModal()" class="btn-green" style="flex:1;margin:0;">+ Новый объект</button>
+        <button type="button" onclick="openAddObjModal()" class="btn-green" style="flex:1;margin:0;">+ Добавить объект</button>
         ${trashCnt > 0 ? `<button type="button" onclick="openItemsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:10px 12px;white-space:nowrap;">${TRASH_SVG} <span>Корзина (${trashCnt})</span></button>` : ''}
       </div>`
     : '';
@@ -307,7 +307,7 @@ function openObj(oid) {
 
     const stagesHtml = isWorker ? '' : `<div class="row" style="justify-content:space-between;align-items:center;margin:14px 4px 8px;">
     <span style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;">Этапы работ (${oStages.length})</span>
-    <button type="button" onclick="openAddStageModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Новый этап</button>
+    <button type="button" onclick="openAddStageModal()" class="btn-sm btn-green" style="width:auto;margin:0;">+ Добавить этап</button>
   </div>${stagesList}`;
 
   box.innerHTML = `<div class="card">
@@ -618,9 +618,15 @@ function exportStagePDF(type) {
     const sum = Number(it.qty || 0) * Number(it.client_price || 0);
     return `<tr><td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${idx + 1}</td><td style="border:1px solid #94a3b8;padding:5px;">${it.name}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;">${Number(it.qty)}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${it.unit || 'шт'}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;">${Number(it.client_price || 0).toLocaleString('ru-RU')}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;"><strong>${sum.toLocaleString('ru-RU')}</strong></td></tr>`;
   }).join('');
-  const wSum = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+    const wSum = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const mSum = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
-  const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">${companyHdr}<h2 style="margin:0 0 6px;font-size:17px;">${title}</h2><p style="font-size:12px;color:#334155;margin:0 0 12px;">Объект: <strong>${objName}</strong>${objAddr ? ` (${objAddr})` : ''} · Этап: <strong>${s.name}</strong> · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>${works.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">1. Работы</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(works)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по работам: <strong>${wSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}${mats.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">2. Материалы и комплектующие</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(mats)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по материалам: <strong>${mSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}<div style="margin-top:12px;padding:10px;background:#f8fafc;border:1px solid #94a3b8;text-align:right;font-size:15px;">Итого по смете: <strong>${(wSum + mSum).toLocaleString('ru-RU')} ₽</strong></div></div>`;
+  const totalsSummaryHtml = `<div style="margin-top:12px;padding:10px 12px;background:#f8fafc;border:1px solid #94a3b8;font-size:13px;line-height:1.6;page-break-inside:avoid;break-inside:avoid;">
+    <div style="display:flex;justify-content:space-between;"><span>Итого по работам:</span><strong>${wSum.toLocaleString('ru-RU')} ₽</strong></div>
+    <div style="display:flex;justify-content:space-between;"><span>Итого по материалам:</span><strong>${mSum.toLocaleString('ru-RU')} ₽</strong></div>
+    <div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid #cbd5e1;font-size:15px;"><strong>ОБЩИЙ ИТОГ:</strong><strong>${(wSum + mSum).toLocaleString('ru-RU')} ₽</strong></div>
+  </div>`;
+  const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">${companyHdr}<h2 style="margin:0 0 6px;font-size:17px;">${title}</h2><p style="font-size:12px;color:#334155;margin:0 0 12px;">Объект: <strong>${objName}</strong>${objAddr ? ` (${objAddr})` : ''} · Этап: <strong>${s.name}</strong> · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>${works.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">1. Работы</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(works)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по работам: <strong>${wSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}${mats.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">2. Материалы и комплектующие</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(mats)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по материалам: <strong>${mSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}${totalsSummaryHtml}</div>`;
+  argin:0 0 10px;">Итого по материалам: <strong>${mSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}<div style="margin-top:12px;padding:10px;background:#f8fafc;border:1px solid #94a3b8;text-align:right;font-size:15px;">Итого по смете: <strong>${(wSum + mSum).toLocaleString('ru-RU')} ₽</strong></div></div>`;
   const cleanName = `${prefix}_${objName}_${s.name}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
   html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).save();
 }
@@ -1312,7 +1318,7 @@ function renderStageDetail() {
         <h4 style="margin:0;">🛠️ Работы (${works.length})</h4>
         ${!isWorker ? `<small style="color:#64748b;display:block;margin-top:2px;">Клиенту: <strong style="color:#059669;white-space:nowrap;">${wSumClient.toLocaleString('ru-RU')} ₽</strong> · Себест.: <span style="white-space:nowrap;">${wSumCost.toLocaleString('ru-RU')} ₽</span></small>` : ''}
       </div>
-      ${!isWorker ? `<button type="button" onclick="openStageWorksModal()" class="btn-sm btn-green" style="flex-shrink:0;width:auto;margin:0;">+ Работы</button>` : ''}
+        ${!isWorker ? `<button type="button" onclick="openStageWorksModal()" class="btn-sm btn-green" style="flex-shrink:0;width:auto;margin:0;">+ Добавить работы</button>` : ''}
     </div>
     ${works.map(renderItemRow).join('') || '<div style="font-size:12px;color:#94a3b8;">Работ пока нет</div>'}
   </div>`;
@@ -1323,7 +1329,7 @@ function renderStageDetail() {
         <h4 style="margin:0;">🧱 Материалы (${mats.length})</h4>
         ${!isWorker ? `<small style="color:#64748b;display:block;margin-top:2px;">Клиенту: <strong style="color:#059669;white-space:nowrap;">${mSumClient.toLocaleString('ru-RU')} ₽</strong> · Себест.: <span style="white-space:nowrap;">${mSumCost.toLocaleString('ru-RU')} ₽</span></small>` : ''}
       </div>
-      ${!isWorker ? `<button type="button" onclick="openStageMatsModal()" class="btn-sm btn-green" style="flex-shrink:0;width:auto;margin:0;">+ Материалы</button>` : ''}
+        ${!isWorker ? `<button type="button" onclick="openStageMatsModal()" class="btn-sm btn-green" style="flex-shrink:0;width:auto;margin:0;">+ Добавить материалы</button>` : ''}
     </div>
     ${mats.map(renderItemRow).join('') || '<div style="font-size:12px;color:#94a3b8;">Материалов пока нет</div>'}
   </div>`;
@@ -3945,6 +3951,7 @@ function openClientPricePdfModal() {
 
   const parsed = list.map(w => ({ ...w, ...splitPriceCatAndName(w) }));
   const cats = Array.from(new Set(parsed.map(x => x.cat))).sort((a, b) => a.localeCompare(b, 'ru'));
+  const savedTitle = localStorage.getItem('portal_price_pdf_title') || 'ПРАЙС-ЛИСТ НА РАБОТЫ И УСЛУГИ';
 
   const catsHtml = cats.map(cat => {
     const cnt = parsed.filter(x => x.cat === cat).length;
@@ -3957,12 +3964,14 @@ function openClientPricePdfModal() {
 
   openModal(`
     <h3>📄 Прайс-лист для заказчика (PDF)</h3>
-    <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Отметьте разделы, которые нужно включить в прайс (внутренняя себестоимость в документ не попадает):</p>
+    <label style="font-size:11px;color:#64748b;display:block;margin-bottom:3px;">Заголовок в шапке документа:</label>
+    <input id="pdf-price-title" value="${savedTitle.replace(/"/g, '&quot;')}" placeholder="ПРАЙС-ЛИСТ НА РАБОТЫ И УСЛУГИ" style="margin-bottom:8px;">
+    <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Отметьте разделы, которые нужно включить в прайс:</p>
     <div class="row" style="gap:6px;margin-bottom:8px;">
       <button type="button" onclick="document.querySelectorAll('.pdf-price-cat-chk').forEach(c=>c.checked=true)" class="btn-sm" style="flex:1;margin:0;background:#e2e8f0;color:#1e293b;">Выбрать все</button>
       <button type="button" onclick="document.querySelectorAll('.pdf-price-cat-chk').forEach(c=>c.checked=false)" class="btn-sm" style="flex:1;margin:0;background:#e2e8f0;color:#1e293b;">Снять все</button>
     </div>
-    <div style="max-height:46vh;overflow-y:auto;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;margin-bottom:10px;">
+    <div style="max-height:42vh;overflow-y:auto;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;margin-bottom:10px;">
       ${catsHtml}
     </div>
     <div class="row" style="gap:8px;">
@@ -3977,6 +3986,9 @@ function exportClientPricePDF() {
   const selectedCats = new Set(Array.from(document.querySelectorAll('.pdf-price-cat-chk:checked')).map(c => c.value));
   if (!selectedCats.size) return alert('Выберите хотя бы один раздел прайс-листа');
 
+  const docTitle = (document.getElementById('pdf-price-title')?.value || '').trim() || 'ПРАЙС-ЛИСТ НА РАБОТЫ И УСЛУГИ';
+  try { localStorage.setItem('portal_price_pdf_title', docTitle); } catch (e) {}
+
   const parsed = getPriceArraySafe()
     .map(w => ({ ...w, ...splitPriceCatAndName(w) }))
     .filter(x => selectedCats.has(x.cat));
@@ -3990,7 +4002,7 @@ function exportClientPricePDF() {
     const items = parsed.filter(x => x.cat === cat);
     if (!items.length) return '';
     const rows = items.map(it => {
-      const pr = Number(it.rate_client ?? it.client_price ?? it.price ?? it.rate ?? 0);
+      const pr = Number(it.client_price ?? it.rate_client ?? 0);
       return `<tr style="page-break-inside:avoid;break-inside:avoid;">
         <td style="border-bottom:1px solid #94a3b8;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;padding:5px;text-align:center;">${rowNum++}</td>
         <td style="border-bottom:1px solid #94a3b8;border-right:1px solid #94a3b8;padding:5px;">${it.name}</td>
@@ -4017,7 +4029,7 @@ function exportClientPricePDF() {
 
   const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">
     ${companyHdr}
-    <h2 style="margin:0 0 4px;font-size:17px;">ПРАЙС-ЛИСТ НА ЭЛЕКТРОМОНТАЖНЫЕ РАБОТЫ</h2>
+    <h2 style="margin:0 0 4px;font-size:17px;">${docTitle}</h2>
     <p style="font-size:11px;color:#475569;margin:0 0 10px;">Актуален на ${new Date().toLocaleDateString('ru-RU')} · Указаны базовые расценки на работы без учёта стоимости материалов</p>
     ${sectionsHtml}
   </div>`;
@@ -4032,5 +4044,4 @@ function exportClientPricePDF() {
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
   }).save();
 }
-
 

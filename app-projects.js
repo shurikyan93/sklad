@@ -109,7 +109,7 @@ function renderProjList() {
       if (st === 'done') badges.push(`<span class="badge ${profitObj >= 0 ? 'stock' : 'repair'}" style="font-size:10px;">💰 Прибыль: ${profitObj >= 0 ? '+' : ''}${profitObj.toLocaleString('ru-RU')} ₽</span>`);
     }
     const tagsHtml = badges.length ? `<div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap;">${badges.join('')}</div>` : '';
-    return `<div class="card" onclick="(${o.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:flex-start;"><div><strong>${o.name}</strong><br><small style="color:#64748b;">Этапов: ${oStages.length}${cleanAddr ? ' · ' + cleanAddr : ''}</small>${tagsHtml}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
+        return `<div class="card" onclick="openObj(${o.id})" style="cursor:pointer;"><div class="row" style="justify-content:space-between;align-items:flex-start;"><div><strong>${o.name}</strong><br><small style="color:#64748b;">Этапов: ${oStages.length}${cleanAddr ? ' · ' + cleanAddr : ''}</small>${tagsHtml}</div><span class="badge ${st}">${stNames[st]}</span></div></div>`;
   }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">Объектов не найдено</div>');
 }
 
@@ -1131,9 +1131,9 @@ function openStageWorksModal() {
       <input id="st-wsearch" placeholder="Поиск по прайсу..." oninput="renderStageWorkSheet()" style="margin:0;padding:8px;font-size:13px;width:100%;">
     </div>
     <div id="st-work-sheet" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:220px;overflow-y:auto;background:#fff;"></div>
-    <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;">
-      <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">${typeof svgBox === 'function' ? svgBox('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 14) : ''}<span>+ Своя работа (не из прайса)</span></summary>
-      <div style="margin-top:6px;">
+    <details style="margin-top:8px;border:1px dashed #93c5fd;border-radius:10px;background:#eff6ff;">
+      <summary style="list-style:none;font-size:13px;font-weight:bold;color:#2563eb;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;width:100%;box-sizing:border-box;">${typeof svgBox === 'function' ? svgBox('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 15) : ''}<span>+ Своя работа (не из прайса)</span></summary>
+      <div style="padding:0 10px 10px;">
         <input id="st-wc-name" placeholder="Наименование работы">
         <div class="row">
           <select id="st-wc-unit"><option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option><option value="выезд">выезд</option><option value="час">час</option><option value="услуга">услуга</option><option value="комплекс">комплекс</option></select>
@@ -1646,15 +1646,15 @@ function openWorkerWorkModal() {
           <h3 style="margin:0;">📋 Выполненные объёмы</h3>
           <button type="button" onclick="toggleShiftVolsOverlay(false)" class="btn-sm btn-green" style="margin:0;">✅ Готово</button>
         </div>
-          <div id="sw-piece-host">
+        <div id="sw-piece-host">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
             <select id="sw-cat-filter" onchange="renderWorkerSheet()" style="margin:0;padding:8px;font-size:12px;width:100%;min-width:0;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
             <input id="sw-search" placeholder="Поиск по прайсу..." oninput="renderWorkerSheet()" style="margin:0;padding:8px;font-size:12px;width:100%;min-width:0;">
           </div>
           <div id="sw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:42vh;overflow-y:auto;background:#fff;"></div>
-          <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;background:#f8fafc;">
-            <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">${typeof svgBox === 'function' ? svgBox('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 14) : ''}<span>+ Своя работа (не из прайса)</span></summary>
-            <div style="margin-top:6px;">
+          <details style="margin-top:8px;border:1px dashed #93c5fd;border-radius:10px;background:#eff6ff;">
+            <summary style="list-style:none;font-size:13px;font-weight:bold;color:#2563eb;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;width:100%;box-sizing:border-box;">${typeof svgBox === 'function' ? svgBox('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 15) : ''}<span>+ Своя работа (не из прайса)</span></summary>
+            <div style="padding:0 10px 10px;">
               <input id="sw-cname" placeholder="Наименование работы">
               <div class="row" style="gap:6px;">
                 <select id="sw-cunit" style="margin:0;flex:1;">${unitOpts}</select>
@@ -2180,9 +2180,9 @@ function openQuickWorkModal() {
         <input id="qw-search" placeholder="Поиск по прайсу..." oninput="renderQuickSheet()" style="margin:0;padding:8px;font-size:13px;width:100%;">
       </div>
       <div id="qw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:210px;overflow-y:auto;background:#fff;"></div>
-      <details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;">
-        <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">${typeof svgBox === 'function' ? svgBox('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 14) : ''}<span>+ Своя работа (не из прайса)</span></summary>
-        <div style="margin-top:6px;">
+      <details style="margin-top:8px;border:1px dashed #93c5fd;border-radius:10px;background:#eff6ff;">
+        <summary style="list-style:none;font-size:13px;font-weight:bold;color:#2563eb;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;width:100%;box-sizing:border-box;">${typeof svgBox === 'function' ? svgBox('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 15) : ''}<span>+ Своя работа (не из прайса)</span></summary>
+        <div style="padding:0 10px 10px;">
           <input id="qw-cname" placeholder="Наименование работы">
           <div class="row">
             <select id="qw-cunit"><option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option><option value="выезд">выезд</option><option value="час">час</option><option value="услуга">услуга</option><option value="комплекс">комплекс</option></select>
@@ -2205,6 +2205,7 @@ function openQuickWorkModal() {
   renderQuickSheet();
   renderQwShiftCal();
 }
+
 function onQuickWorkEmpChange() {}
 
 function onQuickWorkObjChange() {
@@ -3225,7 +3226,7 @@ function openOhCatsModal(returnSelId = '') {
       <button type="button" onclick="addOhCatFromModal('${returnSelId}')" class="btn-sm btn-green" style="width:auto;padding:10px 14px;margin:0;">+</button>
     </div>
     <div style="max-height:42vh;overflow-y:auto;margin-bottom:8px;">${rows}</div>
-    <button type="button" onclick="${returnSelId ? '()' : 'closeModal()'}" class="btn-dark">Готово</button>`);
+    <button type="button" onclick="closeModal()" class="btn-dark">Готово</button>`);
 }
 
 function addOhCatFromModal(returnSelId) {
@@ -3235,7 +3236,6 @@ function addOhCatFromModal(returnSelId) {
   try { custom = JSON.parse(localStorage.getItem('portal_custom_oh_cats') || '[]'); } catch (e) {}
   if (!custom.includes(clean)) { custom.push(clean); localStorage.setItem('portal_custom_oh_cats', JSON.stringify(custom)); }
   openOhCatsModal(returnSelId);
-  s();
 }
 
 async function renameOhCat(idx, returnSelId) {

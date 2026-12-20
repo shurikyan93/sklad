@@ -120,23 +120,59 @@ function isDemoMode() {
   return localStorage.getItem('portal_demo_mode') === '1';
 }
 
-function getDemoDb() {
+function getDemoDb(emptyStart = false) {
   try {
     const raw = localStorage.getItem('portal_demo_db');
     if (raw) return JSON.parse(raw);
   } catch (e) {}
-  const initDb = {
+
+  const today = new Date().toISOString().slice(0, 10);
+  const initDb = emptyStart ? {
     employees: [{ id: 1, name: 'Руководитель (Тест)', role: 'admin', job_title: 'Руководитель', pin: '0000', salary_type: 'month', base_salary: 0 }],
     objects: [{ id: 1, name: 'Системный склад', address: '{"tools":true,"salary":true,"price":true,"overhead":true,"reports":true,"kpi":true,"receipts":true}' }],
-    work_types: [],
-    object_stages: [],
-    stage_items: [],
-    stage_payments: [],
-    work_logs: [],
+    work_types: [], object_stages: [], stage_items: [], stage_payments: [],
+    work_logs: [], salary_payments: [], overhead_expenses: [],
+    tools: [], consumables: [], logs: [], object_docs: []
+  } : {
+    employees: [
+      { id: 1, name: 'Руководитель (Тест)', role: 'admin', job_title: 'Руководитель', pin: '0000', salary_type: 'month', base_salary: 0 },
+      { id: 2, name: 'Алексей Смирнов', role: 'worker', job_title: 'Монтажник', pin: '1111', salary_type: 'day', base_salary: 4500 },
+      { id: 3, name: 'Дмитрий Волков', role: 'foreman', job_title: 'Прораб', pin: '2222', salary_type: 'month', base_salary: 80000 }
+    ],
+    objects: [
+      { id: 1, name: 'Системный склад', address: '{"tools":true,"salary":true,"price":true,"overhead":true,"reports":true,"kpi":true,"receipts":true}' },
+      { id: 2, name: 'ЖК Морской Квартал (Пример)', address: 'ул. Приморская, 14, кв. 42' }
+    ],
+    work_types: [
+      { id: 1, category: 'Монтаж', name: 'Прокладка кабеля ВВГнг 3х2.5', unit: 'м', rate: 60, client_rate: 120 },
+      { id: 2, category: 'Монтаж', name: 'Установка и расключение подрозетника', unit: 'шт', rate: 150, client_rate: 300 },
+      { id: 3, category: 'Щитовое оборудование', name: 'Сборка и монтаж щита на 24 модуля', unit: 'шт', rate: 3500, client_rate: 7000 }
+    ],
+    object_stages: [
+      { id: 1, object_id: 2, name: 'Этап 1: Черновой электромонтаж', status: 'work', created_at: today + 'T10:00:00' }
+    ],
+    stage_items: [
+      { id: 1, stage_id: 1, estimate_type: 'fact', item_kind: 'work', name: 'Прокладка кабеля ВВГнг 3х2.5', unit: 'м', qty: 180, cost_price: 60, client_price: 120, created_at: today + 'T11:00:00' },
+      { id: 2, stage_id: 1, estimate_type: 'fact', item_kind: 'work', name: 'Установка и расключение подрозетника', unit: 'шт', qty: 24, cost_price: 150, client_price: 300, created_at: today + 'T11:05:00' },
+      { id: 3, stage_id: 1, estimate_type: 'fact', item_kind: 'mat', name: 'Кабель ВВГнг-LS 3х2.5 (ГОСТ)', unit: 'м', qty: 200, cost_price: 95, client_price: 115, created_at: today + 'T11:10:00' }
+    ],
+    stage_payments: [
+      { id: 1, object_id: 2, stage_id: 1, amount: 30000, pay_date: today, comment: 'Аванс на материалы и старт работ', created_at: today + 'T12:00:00' }
+    ],
+    work_logs: [
+      { id: 1, employee_id: 2, object_id: 2, stage_id: 1, work_name: 'Смена (оклад за день)', unit: 'смена', qty: 1, rate: 4500, total: 4500, status: 'approved', comment: 'Даты: ' + today, created_at: today + 'T18:00:00' }
+    ],
     salary_payments: [],
-    overhead_expenses: [],
-    tools: [],
-    consumables: [],
+    overhead_expenses: [
+      { id: 1, category: 'ГСМ и транспорт', amount: 2500, expense_date: today, comment: 'Доставка материала на объект', created_at: today + 'T13:00:00' }
+    ],
+    tools: [
+      { id: 1, inv_number: '001', name: 'Перфоратор Bosch GBH 2-26', status: 'work', object_id: 2, holder_id: 2, price: 18500, purchase_date: today }
+    ],
+    consumables: [
+      { id: 1, name: 'Кабель ВВГнг-LS 3х2.5 (бухта)', unit: 'м', qty: 300, price: 95 },
+      { id: 2, name: 'Автомат 1П 16А ABB', unit: 'шт', qty: 20, price: 380 }
+    ],
     logs: [],
     object_docs: []
   };
@@ -150,18 +186,20 @@ function saveDemoDb(db) {
 
 async function startDemoMode() {
   localStorage.setItem('portal_demo_mode', '1');
-  localStorage.removeItem('portal_demo_db');
-  const db = getDemoDb();
+  const db = getDemoDb(false);
   saveSession(db.employees[0]);
   await refresh();
   openHub();
   document.getElementById('login-screen')?.classList.add('hidden');
 }
 
-async function resetDemoMode() {
-  if (!confirm('Очистить все тестовые данные в Демо-режиме и начать с чистого листа?')) return;
+async function resetDemoMode(emptyStart = true) {
+  const msg = emptyStart
+    ? 'Очистить все примеры и начать с абсолютно чистого листа?'
+    : 'Загрузить стартовый пример с готовым объектом и сметой?';
+  if (!confirm(msg)) return;
   localStorage.removeItem('portal_demo_db');
-  const db = getDemoDb();
+  const db = getDemoDb(emptyStart);
   saveSession(db.employees[0]);
   await refresh();
   openHub();
@@ -575,12 +613,16 @@ if (isDemoMode()) {
     demoBar.id = 'hub-demo-banner';
     hubHdrCard.parentNode.insertBefore(demoBar, hubHdrCard.nextSibling);
   }
-  if (demoBar) {
-    demoBar.innerHTML = `<div class="card" style="background:#fef3c7;border:1px solid #fcd34d;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <div style="font-size:12px;color:#92400e;"><strong>🧪 Демо-режим</strong> · данные хранятся только на этом устройстве</div>
-      <button type="button" onclick="resetDemoMode()" class="btn-sm btn-red" style="width:auto;margin:0;padding:5px 10px;white-space:nowrap;">Сбросить</button>
-    </div>`;
-  }
+        if (demoBar) {
+        demoBar.innerHTML = `<div class="card" style="background:#fef3c7;border:1px solid #fcd34d;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <div style="font-size:12px;color:#92400e;"><strong>🧪 Демо-режим</strong> · данные на устройстве</div>
+          <div class="row" style="gap:4px;">
+            <button type="button" onclick="resetDemoMode(true)" class="btn-sm btn-red" style="width:auto;margin:0;padding:5px 9px;">С нуля</button>
+            <button type="button" onclick="resetDemoMode(false)" class="btn-sm btn-amber" style="width:auto;margin:0;padding:5px 9px;">Пример</button>
+          </div>
+        </div>`;
+      }
+
 } else if (demoBar) demoBar.remove();
   if (hubHdrCard) {
     const topRow = hubHdrCard.querySelector('.row');

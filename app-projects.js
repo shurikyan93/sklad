@@ -618,7 +618,7 @@ function exportStagePDF(type) {
     const sum = Number(it.qty || 0) * Number(it.client_price || 0);
     return `<tr><td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${idx + 1}</td><td style="border:1px solid #94a3b8;padding:5px;">${it.name}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;">${Number(it.qty)}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${it.unit || 'шт'}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;">${Number(it.client_price || 0).toLocaleString('ru-RU')}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;"><strong>${sum.toLocaleString('ru-RU')}</strong></td></tr>`;
   }).join('');
-    const wSum = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+  const wSum = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const mSum = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const totalsSummaryHtml = `<div style="margin-top:12px;padding:10px 12px;background:#f8fafc;border:1px solid #94a3b8;font-size:13px;line-height:1.6;page-break-inside:avoid;break-inside:avoid;">
     <div style="display:flex;justify-content:space-between;"><span>Итого по работам:</span><strong>${wSum.toLocaleString('ru-RU')} ₽</strong></div>
@@ -626,7 +626,6 @@ function exportStagePDF(type) {
     <div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid #cbd5e1;font-size:15px;"><strong>ОБЩИЙ ИТОГ:</strong><strong>${(wSum + mSum).toLocaleString('ru-RU')} ₽</strong></div>
   </div>`;
   const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">${companyHdr}<h2 style="margin:0 0 6px;font-size:17px;">${title}</h2><p style="font-size:12px;color:#334155;margin:0 0 12px;">Объект: <strong>${objName}</strong>${objAddr ? ` (${objAddr})` : ''} · Этап: <strong>${s.name}</strong> · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>${works.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">1. Работы</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(works)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по работам: <strong>${wSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}${mats.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">2. Материалы и комплектующие</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(mats)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по материалам: <strong>${mSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}${totalsSummaryHtml}</div>`;
-  argin:0 0 10px;">Итого по материалам: <strong>${mSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}<div style="margin-top:12px;padding:10px;background:#f8fafc;border:1px solid #94a3b8;text-align:right;font-size:15px;">Итого по смете: <strong>${(wSum + mSum).toLocaleString('ru-RU')} ₽</strong></div></div>`;
   const cleanName = `${prefix}_${objName}_${s.name}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
   html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).save();
 }

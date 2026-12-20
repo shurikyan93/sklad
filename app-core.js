@@ -820,8 +820,28 @@ function openHelpModal(topic) {
     <button type="button" onclick="closeModal()" class="btn-dark">Понятно</button>`);
 }
 
+function goBackStep() {
+  const modal = document.getElementById('modal');
+  if (modal && !modal.classList.contains('hidden')) {
+    closeModal();
+    return true;
+  }
+  if (!activeMod) return false;
+  if (activeMod === 'projects') {
+    if (typeof curStageId !== 'undefined' && curStageId) {
+      openObj(curObjId);
+      return true;
+    }
+    if (typeof curObjId !== 'undefined' && curObjId) {
+      backToObjList();
+      return true;
+    }
+  }
+  openHub();
+  return true;
+}
+
 function makeHdr(title, sub) {
-  const homeSvg = svgBox(UI_SVG_PATHS['🏠'], 15);
   const topic = activeMod || 'hub';
   return `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
     <div style="min-width:0;flex:1;">
@@ -830,13 +850,14 @@ function makeHdr(title, sub) {
     </div>
     <div class="row" style="gap:6px;flex-shrink:0;">
       <button type="button" onclick="openHelpModal('${topic}')" class="hdr-btn" style="padding:7px 10px;font-weight:700;" title="Справка по разделу">?</button>
-      <button type="button" onclick="openHub()" class="hdr-btn" style="display:inline-flex;align-items:center;gap:6px;">${homeSvg} <span>Меню</span></button>
+      <button type="button" onclick="goBackStep()" class="hdr-btn" style="display:inline-flex;align-items:center;gap:5px;font-weight:600;">← Назад</button>
     </div>
   </div>`;
 }
 
 function openModule(mod) {
   activeMod = mod;
+  try { history.pushState({ portalNav: mod }, ''); } catch (e) {}
   document.getElementById('hub-screen').classList.add('hidden');
   document.querySelectorAll('[id^="mod-"], nav').forEach(el => el.classList.add('hidden'));
   document.getElementById('mod-' + mod).classList.remove('hidden');
@@ -847,6 +868,70 @@ function openModule(mod) {
   else if (mod === 'reports') { document.getElementById('r-hdr').innerHTML = makeHdr('📊 Отчёты'); if (typeof initReports === 'function') initReports(); }
   else if (mod === 'references') { document.getElementById('ref-hdr').innerHTML = makeHdr('📚 Справочники'); document.getElementById('nav-references')?.classList.remove('hidden'); document.getElementById('nav-salary')?.classList.add('hidden'); showRefTab('emps'); }
 }
+
+if (typeof window !== 'undefined' && !window._portalGesturesInstalled) {
+  window._portalGesturesInstalled = true;
+  try { history.replaceState({ portalRoot: true }, ''); } catch (e) {}
+  window.addEventListener('popstate', () => {
+    if (goBackStep()) {
+      try { history.pushState({ portalNav: activeMod || 'hub' }, ''); } catch (e) {}
+    }
+  });
+
+  let sx = 0, sy = 0;
+  document.addEventListener('touchstart', e => {
+    if (!e.touches || e.touches.length !== 1) return;
+    sx = e.touches[0].clientX;
+    sy = e.touches[0].clientY;
+  }, { passive: true });
+
+  document.addEventListener('touchend', e => {
+    if (!sx || !e.changedTouches || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    sx = 0; sy = 0;
+    if (Math.abs(dx) < 85 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+    if (e.target && e.target.closest('input, textarea, select, [style*="overflow-x"]')) return;
+
+    // Свайп справа налево (dx < 0) — шаг назад (или следующая вкладка в нижнем меню)
+    if (dx < 0) {
+      if (activeMod === 'tools' && typeof curToolTab !== 'undefined') {
+        const order = ['tools', 'cons', 'logs'];
+        const idx = order.indexOf(curToolTab);
+        if (idx >= 0 && idx < order.length - 1) return showToolTab(order[idx + 1]);
+      }
+      if (activeMod === 'salary' && typeof curSalTab !== 'undefined') {
+        const hasRec = typeof getFeatures === 'function' && !!getFeatures().receipts;
+        const order = hasRec ? ['journal', 'pays', 'receipts'] : ['journal', 'pays'];
+        const idx = order.indexOf(curSalTab);
+        if (idx >= 0 && idx < order.length - 1) return showSalTab(order[idx + 1]);
+      }
+      if (activeMod === 'references') {
+        const isEmps = !document.getElementById('ref-sec-emps')?.classList.contains('hidden');
+        if (isEmps) return showRefTab('price');
+      }
+      goBackStep();
+    } else if (dx > 0) {
+      if (activeMod === 'tools' && typeof curToolTab !== 'undefined') {
+        const order = ['tools', 'cons', 'logs'];
+        const idx = order.indexOf(curToolTab);
+        if (idx > 0) return showToolTab(order[idx - 1]);
+      }
+      if (activeMod === 'salary' && typeof curSalTab !== 'undefined') {
+        const hasRec = typeof getFeatures === 'function' && !!getFeatures().receipts;
+        const order = hasRec ? ['journal', 'pays', 'receipts'] : ['journal', 'pays'];
+        const idx = order.indexOf(curSalTab);
+        if (idx > 0) return showSalTab(order[idx - 1]);
+      }
+      if (activeMod === 'references') {
+        const isPrice = !document.getElementById('ref-sec-price')?.classList.contains('hidden');
+        if (isPrice) return showRefTab('emps');
+      }
+      goBackStep();
+    }
+  }, { passive: true });
+}
+
 function renderActiveView() {
   if (!user || !activeMod) return;
   if (activeMod === 'tools' && typeof renderToolsMod === 'function') renderToolsMod();

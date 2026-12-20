@@ -594,10 +594,10 @@ function openStage(sid) {
   document.getElementById('p-view-stages').classList.add('hidden');
   document.getElementById('p-view-stage-detail').classList.remove('hidden');
   document.getElementById('fab-add-obj')?.classList.add('hidden');
-  renderStageDetail();
+  ();
 }
 
-function setEstTab(t) { if (user.role === 'worker') t = 'fact'; curEstType = t; renderStageDetail(); }
+function setEstTab(t) { if (user.role === 'worker') t = 'fact'; curEstType = t; (); }
 
 function exportStagePDF(type) {
   if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');
@@ -1214,7 +1214,8 @@ function renderStageDetail() {
   const s = stages.find(x => Number(x.id) === Number(curStageId)), o = objs.find(x => Number(x.id) === Number(curObjId));
   if (!s || !o) return backToObjList();
   const isWorker = user.role === 'worker', isAdmin = user.role === 'admin';
-  if (isWorker) curEstType = 'fact';
+  const hasPrelimMode = typeof getFeatures === 'function' ? !!getFeatures().prelim : true;
+  if (isWorker || !hasPrelimMode) curEstType = 'fact';
   const isPrelim = curEstType === 'prelim';
 
   const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === curEstType);
@@ -1272,11 +1273,13 @@ function renderStageDetail() {
           <button type="button" onclick="copyPrelimToFact(${s.id})" class="btn-sm btn-green" style="margin:0;width:auto;padding:6px 10px;white-space:nowrap;">➡️ Перенести из КП</button>
         </div>`
       : '';
-  const modeSwitcher = !isWorker ? `
+    const tabsHtml = hasPrelimMode ? `
     <div style="background:#e2e8f0;padding:4px;border-radius:12px;display:flex;gap:4px;margin-bottom:8px;">
       <button onclick="setEstTab('fact')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;background:${!isPrelim ? '#059669' : 'transparent'};color:${!isPrelim ? '#fff' : '#475569'};">📑 Отчёт (факт)</button>
       <button onclick="setEstTab('prelim')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;background:${isPrelim ? '#2563eb' : 'transparent'};color:${isPrelim ? '#fff' : '#475569'};">📋 КП (предвар.)</button>
-    </div>
+    </div>` : '';
+  const modeSwitcher = !isWorker ? `
+    ${tabsHtml}
     ${transferBanner}
     <div style="margin-bottom:8px;">${!isPrelim ? `<button onclick="exportStagePDF('fact')" class="btn-sm btn-purple" style="width:100%;">📄 Отчёт в PDF</button>` : `<button onclick="exportStagePDF('prelim')" class="btn-sm btn-amber" style="width:100%;">📄 КП в PDF</button>`}</div>
     <div style="font-size:13px;background:#f8fafc;padding:8px;border-radius:10px;">

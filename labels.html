@@ -162,40 +162,55 @@
       width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: 0.45;
     }
 
-    /* ЛИСТ ПЕЧАТИ А4 (ТИПОГРАФСКАЯ ПОЛОСА БЕЗ ПУНКТИРА ВНУТРИ) */
+       /* ЛИСТ ПЕЧАТИ А4 (ЗАВОДСКОЙ СТАНДАРТ С КАПСУЛАМИ И УГОЛКАМИ РЕЗА) */
     #print-sheet { display: none; }
-    @page { size: A4 portrait; margin: 0; }
+    @page { size: A4 landscape; margin: 0; }
     @media print {
       body { background: #fff; padding: 0; margin: 0; }
       .topbar, .workspace, .modal-bg { display: none !important; }
-      #print-sheet { display: block !important; width: 210mm; padding: 10mm; }
-      .p-rail-block { page-break-inside: avoid; break-inside: avoid; margin-bottom: 4.5mm; }
-      .p-rail-title { font-size: 8.5pt; font-weight: 700; color: #475569; margin: 0 0 1.5mm; letter-spacing: .2px; }
+      #print-sheet { display: block !important; width: 297mm; padding: 10mm 12mm; }
+      .p-rail-row-wrap {
+        display: flex; align-items: center; gap: 4mm;
+        page-break-inside: avoid; break-inside: avoid; margin-bottom: 5.5mm;
+      }
+      .p-rail-num {
+        font-size: 11pt; font-weight: 700; color: #334155; width: 6mm; text-align: center; flex-shrink: 0;
+      }
       .p-rail-strip {
         display: inline-flex; flex-wrap: nowrap; align-items: stretch;
-        border: 0.35mm solid #334155; border-radius: 1.8mm; overflow: hidden;
-        background: #fff;
+        position: relative; background: #fff;
       }
+      /* 4 типографских уголка реза по углам всей рейки */
+      .p-crop {
+        position: absolute; width: 2.2mm; height: 2.2mm; pointer-events: none;
+        border-color: #475569; border-style: solid; border-width: 0;
+      }
+      .p-crop.tl { top: -0.6mm; left: -0.6mm; border-top-width: 0.35mm; border-left-width: 0.35mm; }
+      .p-crop.tr { top: -0.6mm; right: -0.6mm; border-top-width: 0.35mm; border-right-width: 0.35mm; }
+      .p-crop.bl { bottom: -0.6mm; left: -0.6mm; border-bottom-width: 0.35mm; border-left-width: 0.35mm; }
+      .p-crop.br { bottom: -0.6mm; right: -0.6mm; border-bottom-width: 0.35mm; border-right-width: 0.35mm; }
+
       .p-lbl {
-        display: grid; grid-template-rows: 3.6mm 4.6mm 1fr; align-items: center; justify-items: center;
+        display: grid; grid-template-rows: 3.8mm 5.2mm 1fr; align-items: center; justify-items: center;
         text-align: center; overflow: hidden; position: relative;
-        background: #fff; color: #0f172a; flex-shrink: 0;
+        background: transparent; color: #0f172a; flex-shrink: 0;
       }
       .p-lbl-bar {
-        height: 3.6mm; width: 100%; display: flex; align-items: center; justify-content: center;
-        font-size: 6.2pt; font-weight: 800; color: #fff; line-height: 1;
+        height: 3.6mm; width: calc(100% - 1.4mm); border-radius: 1mm;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 6.5pt; font-weight: 700; color: #fff; line-height: 1;
       }
-      .p-lbl.bw .p-lbl-bar { background: #f1f5f9 !important; color: #000; border-bottom: 0.25mm solid #334155; }
-      .p-lbl.solid { color: #fff; }
-      .p-lbl.solid .p-lbl-bar { background: rgba(0,0,0,.22) !important; color: #fff; }
-      .p-lbl-ico-wrap { display: flex; align-items: center; justify-content: center; width: 100%; height: 4.6mm; padding-top: 0.4mm; }
-      .p-lbl-ico { width: 4.1mm; height: 4.1mm; display: block; }
+      .p-lbl.bw .p-lbl-bar { background: #f1f5f9 !important; color: #000; border: 0.3mm solid #334155; }
+      .p-lbl.solid { color: #0f172a; }
+      .p-lbl.solid .p-lbl-bar { opacity: 1; }
+      .p-lbl-ico-wrap { display: flex; align-items: center; justify-content: center; width: 100%; height: 5.2mm; padding-top: 0.6mm; }
+      .p-lbl-ico { width: 4.4mm; height: 4.4mm; display: block; color: #0f172a; }
       .p-lbl-txt {
-        display: flex; flex-direction: column; align-items: center; justify-content: center;
-        width: 100%; padding: 0 0.8mm 0.4mm; line-height: 1.04; overflow: hidden;
+        display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+        width: 100%; padding: 0.3mm 0.8mm 0.4mm; line-height: 1.06; overflow: hidden;
       }
-      .p-lbl-t1 { font-size: 7pt; font-weight: 700; word-break: normal; overflow-wrap: break-word; }
-      .p-lbl-t2 { font-size: 5.8pt; opacity: .88; margin-top: 0.2mm; word-break: normal; overflow-wrap: break-word; }
+      .p-lbl-t1 { font-size: 7.2pt; font-weight: 600; word-break: normal; overflow-wrap: break-word; }
+      .p-lbl-t2 { font-size: 6.2pt; color: #334155; margin-top: 0.2mm; word-break: normal; overflow-wrap: break-word; }
       .p-footer { margin-top: 8mm; padding-top: 2mm; border-top: 0.25mm solid #cbd5e1; font-size: 8pt; color: #475569; display: flex; justify-content: space-between; }
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     }
@@ -729,16 +744,15 @@
     `);
   }
 
-  function printSheet() {
+    function printSheet() {
     let globalNum = 0;
     let html = rails.map((r, rIdx) => {
       const lbls = r.items.map(it => {
         globalNum++;
         const numTxt = cfg.num === 'num' ? globalNum : (cfg.num === 'qf' ? 'QF' + globalNum : '');
         const ico = ICONS[it.icon] ? `<svg class="p-lbl-ico" viewBox="0 0 24 24">${ICONS[it.icon]}</svg>` : '';
-        const bg = cfg.style === 'solid' ? `background:${it.color};` : '';
         const barStyle = `background:${it.color};${cfg.num === 'none' && cfg.style === 'bw' ? 'display:none;' : ''}`;
-        return `<div class="p-lbl ${cfg.style}" style="width:${Number(it.mods || 1) * cfg.step}mm;height:${cfg.height}mm;${bg}">
+        return `<div class="p-lbl ${cfg.style}" style="width:${Number(it.mods || 1) * cfg.step}mm;height:${cfg.height}mm;">
           <div class="p-lbl-bar" style="${barStyle}">${numTxt}</div>
           <div class="p-lbl-ico-wrap">${ico}</div>
           <div class="p-lbl-txt">
@@ -747,7 +761,14 @@
           </div>
         </div>`;
       }).join('');
-      return `<div class="p-rail-block"><div class="p-rail-title">Рейка №${rIdx + 1}</div><div class="p-rail-strip">${lbls}</div></div>`;
+      return `<div class="p-rail-row-wrap">
+        <div class="p-rail-num">${rIdx + 1}</div>
+        <div class="p-rail-strip">
+          <span class="p-crop tl"></span><span class="p-crop tr"></span>
+          <span class="p-crop bl"></span><span class="p-crop br"></span>
+          ${lbls}
+        </div>
+      </div>`;
     }).join('');
 
     if (cfg.master && cfg.master.trim()) {

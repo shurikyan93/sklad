@@ -404,7 +404,7 @@
       const totalMods = r.items.reduce((s, x) => s + Number(x.mods || 1), 0);
       const itemsHtml = r.items.map((it, iIdx) => {
         globalNum++;
-        const numTxt = cfg.num === 'num' ? globalNum : (cfg.num === 'qf' ? 'QF' + globalNum : '');
+        const numTxt = (it.barTxt && it.barTxt.trim()) ? it.barTxt.trim() : (cfg.num === 'num' ? globalNum : (cfg.num === 'qf' ? 'QF' + globalNum : ''));
         const wPx = Math.max(64, Number(it.mods || 1) * 64);
         const ico = ICONS[it.icon] ? `<svg class="din-item-ico" viewBox="0 0 24 24">${ICONS[it.icon]}</svg>` : '<div></div>';
         const bg = cfg.style === 'solid' ? `background:${it.color};` : '';
@@ -614,13 +614,15 @@
     const curIconName = ICON_NAMES[it.icon] || 'Без значка';
 
     openModal(`
-      <h3><span>✏️ Настройка наклейки</span><button class="btn-light" style="padding:4px 8px;" onclick="closeModal()">✕</button></h3>
+            <h3><span>✏️ Настройка наклейки</span><button class="btn-light" style="padding:4px 8px;" onclick="closeModal()">✕</button></h3>
       <div class="big-preview" style="width:${wCard}px;${cardBg}">
-        <div class="big-preview-bar" style="${barBg}"></div>
+        <div class="big-preview-bar" style="${barBg}height:24px;padding:0 4px;">
+          <input value="${String(it.barTxt || '').replace(/"/g, '&quot;')}" placeholder="Номер или текст в полосе" onclick="this.select()" oninput="rails[${rIdx}].items[${iIdx}].barTxt=this.value;renderWorkspace()" style="width:100%;background:transparent;border:none;color:${cfg.style==='bw'?'#000':'#fff'};text-align:center;font-size:11px;font-weight:700;outline:none;padding:0;">
+        </div>
         <div class="big-preview-body">
           ${icoSvg}
           <input class="big-inp t1" value="${it.t1.replace(/"/g, '&quot;')}" placeholder="Верхняя строка" onclick="this.select()" oninput="rails[${rIdx}].items[${iIdx}].t1=this.value;renderWorkspace()">
-          <input class="big-inp t2" value="${it.t2.replace(/"/g, '&quot;')}" placeholder="Нижняя строка" onclick="this.select()" oninput="rails[${rIdx}].items[${iIdx}].t2=this.value;renderWorkspace()">
+          <input class="big-inp t2" value="${it.t2.replace(/"/g, '&quot;')}" placeholder="Нижняя строка" onclick="rails[${rIdx}].items[${iIdx}].t2=this.value;renderWorkspace()">
           <div class="chip-row" style="width:100%;">
             ${['ВВОД','УЗО','Розетки','Свет','Варочная','Тёплый пол','Кондиц.','Котёл','Стиралка','Сушилка','ПММ','Холод.'].map(w => `<button type="button" class="chip-btn" onclick="rails[${rIdx}].items[${iIdx}].t1='${w}';renderWorkspace();openEditItemModal(${rIdx},${iIdx})">${w}</button>`).join('')}
           </div>
@@ -749,7 +751,7 @@
     let html = rails.map((r, rIdx) => {
       const lbls = r.items.map(it => {
         globalNum++;
-        const numTxt = cfg.num === 'num' ? globalNum : (cfg.num === 'qf' ? 'QF' + globalNum : '');
+        const numTxt = (it.barTxt && it.barTxt.trim()) ? it.barTxt.trim() : (cfg.num === 'num' ? globalNum : (cfg.num === 'qf' ? 'QF' + globalNum : ''));
         const ico = ICONS[it.icon] ? `<svg class="p-lbl-ico" viewBox="0 0 24 24">${ICONS[it.icon]}</svg>` : '';
         const barStyle = `background:${it.color};${cfg.num === 'none' && cfg.style === 'bw' ? 'display:none;' : ''}`;
         return `<div class="p-lbl ${cfg.style}" style="width:${Number(it.mods || 1) * cfg.step}mm;height:${cfg.height}mm;">

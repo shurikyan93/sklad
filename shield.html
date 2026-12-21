@@ -793,7 +793,7 @@ function renderSpecTable() {
   const rowCap = Number(document.getElementById('sh-row-mods').value);
   const totalMods = modules.reduce((s, m) => s + m.mods, 0);
   const rowsCount = Math.max(1, Math.ceil(totalMods / rowCap));
-  const stdSizes =;
+  const stdSizes = [12, 18, 24, 36, 48, 54, 72];
   const boxSize = stdSizes.find(s => s >= Math.max(totalMods + 2, rowsCount * rowCap)) || (rowsCount * rowCap);
 
   document.getElementById('vis-title').textContent = document.getElementById('sh-title').value || 'Компоновка щита';

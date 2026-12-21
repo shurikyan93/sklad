@@ -1376,28 +1376,63 @@ function downloadPriceTemplate() {
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Прайс'); XLSX.writeFile(wb, 'Шаблон_прайс_листа.xlsx');
 }
 
-async function importPriceExcel(input) {
-  const file = input.files.item(0);
+async function importPriceExcel(inp) {
+  const file = inp.files?.[0];
   if (!file || typeof XLSX === 'undefined') return;
-  const wb = XLSX.read(await file.arrayBuffer());
-  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames.at(0)], { header: 1 }).slice(1);
-  const cats = getWorkCategories();
-  for (const r of rows) {
-    if (!r || !r.at(1)) continue;
-    const cat = String(r.at(0) || 'Общие работы').trim() || 'Общие работы';
-    if (!cats.includes(cat)) cats.push(cat);
-    const rate = Number(r.at(3)) || 0;
-    const client_rate = Number(r.at(4)) || 0;
-    const payload = { category: cat, name: String(r.at(1)).trim(), unit: String(r.at(2) || 'шт').trim(), rate, client_rate };
-    try {
-      await api('work_types', 'POST', payload);
-    } catch (e) {
-      delete payload.category;
-      await api('work_types', 'POST', payload);
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+    if (!rows.length) return alert('Файл пустой');
+
+    let colCat = -1, colName = -1, colUnit = -1, colRate = -1, colClient = -1, startRow = 0;
+    for (let r = 0; r < Math.min(rows.length, 6); r++) {
+      const cells = (rows[r] || []).map(c => String(c || '').trim().toLowerCase());
+      const nameIdx = cells.findIndex(c => c.includes('наимен') || c.includes('назван') || c.includes('работа') || c === 'позиция');
+      if (nameIdx !== -1) {
+        startRow = r + 1;
+        colName = nameIdx;
+        colCat = cells.findIndex(c => c.includes('катег') || c.includes('раздел') || c.includes('группа'));
+        colUnit = cells.findIndex(c => c.includes('ед') || c === 'изм');
+        colRate = cells.findIndex(c => c.includes('зп') || c.includes('мастер') || c.includes('себест') || c.includes('исполн'));
+        colClient = cells.findIndex(c => c.includes('клиент') || c.includes('заказч') || c.includes('цена') || c.includes('стоим') || c.includes('расцен'));
+        if (colRate === -1 && colClient !== -1) colRate = colClient;
+        break;
+      }
     }
+
+    if (colName === -1) {
+      const sample = (rows[0] || []).map(c => String(c || '').trim());
+      if (sample.length >= 4) { colCat = 0; colName = 1; colUnit = 2; colRate = 3; colClient = sample.length >= 5 ? 4 : 3; }
+      else { colName = 0; colUnit = 1; colRate = 2; colClient = sample.length >= 4 ? 3 : 2; }
+    }
+
+    const toAdd = [];
+    let lastCat = 'Общие работы';
+    for (let i = startRow; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || !r.length) continue;
+      const rawCat = colCat >= 0 ? String(r[colCat] || '').trim() : '';
+      const name = String(r[colName] || '').trim();
+      const unit = colUnit >= 0 ? String(r[colUnit] || 'шт').trim() || 'шт' : 'шт';
+      const parseNum = v => Number(String(v || '0').replace(/\s+/g, '').replace(',', '.').replace(/[^\d.]/g, '')) || 0;
+      const rate = colRate >= 0 ? parseNum(r[colRate]) : 0;
+      const clientRate = colClient >= 0 ? parseNum(r[colClient]) : rate;
+
+      if (!name && rawCat && !rate && !clientRate) { lastCat = rawCat; continue; }
+      if (!name || name.toLowerCase().includes('итого')) continue;
+      if (rawCat) lastCat = rawCat;
+      toAdd.push({ category: lastCat, name, unit, rate, client_rate: clientRate });
+    }
+
+    if (!toAdd.length) return alert('Не удалось распознать позиции в файле Excel');
+    await api('work_types', 'POST', toAdd);
+    closeModal();
+    await refresh();
+    alert(`✅ Успешно загружено позиций из Excel: ${toAdd.length}`);
+  } catch (e) {
+    alert('Ошибка чтения Excel: ' + e.message);
   }
-  saveWorkCategories(cats);
-  input.value = ''; alert('Прайс-лист загружен!'); await refresh();
 }
 
 async function initLoginScreen() {

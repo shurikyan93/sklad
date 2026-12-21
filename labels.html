@@ -392,6 +392,11 @@
     const isOv = ws.classList.toggle('overview');
     if (btn) btn.style.background = isOv ? '#2563eb' : '#334155';
   }
+  function fmtLblTxt(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/\s*\/\s*|\n/g, '<br>');
+  }
 
   function renderWorkspace() {
     saveState();
@@ -427,8 +432,8 @@
           <div class="din-item-body">
             ${ico}
             <div class="din-item-txt">
-              <div class="din-item-t1">${it.t1 || '—'}</div>
-              ${it.t2 ? `<div class="din-item-t2">${it.t2}</div>` : ''}
+              <div class="din-item-t1">${fmtLblTxt(it.t1) || '—'}</div>
+              ${it.t2 ? `<div class="din-item-t2">${fmtLblTxt(it.t2)}</div>` : ''}
             </div>
           </div>
           ${ticksHtml}
@@ -602,7 +607,7 @@
   }
   function closeModal() { document.getElementById('modal').classList.add('hidden'); }
 
-  function openEditItemModal(rIdx, iIdx) {
+    function openEditItemModal(rIdx, iIdx) {
     const it = rails[rIdx]?.items[iIdx];
     if (!it) return;
     const wCard = Math.min(280, Math.max(130, Number(it.mods || 1) * 65));
@@ -614,15 +619,21 @@
     const curIconName = ICON_NAMES[it.icon] || 'Без значка';
 
     openModal(`
-            <h3><span>✏️ Настройка наклейки</span><button class="btn-light" style="padding:4px 8px;" onclick="closeModal()">✕</button></h3>
+      <h3><span>✏️ Настройка наклейки</span><button class="btn-light" style="padding:4px 8px;" onclick="closeModal()">✕</button></h3>
       <div class="big-preview" style="width:${wCard}px;${cardBg}">
         <div class="big-preview-bar" style="${barBg}height:24px;padding:0 4px;">
           <input value="${String(it.barTxt || '').replace(/"/g, '&quot;')}" placeholder="Номер или текст в полосе" onclick="this.select()" oninput="rails[${rIdx}].items[${iIdx}].barTxt=this.value;renderWorkspace()" style="width:100%;background:transparent;border:none;color:${cfg.style==='bw'?'#000':'#fff'};text-align:center;font-size:11px;font-weight:700;outline:none;padding:0;">
         </div>
         <div class="big-preview-body">
           ${icoSvg}
-          <input class="big-inp t1" value="${it.t1.replace(/"/g, '&quot;')}" placeholder="Верхняя строка" onclick="this.select()" oninput="rails[${rIdx}].items[${iIdx}].t1=this.value;renderWorkspace()">
-          <input class="big-inp t2" value="${it.t2.replace(/"/g, '&quot;')}" placeholder="Нижняя строка" onclick="rails[${rIdx}].items[${iIdx}].t2=this.value;renderWorkspace()">
+          <div style="display:flex;gap:4px;width:100%;">
+            <input id="inp-lbl-t1" class="big-inp t1" value="${it.t1.replace(/"/g, '&quot;')}" placeholder="Верхняя строка ( / — перенос)" onclick="this.select()" oninput="rails[${rIdx}].items[${iIdx}].t1=this.value;renderWorkspace()" style="flex:1;">
+            <button type="button" class="btn-light" style="padding:0 9px;font-size:13px;" title="Вставить перенос строки" onclick="const el=document.getElementById('inp-lbl-t1');const p=el.selectionStart??el.value.length;el.value=el.value.slice(0,p)+' / '+el.value.slice(p);rails[${rIdx}].items[${iIdx}].t1=el.value;renderWorkspace();el.focus();">↵</button>
+          </div>
+          <div style="display:flex;gap:4px;width:100%;">
+            <input id="inp-lbl-t2" class="big-inp t2" value="${it.t2.replace(/"/g, '&quot;')}" placeholder="Нижняя строка ( / — перенос)" onclick="this.select()" oninput="rails[${rIdx}].items[${iIdx}].t2=this.value;renderWorkspace()" style="flex:1;">
+            <button type="button" class="btn-light" style="padding:0 9px;font-size:13px;" title="Вставить перенос строки" onclick="const el=document.getElementById('inp-lbl-t2');const p=el.selectionStart??el.value.length;el.value=el.value.slice(0,p)+' / '+el.value.slice(p);rails[${rIdx}].items[${iIdx}].t2=el.value;renderWorkspace();el.focus();">↵</button>
+          </div>
           <div class="chip-row" style="width:100%;">
             ${['ВВОД','УЗО','Розетки','Свет','Варочная','Тёплый пол','Кондиц.','Котёл','Стиралка','Сушилка','ПММ','Холод.'].map(w => `<button type="button" class="chip-btn" onclick="rails[${rIdx}].items[${iIdx}].t1='${w}';renderWorkspace();openEditItemModal(${rIdx},${iIdx})">${w}</button>`).join('')}
           </div>
@@ -657,6 +668,7 @@
       </div>
     `);
   }
+
   function openSettingsModal() {
     openModal(`
       <h3><span>⚙️ Настройки печати</span><button class="btn-light" style="padding:4px 8px;" onclick="closeModal()">✕</button></h3>
@@ -758,8 +770,8 @@
           <div class="p-lbl-bar" style="${barStyle}">${numTxt}</div>
           <div class="p-lbl-ico-wrap">${ico}</div>
           <div class="p-lbl-txt">
-            ${it.t1 ? `<div class="p-lbl-t1">${it.t1}</div>` : ''}
-            ${it.t2 ? `<div class="p-lbl-t2">${it.t2}</div>` : ''}
+            ${it.t1 ? `<div class="p-lbl-t1">${fmtLblTxt(it.t1)}</div>` : ''}
+            ${it.t2 ? `<div class="p-lbl-t2">${fmtLblTxt(it.t2)}</div>` : ''}
           </div>
         </div>`;
       }).join('');

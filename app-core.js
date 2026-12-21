@@ -1474,6 +1474,165 @@ function attachSearchClearBtns() {
   });
 }
 
+function openCustomSelectSheet(sel) {
+  let overlay = document.getElementById('custom-picker-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'custom-picker-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2500;display:flex;align-items:flex-end;justify-content:center;padding:10px;';
+    overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+    document.body.appendChild(overlay);
+  }
+  const opts = Array.from(sel.options);
+  const needSearch = opts.length > 8;
+  overlay.innerHTML = `<div class="card" style="width:100%;max-width:440px;max-height:78vh;display:flex;flex-direction:column;margin:0;padding:12px;border-radius:16px;box-shadow:0 12px 32px rgba(15,23,42,.25);">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong style="font-size:14px;color:#0f172a;">Выберите значение</strong>
+      <button type="button" onclick="document.getElementById('custom-picker-overlay')?.remove()" class="btn-sm btn-icon" style="margin:0;">✕</button>
+    </div>
+    ${needSearch ? `<input id="cp-sel-search" placeholder="Быстрый поиск..." style="margin:0 0 8px;padding:8px 10px;font-size:13px;">` : ''}
+    <div id="cp-sel-list" style="overflow-y:auto;flex:1;border-top:1px solid #f1f5f9;"></div>
+  </div>`;
+
+  const listEl = overlay.querySelector('#cp-sel-list');
+  const renderOpts = (q = '') => {
+    const query = q.trim().toLowerCase();
+    listEl.innerHTML = opts.filter(o => !query || o.text.toLowerCase().includes(query)).map(o => {
+      const isCur = o.value === sel.value;
+      return `<div data-val="${String(o.value).replace(/"/g, '&quot;')}" style="padding:11px 8px;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;border-radius:8px;background:${isCur ? '#eff6ff' : 'transparent'};color:${isCur ? '#1d4ed8' : '#0f172a'};font-weight:${isCur ? '700' : '500'};font-size:13px;">
+        <span style="flex:1;min-width:0;">${o.text}</span>
+        ${isCur ? '<span style="color:#059669;font-weight:bold;">✓</span>' : ''}
+      </div>`;
+    }).join('') || '<div style="text-align:center;color:#94a3b8;padding:16px;font-size:12px;">Ничего не найдено</div>';
+
+    listEl.querySelectorAll('[data-val]').forEach(row => {
+      row.onclick = () => {
+        sel.value = row.dataset.val;
+        overlay.remove();
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+    });
+  };
+  renderOpts();
+  const sInp = overlay.querySelector('#cp-sel-search');
+  if (sInp) { sInp.oninput = () => renderOpts(sInp.value); setTimeout(() => sInp.focus(), 40); }
+}
+
+function attachCustomSelects() {
+  document.querySelectorAll('select').forEach(sel => {
+    if (sel.dataset.customSel || sel.style.display === 'none' || sel.classList.contains('hidden')) return;
+    sel.dataset.customSel = '1';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.style.cssText = 'width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;background:#f8fafc;color:#0f172a;border:1px solid #cbd5e1;border-radius:10px;padding:9px 10px;font-size:13px;font-weight:600;text-align:left;cursor:pointer;min-width:0;';
+    if (sel.style.margin) btn.style.margin = sel.style.margin;
+    else btn.style.margin = '0 0 8px 0';
+    if (sel.style.flex) btn.style.flex = sel.style.flex;
+    if (sel.style.width && sel.style.width !== 'auto') btn.style.width = sel.style.width;
+    if (sel.style.padding) btn.style.padding = sel.style.padding;
+    if (sel.style.fontSize) btn.style.fontSize = sel.style.fontSize;
+
+    const syncLabel = () => {
+      const hidden = sel.classList.contains('hidden') || sel.style.display === 'none';
+      btn.style.display = hidden ? 'none' : 'flex';
+      const curOpt = sel.options[sel.selectedIndex];
+      const txt = curOpt ? curOpt.text : '— Выбрать —';
+      btn.innerHTML = `<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${txt}</span><span style="color:#64748b;font-size:11px;flex-shrink:0;">▾</span>`;
+    };
+
+    sel.style.display = 'none';
+    sel.parentNode.insertBefore(btn, sel.nextSibling);
+    btn.onclick = () => openCustomSelectSheet(sel);
+    sel.addEventListener('change', syncLabel);
+    const optObs = new MutationObserver(syncLabel);
+    optObs.observe(sel, { childList: true, attributes: true, attributeFilter: ['class', 'style'] });
+    syncLabel();
+  });
+}
+function openCustomDateSheet(inp) {
+  let overlay = document.getElementById('custom-picker-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'custom-picker-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2500;display:flex;align-items:center;justify-content:center;padding:12px;';
+    overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+    document.body.appendChild(overlay);
+  }
+  const initIso = /^\d{4}-\d{2}-\d{2}$/.test(inp.value) ? inp.value : new Date().toISOString().slice(0, 10);
+  let [calY, calM] = initIso.split('-').map(Number);
+  calM -= 1;
+  const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+
+  const pick = iso => {
+    inp.value = iso;
+    overlay.remove();
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  const renderCal = () => {
+    const firstDay = (new Date(calY, calM, 1).getDay() + 6) % 7;
+    const daysInMonth = new Date(calY, calM + 1, 0).getDate();
+    let grid = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(d => `<div style="text-align:center;font-size:11px;color:#64748b;font-weight:bold;">${d}</div>`).join('');
+    for (let i = 0; i < firstDay; i++) grid += '<div></div>';
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${calY}-${String(calM + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const isSel = iso === inp.value;
+      grid += `<button type="button" data-iso="${iso}" style="margin:0;padding:7px 0;font-size:12px;border-radius:8px;background:${isSel ? '#059669' : '#fff'};color:${isSel ? '#fff' : '#1e293b'};border:1px solid ${isSel ? '#059669' : '#cbd5e1'};">${d}</button>`;
+    }
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const yestIso = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+
+    overlay.innerHTML = `<div class="card" style="width:100%;max-width:340px;margin:0;padding:12px;border-radius:16px;box-shadow:0 12px 32px rgba(15,23,42,.25);">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <strong style="font-size:14px;">📅 Выберите дату</strong>
+        <button type="button" id="cd-close" class="btn-sm btn-icon" style="margin:0;">✕</button>
+      </div>
+      <div class="row" style="gap:6px;margin-bottom:8px;">
+        <button type="button" id="cd-today" class="btn-sm" style="flex:1;margin:0;background:#dcfce7;color:#166534;">Сегодня</button>
+        <button type="button" id="cd-yest" class="btn-sm" style="flex:1;margin:0;background:#f1f5f9;color:#334155;">Вчера</button>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+        <button type="button" id="cd-prev" class="btn-sm btn-dark" style="padding:4px 10px;margin:0;">◀</button>
+        <strong style="font-size:13px;">${months[calM]} ${calY}</strong>
+        <button type="button" id="cd-next" class="btn-sm btn-dark" style="padding:4px 10px;margin:0;">▶</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div>
+    </div>`;
+
+    overlay.querySelector('#cd-close').onclick = () => overlay.remove();
+    overlay.querySelector('#cd-today').onclick = () => pick(todayIso);
+    overlay.querySelector('#cd-yest').onclick = () => pick(yestIso);
+    overlay.querySelector('#cd-prev').onclick = () => { calM--; if (calM < 0) { calM = 11; calY--; } renderCal(); };
+    overlay.querySelector('#cd-next').onclick = () => { calM++; if (calM > 11) { calM = 0; calY++; } renderCal(); };
+    overlay.querySelectorAll('[data-iso]').forEach(b => { b.onclick = () => pick(b.dataset.iso); });
+  };
+  renderCal();
+}
+
+function attachCustomDatePickers() {
+  document.querySelectorAll('input[type="date"]').forEach(inp => {
+    if (inp.dataset.customDate || inp.classList.contains('hidden')) return;
+    inp.dataset.customDate = '1';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.style.cssText = 'width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;background:#f8fafc;color:#0f172a;border:1px solid #cbd5e1;border-radius:10px;padding:9px 10px;font-size:13px;font-weight:600;cursor:pointer;min-width:0;';
+    if (inp.style.margin) btn.style.margin = inp.style.margin;
+    else btn.style.margin = '0 0 8px 0';
+    if (inp.style.flex) btn.style.flex = inp.style.flex;
+
+    const syncDate = () => {
+      const lbl = inp.value ? fmtDate(inp.value) : 'Выбрать дату';
+      btn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${svgBox(UI_SVG_PATHS['📅'], 15)}<span>${lbl}</span></span><span style="color:#64748b;font-size:11px;">▾</span>`;
+    };
+    inp.style.display = 'none';
+    inp.parentNode.insertBefore(btn, inp.nextSibling);
+    btn.onclick = () => openCustomDateSheet(inp);
+    inp.addEventListener('change', syncDate);
+    syncDate();
+  });
+}
+
 (function installUniversalVectorIconsAndGuards() {
   if (typeof UI_SVG_PATHS !== 'undefined') {
     const KEYS = Object.keys(UI_SVG_PATHS).sort((a, b) => b.length - a.length);
@@ -1517,10 +1676,11 @@ function attachSearchClearBtns() {
       scheduled = false;
       if (window._sweepEmojis) window._sweepEmojis(document.body);
       attachSearchClearBtns();
+      attachCustomSelects();
+      attachCustomDatePickers();
     });
   };
 
-  // Защита от двойного нажатия кнопок в модальных окнах при плохом интернете
   document.addEventListener('click', e => {
     const btn = e.target.closest('#modal-body button.btn-green, #modal-body button.btn-blue, #modal-body button.btn-amber');
     if (!btn || btn.type === 'button' && !String(btn.getAttribute('onclick') || '').match(/save|add|create|confirm|submit|update|transfer|copy|run/i)) return;
@@ -1529,7 +1689,6 @@ function attachSearchClearBtns() {
     setTimeout(() => { if (btn) delete btn.dataset.busy; }, 2200);
   }, true);
 
-  // Защита от случайного закрытия заполненной формы по клику на тёмный фон
   const modalEl = document.getElementById('modal');
   if (modalEl) {
     modalEl.onclick = e => {

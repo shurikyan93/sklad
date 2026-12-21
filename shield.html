@@ -3,66 +3,92 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Конфигуратор электрощита</title>
+  <title>Конфигуратор и сборка электрощита</title>
   <script src="https://cloudflare.com"></script>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: #f1f5f9; color: #0f172a; padding: 12px; }
-    .wrap { max-width: 1180px; margin: 0 auto; }
-    .hdr { background: linear-gradient(135deg, #0f172a, #1e293b); color: #fff; padding: 14px 18px; border-radius: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-    .hdr h1 { margin: 0; font-size: 19px; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 10px; }
+    .wrap { max-width: 1360px; margin: 0 auto; }
+    .hdr {
+      background: linear-gradient(135deg, #1e293b, #0f172a); border: 1px solid #334155;
+      color: #fff; padding: 12px 16px; border-radius: 14px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;
+    }
+    .hdr h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
     .hdr small { color: #94a3b8; font-size: 12px; display: block; margin-top: 2px; }
-    .grid { display: grid; grid-template-columns: 360px 1fr; gap: 12px; align-items: start; }
-    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px; box-shadow: 0 4px 16px rgba(15, 23, 42, .04); margin-bottom: 12px; }
-    .card h3 { margin: 0 0 10px; font-size: 15px; color: #0f172a; }
-    label { font-size: 11px; color: #64748b; display: block; margin-bottom: 3px; font-weight: 600; }
-    input, select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13px; background: #fff; margin-bottom: 8px; }
-    .row { display: flex; gap: 8px; align-items: center; }
-    button { border: none; border-radius: 10px; padding: 9px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: 350px 1fr; gap: 12px; align-items: start; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+    .card h3 { margin: 0 0 8px; font-size: 14px; color: #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
+    label { font-size: 11px; color: #94a3b8; display: block; margin-bottom: 3px; font-weight: 600; }
+    input, select {
+      width: 100%; padding: 7px 9px; border: 1px solid #475569; border-radius: 8px;
+      font-size: 12.5px; background: #0f172a; color: #f8fafc; margin-bottom: 7px;
+    }
+    .row { display: flex; gap: 6px; align-items: center; }
+    button { border: none; border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    button:active { transform: scale(.98); }
     .btn-blue { background: #2563eb; color: #fff; }
     .btn-green { background: #059669; color: #fff; }
-    .btn-dark { background: #334155; color: #fff; }
-    .btn-red { background: #fee2e2; color: #b91c1c; padding: 4px 8px; font-size: 12px; }
-    .btn-sm { padding: 6px 10px; font-size: 12px; }
-    .tabs { display: flex; gap: 4px; margin-bottom: 10px; background: #f1f5f9; padding: 4px; border-radius: 10px; }
-    .tab { flex: 1; background: transparent; color: #475569; padding: 6px; font-size: 12px; border-radius: 8px; }
-    .tab.active { background: #fff; color: #0f172a; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-    .item-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 6px; font-size: 12px; background: #f8fafc; }
+    .btn-amber { background: #d97706; color: #fff; }
+    .btn-dark { background: #334155; color: #e2e8f0; border: 1px solid #475569; }
+    .btn-red { background: rgba(225,29,72,.2); color: #fda4af; border: 1px solid rgba(225,29,72,.4); padding: 4px 8px; font-size: 11px; }
+    .btn-sm { padding: 5px 9px; font-size: 11.5px; }
+
+    .tabs { display: flex; gap: 4px; margin-bottom: 8px; background: #0f172a; padding: 3px; border-radius: 9px; border: 1px solid #334155; }
+    .tab { flex: 1; background: transparent; color: #94a3b8; padding: 5px; font-size: 11.5px; border-radius: 7px; }
+    .tab.active { background: #2563eb; color: #fff; }
+
+    .item-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      padding: 6px 8px; border: 1px solid #334155; border-radius: 8px; margin-bottom: 5px;
+      font-size: 11.5px; background: #0f172a;
+    }
     .badge { padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; }
-    .b-l1 { background: #fef3c7; color: #92400e; }
-    .b-l2 { background: #dcfce7; color: #166534; }
-    .b-l3 { background: #fee2e2; color: #991b1b; }
-    .shield-box { background: #e2e8f0; border: 3px solid #475569; border-radius: 14px; padding: 12px; overflow-x: auto; }
-    .rail-wrap { background: #cbd5e1; border: 1px solid #94a3b8; border-radius: 8px; padding: 10px 8px 8px; margin-bottom: 10px; position: relative; }
-    .rail-bar { position: absolute; left: 6px; right: 6px; top: 58px; height: 22px; background: linear-gradient(180deg, #94a3b8, #e2e8f0, #64748b); border-top: 2px solid #475569; border-bottom: 2px solid #475569; z-index: 1; }
-    .rail-mods { display: flex; gap: 2px; position: relative; z-index: 2; align-items: flex-start; min-height: 136px; }
-    .mod-unit { background: #fff; border: 1.5px solid #334155; border-radius: 4px; height: 110px; display: flex; flex-direction: column; justify-content: space-between; padding: 4px 2px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,.12); }
-    .mod-screws { display: flex; justify-content: space-around; }
-    .screw { width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; border: 1px solid #475569; }
-    .mod-brand { font-size: 7px; font-weight: 800; color: #64748b; }
-    .mod-nom { font-size: 9px; font-weight: 800; color: #0f172a; line-height: 1.1; }
-    .mod-lever { height: 14px; margin: 2px 4px; border-radius: 2px; background: #1e293b; border: 1px solid #0f172a; }
-    .mod-lever.rcd { background: #2563eb; }
-    .mod-lever.relay { background: #059669; }
-    .mod-lever.main { background: #dc2626; }
-    .mod-tag { margin-top: 4px; background: #fff; border: 1px solid #94a3b8; border-radius: 3px; padding: 2px; font-size: 8px; font-weight: 700; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .empty-slot { height: 110px; border: 1px dashed #94a3b8; border-radius: 4px; background: rgba(255,255,255,.35); flex-shrink: 0; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .b-l1 { background: rgba(217,119,6,.25); color: #fbbf24; border: 1px solid rgba(217,119,6,.4); }
+    .b-l2 { background: rgba(5,150,105,.25); color: #34d399; border: 1px solid rgba(5,150,105,.4); }
+    .b-l3 { background: rgba(225,29,72,.25); color: #fda4af; border: 1px solid rgba(225,29,72,.4); }
+
+    .wire-bar {
+      background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 8px 10px;
+      margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    }
+    .w-color-btn {
+      width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; flex-shrink: 0;
+    }
+    .w-color-btn.active { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 0 2px #2563eb; }
+
+    .shield-viewport {
+      background: #05080f; border: 2px solid #334155; border-radius: 12px;
+      overflow-x: auto; position: relative; padding: 10px;
+    }
+    #shield-svg { display: block; user-select: none; touch-action: pan-y; }
+    .term-dot { cursor: crosshair; transition: r .12s; }
+    .term-dot:hover { r: 6.5; stroke: #fff; stroke-width: 1.5; }
+    .term-dot.selected { r: 7; stroke: #facc15; stroke-width: 2.5; }
+    .wire-hit { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; }
+    .wire-seg-handle { cursor: ns-resize; }
+    .wire-seg-handle.v { cursor: ew-resize; }
+
+    .spec-card { background: #fff; color: #0f172a; border-radius: 14px; padding: 14px; }
+    .spec-card h3 { color: #0f172a; margin: 0 0 8px; font-size: 15px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; color: #0f172a; }
     th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
-    th { background: #f8fafc; font-weight: 700; }
+    th { background: #f1f5f9; font-weight: 700; }
   </style>
 </head>
 <body>
 <div class="wrap">
   <div class="hdr">
     <div>
-      <h1>⚡ Конфигуратор электрощита</h1>
-      <small>Автоматическая компоновка DIN-реек, маркировка и спецификация</small>
+      <h1>⚡ Конфигуратор и 2D-сборка электрощита</h1>
+      <small>Реалистичные модели аппаратов · Кликните по двум клеммам, чтобы проложить провод</small>
     </div>
-    <div class="row">
-      <button class="btn-dark btn-sm" onclick="loadPreset('1ph')">Шаблон: 1-комн. (1 фаза)</button>
-      <button class="btn-dark btn-sm" onclick="loadPreset('3ph')">Шаблон: 3-комн. (3 фазы)</button>
+    <div class="row" style="flex-wrap:wrap;">
+      <button class="btn-dark btn-sm" onclick="loadPreset('1ph')">Шаблон: 1 фаза</button>
+      <button class="btn-dark btn-sm" onclick="loadPreset('3ph')">Шаблон: 3 фазы</button>
+      <button class="btn-amber btn-sm" onclick="autoRouteDefaultWires()">🪄 Авто-разводка</button>
       <button class="btn-green btn-sm" onclick="exportShieldPDF()">📄 Скачать PDF</button>
     </div>
   </div>
@@ -70,13 +96,18 @@
   <div class="grid">
     <div>
       <div class="card">
-        <h3>1. Параметры ввода и щита</h3>
+        <h3>1. Серия автоматики и ввод</h3>
         <div class="row">
-          <div style="flex:1;">
-            <label>Название щита / объекта</label>
-            <input id="sh-title" value="ЩР-1 Квартира" oninput="renderAll()">
+          <div style="flex:1.2;">
+            <label>Серия аппаратов</label>
+            <select id="sh-series" onchange="renderAll()">
+              <option value="iek" selected>IEK ARMAT (серая/белая)</option>
+              <option value="abb">ABB S200 / Basic M</option>
+              <option value="schneider">Schneider Acti9 / Easy9</option>
+              <option value="ekf">EKF Averes</option>
+            </select>
           </div>
-          <div style="width:120px;">
+          <div style="flex:1;">
             <label>Сеть (фазы)</label>
             <select id="sh-phases" onchange="renderAll()">
               <option value="1">1 фаза (220В)</option>
@@ -86,65 +117,89 @@
         </div>
         <div class="row">
           <div style="flex:1;">
-            <label>Вводной автомат</label>
+            <label>Название щита</label>
+            <input id="sh-title" value="ЩР-1 Квартира" oninput="renderAll()">
+          </div>
+          <div style="width:110px;">
+            <label>Вводной АВ</label>
             <select id="sh-main" onchange="renderAll()">
-              <option value="C25">25 А (до 5.5 / 16.5 кВт)</option>
-              <option value="C32">32 А (до 7 / 21 кВт)</option>
-              <option value="C40" selected>40 А (до 8.8 / 26 кВт)</option>
-              <option value="C50">50 А (до 11 / 33 кВт)</option>
-              <option value="C63">63 А (до 13.8 / 41 кВт)</option>
+              <option value="C25">25 А</option>
+              <option value="C32">32 А</option>
+              <option value="C40" selected>40 А</option>
+              <option value="C50">50 А</option>
+              <option value="C63">63 А</option>
             </select>
           </div>
-          <div style="flex:1;">
-            <label>Модулей в 1 ряду</label>
+          <div style="width:105px;">
+            <label>Ряд, мод.</label>
             <select id="sh-row-mods" onchange="renderAll()">
-              <option value="12">12 модулей</option>
-              <option value="18" selected>18 модулей</option>
-              <option value="24">24 модуля</option>
+              <option value="12">12 мод.</option>
+              <option value="16">16 мод.</option>
+              <option value="18" selected>18 мод.</option>
+              <option value="24">24 мод.</option>
             </select>
           </div>
         </div>
-        <div class="row" style="font-size:12px;margin-top:2px;">
-          <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;color:#0f172a;">
+        <div class="row" style="font-size:12px;margin-top:2px;flex-wrap:wrap;gap:10px;">
+          <label style="display:flex;align-items:center;gap:5px;margin:0;cursor:pointer;color:#e2e8f0;">
             <input type="checkbox" id="sh-relay" checked onchange="renderAll()" style="width:auto;margin:0;"> Реле напряжения
           </label>
-          <label style="display:flex;align-items:center;gap:6px;margin:0 0 0 10px;cursor:pointer;color:#0f172a;">
+          <label style="display:flex;align-items:center;gap:5px;margin:0;cursor:pointer;color:#e2e8f0;">
             <input type="checkbox" id="sh-cross" checked onchange="renderAll()" style="width:auto;margin:0;"> Кросс-модуль
+          </label>
+          <label style="display:flex;align-items:center;gap:5px;margin:0;cursor:pointer;color:#e2e8f0;">
+            <input type="checkbox" id="sh-buses" checked onchange="renderAll()" style="width:auto;margin:0;"> Шины N / PE
           </label>
         </div>
       </div>
 
       <div class="card">
-        <h3>2. Добавить потребителя / аппарат</h3>
+        <h3>2. Добавить аппарат / группу</h3>
         <div class="tabs">
-          <button id="tab-smart" class="tab active" onclick="switchAddTab('smart')">По нагрузке (кВт)</button>
-          <button id="tab-manual" class="tab" onclick="switchAddTab('manual')">Вручную (модуль)</button>
+          <button id="tab-smart" class="tab active" onclick="switchAddTab('smart')">По мощности (кВт)</button>
+          <button id="tab-manual" class="tab" onclick="switchAddTab('manual')">Аппарат вручную</button>
         </div>
         <div id="box-smart">
-          <label>Название линии / помещения</label>
-          <input id="sm-name" placeholder="Напр. Варочная панель, Розетки кухня">
+          <label>Название линии (на бирку)</label>
+          <input id="sm-name" placeholder="Напр. Варочная, Розетки кухня">
           <div class="row">
             <div style="flex:1;"><label>Мощность, кВт</label><input id="sm-kw" type="number" step="0.1" value="2.5"></div>
-            <div style="flex:1;"><label>Тип линии</label><select id="sm-type"><option value="socket">Розетки (2.5 мм²)</option><option value="light">Освещение (1.5 мм²)</option><option value="wet">Мокрая зона (УЗО)</option><option value="power">Силовая (плита/котел)</option></select></div>
+            <div style="flex:1.2;"><label>Тип линии</label><select id="sm-type"><option value="socket">Розетки (2.5 мм²)</option><option value="light">Освещение (1.5 мм²)</option><option value="wet">Мокрая зона (Диф/УЗО)</option><option value="power">Силовая (плита/котёл)</option></select></div>
           </div>
           <button class="btn-blue" style="width:100%;" onclick="addSmartGroup()">+ Подобрать и добавить</button>
         </div>
         <div id="box-manual" style="display:none;">
           <label>Подпись на бирке</label>
-          <input id="mn-name" placeholder="Напр. Кондиционер 1">
+          <input id="mn-name" placeholder="Напр. Контакт. свет / УЗО">
           <div class="row">
-            <div style="flex:1.2;"><label>Тип аппарата</label><select id="mn-kind"><option value="mcb1">Автомат 1P (1 мод.)</option><option value="mcb2">Автомат 2P (2 мод.)</option><option value="mcb3">Автомат 3P (3 мод.)</option><option value="rcbo">Дифавтомат 2P (2 мод.)</option><option value="rcd2">УЗО 2P (2 мод.)</option><option value="rcd4">УЗО 4P (4 мод.)</option><option value="cont">Контактор 2P (2 мод.)</option></select></div>
-            <div style="flex:1;"><label>Номинал</label><select id="mn-nom"><option>B10</option><option>C10</option><option>B16</option><option selected>C16</option><option>C20</option><option>C25</option><option>C32</option><option>C40</option><option>40А 30мА</option><option>25А 10мА</option></select></div>
+            <div style="flex:1.3;"><label>Тип аппарата</label><select id="mn-kind">
+              <option value="mcb1">Автомат 1P (1 мод.)</option>
+              <option value="mcb2">Автомат 2P (2 мод.)</option>
+              <option value="mcb3">Автомат 3P (3 мод.)</option>
+              <option value="mcb4">Автомат 4P (4 мод.)</option>
+              <option value="rcd2">УЗО 2P (2 мод.)</option>
+              <option value="rcd4">УЗО 4P (4 мод.)</option>
+              <option value="rcbo">Дифавтомат 2P (2 мод.)</option>
+              <option value="relay">Реле напряжения (2 мод.)</option>
+              <option value="cont2">Контактор 2P (1 мод.)</option>
+              <option value="cont4">Контактор 4P (2 мод.)</option>
+              <option value="cross2">Кросс-модуль 2×7 (2 мод.)</option>
+              <option value="cross4">Кросс-модуль 4×7 (4 мод.)</option>
+              <option value="busN">Шина нулевая N (2 мод.)</option>
+              <option value="busPE">Шина земли PE (2 мод.)</option>
+            </select></div>
+            <div style="flex:1;"><label>Номинал</label><select id="mn-nom">
+              <option>B10</option><option>C10</option><option>B16</option><option selected>C16</option>
+              <option>C20</option><option>C25</option><option>C32</option><option>C40</option><option>C63</option>
+              <option>40А 30мА</option><option>63А 30мА</option><option>25А 10мА</option><option>230В 63А</option>
+            </select></div>
           </div>
-          <button class="btn-blue" style="width:100%;" onclick="addManualItem()">+ Добавить модуль</button>
+          <button class="btn-blue" style="width:100%;" onclick="addManualItem()">+ Добавить на рейку</button>
         </div>
       </div>
 
       <div class="card">
-        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-          <h3 style="margin:0;">Список групп (<span id="grp-cnt">0</span>)</h3>
-          <button class="btn-red" onclick="groups=[];renderAll();">Очистить</button>
-        </div>
+        <h3><span>Список групп (<span id="grp-cnt">0</span>)</span><button class="btn-red" onclick="groups=[];wires=[];renderAll();">Очистить</button></h3>
         <div id="grp-list"></div>
       </div>
     </div>
@@ -158,23 +213,98 @@
           </div>
           <div id="phase-load-box" style="font-size:12px;"></div>
         </div>
-        <div class="shield-box" id="shield-canvas"></div>
+
+        <div class="wire-bar">
+          <div class="row" style="gap:5px;flex-wrap:wrap;">
+            <span style="font-size:11px;color:#94a3b8;font-weight:600;">Провод:</span>
+            <button type="button" class="w-color-btn active" data-col="#dc2626" style="background:#dc2626;" title="Фаза L1 (красный)" onclick="setWireColor('#dc2626',this)"></button>
+            <button type="button" class="w-color-btn" data-col="#92400e" style="background:#92400e;" title="Фаза L2 (коричневый)" onclick="setWireColor('#92400e',this)"></button>
+            <button type="button" class="w-color-btn" data-col="#64748b" style="background:#64748b;" title="Фаза L3 (серый)" onclick="setWireColor('#64748b',this)"></button>
+            <button type="button" class="w-color-btn" data-col="#2563eb" style="background:#2563eb;" title="Ноль N (синий)" onclick="setWireColor('#2563eb',this)"></button>
+            <button type="button" class="w-color-btn" data-col="#16a34a" style="background:repeating-linear-gradient(45deg,#16a34a,#16a34a 4px,#eab308 4px,#eab308 8px);" title="Земля PE (жёлто-зелёный)" onclick="setWireColor('#16a34a',this)"></button>
+            <select id="wire-sec" style="width:auto;margin:0;padding:4px 6px;font-size:11px;">
+              <option value="1.5">1.5 мм²</option>
+              <option value="2.5">2.5 мм²</option>
+              <option value="4">4.0 мм²</option>
+              <option value="6" selected>6.0 мм²</option>
+              <option value="10">10 мм²</option>
+            </select>
+          </div>
+          <div class="row" style="gap:5px;flex-wrap:wrap;">
+            <button type="button" id="btn-wire-layer" class="btn-dark btn-sm" onclick="toggleWireLayer()">👁️ Провода: Спереди</button>
+            <button type="button" id="btn-del-wire" class="btn-red" style="display:none;" onclick="deleteSelectedWire()">🗑️ Удалить провод</button>
+            <button type="button" class="btn-dark btn-sm" onclick="wires=[];selectedWireId=null;renderSvgShield()">Сброс проводов</button>
+          </div>
+        </div>
+
+        <div id="wire-hint" style="font-size:11px;color:#38bdf8;margin-bottom:6px;">💡 Нажмите на любую круглую клемму сверху или снизу модуля, затем на вторую — построится провод под 90°.</div>
+        <div class="shield-viewport">
+          <svg id="shield-svg" width="760" height="440"></svg>
+        </div>
       </div>
-      <div class="card">
-        <h3>Спецификация комплектующих для закупки</h3>
+
+      <div class="spec-card">
+        <h3>📋 Спецификация комплектующих и кабеля для закупки</h3>
         <div id="spec-table"></div>
       </div>
     </div>
   </div>
 </div>
 <script>
+const SERIES_INFO = {
+  iek: {
+    brand: 'IEK', line: 'ARMAT', body: '#f8fafc', side: '#e2e8f0', stroke: '#475569',
+    accent: '#dc2626', lever: '#1e293b', rcdBtn: '#eab308', text: '#0f172a',
+    mcbPrefix: 'Автомат IEK ARMAT', rcdPrefix: 'УЗО IEK ARMAT', rcboPrefix: 'Дифавтомат IEK ARMAT'
+  },
+  abb: {
+    brand: 'ABB', line: 'S200', body: '#f1f5f9', side: '#cbd5e1', stroke: '#334155',
+    accent: '#dc2626', lever: '#334155', rcdBtn: '#2563eb', text: '#0f172a',
+    mcbPrefix: 'Автомат ABB S200', rcdPrefix: 'УЗО ABB F200', rcboPrefix: 'Дифавтомат ABB DS201'
+  },
+  schneider: {
+    brand: 'Schneider', line: 'Acti9', body: '#ffffff', side: '#e2e8f0', stroke: '#475569',
+    accent: '#16a34a', lever: '#1e293b', rcdBtn: '#eab308', text: '#0f172a',
+    mcbPrefix: 'Автомат Schneider Acti9', rcdPrefix: 'УЗО Schneider iID', rcboPrefix: 'Дифавтомат Schneider iDPN'
+  },
+  ekf: {
+    brand: 'EKF', line: 'Averes', body: '#f8fafc', side: '#e2e8f0', stroke: '#334155',
+    accent: '#ea580c', lever: '#1e293b', rcdBtn: '#ea580c', text: '#0f172a',
+    mcbPrefix: 'Автомат EKF Averes', rcdPrefix: 'УЗО EKF Averes', rcboPrefix: 'Дифавтомат EKF Averes'
+  }
+};
+
 let groups = [];
+let wires = [];
+let selectedTerm = null;
+let selectedWireId = null;
+let curWireColor = '#dc2626';
+let wireLayerFront = true;
+let lastPlacedModules = [];
+let terminalCoords = {};
 
 function switchAddTab(t) {
   document.getElementById('tab-smart').classList.toggle('active', t === 'smart');
   document.getElementById('tab-manual').classList.toggle('active', t === 'manual');
   document.getElementById('box-smart').style.display = t === 'smart' ? 'block' : 'none';
   document.getElementById('box-manual').style.display = t === 'manual' ? 'block' : 'none';
+}
+
+function setWireColor(col, btn) {
+  curWireColor = col;
+  document.querySelectorAll('.w-color-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (selectedWireId) {
+    const w = wires.find(x => x.id === selectedWireId);
+    if (w) { w.color = col; renderSvgShield(); renderSpecTable(); }
+  }
+}
+
+function toggleWireLayer() {
+  wireLayerFront = !wireLayerFront;
+  const btn = document.getElementById('btn-wire-layer');
+  if (btn) btn.textContent = wireLayerFront ? '👁️ Провода: Спереди' : '👁️ Провода: За рейкой';
+  renderSvgShield();
 }
 
 function addSmartGroup() {
@@ -207,8 +337,13 @@ function addManualItem() {
   const name = document.getElementById('mn-name').value.trim() || 'Аппарат';
   const kind = document.getElementById('mn-kind').value;
   const nom = document.getElementById('mn-nom').value;
-  const modMap = { mcb1: 1, mcb2: 2, mcb3: 3, rcbo: 2, rcd2: 2, rcd4: 4, cont: 2 };
-  groups.push({ id: Date.now() + Math.random(), name, kw: 1.5, kind, mods: modMap[kind] || 1, nom, cable: '—', groupRcd: false });
+  const modMap = {
+    mcb1: 1, mcb2: 2, mcb3: 3, mcb4: 4,
+    rcd2: 2, rcd4: 4, rcbo: 2,
+    relay: 2, cont2: 1, cont4: 2,
+    cross2: 2, cross4: 4, busN: 2, busPE: 2
+  };
+  groups.push({ id: Date.now() + Math.random(), name, kw: 1.0, kind, mods: modMap[kind] || 1, nom, cable: '—', groupRcd: false, manual: true });
   document.getElementById('mn-name').value = '';
   renderAll();
 }
@@ -218,70 +353,148 @@ function delGroup(id) {
   renderAll();
 }
 
-function loadPreset(mode) {
-  if (mode === '1ph') {
-    document.getElementById('sh-phases').value = '1';
-    document.getElementById('sh-main').value = 'C40';
-    document.getElementById('sh-row-mods').value = '18';
-    groups = [
-      { id: 1, name: 'Варочная панель', kw: 7.0, kind: 'mcb1', mods: 1, nom: 'C32', cable: '3×6', groupRcd: true },
-      { id: 2, name: 'Духовой шкаф', kw: 3.2, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
-      { id: 3, name: 'Розетки кухня', kw: 3.0, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
-      { id: 4, name: 'Стиральная машина', kw: 2.2, kind: 'rcbo', mods: 2, nom: 'C16 10mA', cable: '3×2.5', groupRcd: false },
-      { id: 5, name: 'Санузел розетки', kw: 1.5, kind: 'rcbo', mods: 2, nom: 'C16 10mA', cable: '3×2.5', groupRcd: false },
-      { id: 6, name: 'Розетки комната', kw: 2.5, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
-      { id: 7, name: 'Кондиционер', kw: 1.2, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
-      { id: 8, name: 'Освещение квартира', kw: 0.8, kind: 'mcb1', mods: 1, nom: 'B10', cable: '3×1.5', groupRcd: true },
-      { id: 9, name: 'Холодильник / Роутер', kw: 0.4, kind: 'mcb1', mods: 1, nom: 'C10', cable: '3×1.5', groupRcd: false }
-    ];
-  } else {
-    document.getElementById('sh-phases').value = '3';
-    document.getElementById('sh-main').value = 'C40';
-    document.getElementById('sh-row-mods').value = '18';
-    groups = [
-      { id: 1, name: 'Варочная 380В', kw: 7.5, kind: 'mcb3', mods: 3, nom: 'C16', cable: '5×2.5', groupRcd: true },
-      { id: 2, name: 'Духовой шкаф', kw: 3.2, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
-      { id: 3, name: 'Посудомойка', kw: 2.2, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
-      { id: 4, name: 'Розетки кухня', kw: 3.0, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
-      { id: 5, name: 'Санузел / Стиралка', kw: 2.5, kind: 'rcbo', mods: 2, nom: 'C16 10mA', cable: '3×2.5', groupRcd: false },
-      { id: 6, name: 'Бойлер / Тёплый пол', kw: 2.0, kind: 'rcbo', mods: 2, nom: 'C16 30mA', cable: '3×2.5', groupRcd: false },
-      { id: 7, name: 'Розетки гостиная', kw: 2.5, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
-      { id: 8, name: 'Розетки спальня 1', kw: 2.0, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
-      { id: 9, name: 'Розетки спальня 2', kw: 2.0, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
-      { id: 10, name: 'Кондиционеры', kw: 2.4, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
-      { id: 11, name: 'Свет зона 1', kw: 0.6, kind: 'mcb1', mods: 1, nom: 'B10', cable: '3×1.5', groupRcd: true },
-      { id: 12, name: 'Свет зона 2', kw: 0.6, kind: 'mcb1', mods: 1, nom: 'B10', cable: '3×1.5', groupRcd: true },
-      { id: 13, name: 'Холодильник / Интернет', kw: 0.5, kind: 'mcb1', mods: 1, nom: 'C10', cable: '3×1.5', groupRcd: false }
-    ];
+function drawRealisticModuleSVG(m, x, y, modW, modH, ser) {
+  const w = m.mods * modW;
+  const cx = x + w / 2;
+  const terms = [];
+  let svg = `<g class="mod-group">`;
+
+  // Корпус модуля с объёмной тенью
+  svg += `<rect x="${x + 0.8}" y="${y}" width="${w - 1.6}" height="${modH}" rx="3" fill="${ser.body}" stroke="${ser.stroke}" stroke-width="1.2"/>`;
+  svg += `<rect x="${x + 1.5}" y="${y + 26}" width="${w - 3}" height="${modH - 52}" fill="${ser.side}" opacity="0.55"/>`;
+
+  // ВИНТОВЫЕ КЛЕММЫ СВЕРХУ И СНИЗУ ПО ПОЛЮСАМ
+  const poleCount = (m.kind === 'cross4') ? 4 : (m.kind === 'cross2' || m.kind === 'busN' || m.kind === 'busPE' ? 4 : m.mods);
+  for (let p = 0; p < poleCount; p++) {
+    const px = x + (w / poleCount) * (p + 0.5);
+    const topId = `${m.uid}_T_${p}`;
+    const botId = `${m.uid}_B_${p}`;
+    const isNeutralPole = (m.kind === 'rcd2' && p === 1) || (m.kind === 'rcd4' && p === 3) || (m.kind === 'rcbo' && p === 1) || m.kind === 'busN';
+    const isPePole = m.kind === 'busPE';
+    const dotCol = isPePole ? '#16a34a' : (isNeutralPole ? '#2563eb' : '#dc2626');
+
+    // Верхнее отверстие под отвёртку + винт
+    svg += `<circle cx="${px}" cy="${y + 12}" r="5.2" fill="#cbd5e1" stroke="#64748b" stroke-width="0.9"/>`;
+    svg += `<line x1="${px - 3}" y1="${y + 12}" x2="${px + 3}" y2="${y + 12}" stroke="#475569" stroke-width="1"/>`;
+    svg += `<line x1="${px}" y1="${y + 9}" x2="${px}" y2="${y + 15}" stroke="#475569" stroke-width="1"/>`;
+
+    // Нижнее отверстие под отвёртку + винт
+    svg += `<circle cx="${px}" cy="${y + modH - 12}" r="5.2" fill="#cbd5e1" stroke="#64748b" stroke-width="0.9"/>`;
+    svg += `<line x1="${px - 3}" y1="${y + modH - 12}" x2="${px + 3}" y2="${y + modH - 12}" stroke="#475569" stroke-width="1"/>`;
+    svg += `<line x1="${px}" y1="${y + modH - 15}" x2="${px}" y2="${y + modH - 9}" stroke="#475569" stroke-width="1"/>`;
+
+    terms.push({ id: topId, x: px, y: y + 5, side: 'T', color: dotCol, modUid: m.uid });
+    terms.push({ id: botId, x: px, y: y + modH - 5, side: 'B', color: dotCol, modUid: m.uid });
   }
-  renderAll();
+
+  // СПЕЦИФИЧНАЯ ЛИЦЕВАЯ ПАНЕЛЬ ПО ТИПУ АППАРАТА
+  if (m.kind === 'relay') {
+    // Реле напряжения с красным LED-табло (как РН-263t)
+    svg += `<rect x="${x + 3}" y="${y + 22}" width="${w - 6}" height="12" rx="2" fill="${ser.accent}"/>`;
+    svg += `<text x="${cx}" y="${y + 30.5}" font-size="7" font-weight="800" fill="#fff" text-anchor="middle">${ser.brand} РКН</text>`;
+    svg += `<rect x="${x + 6}" y="${y + 38}" width="${w - 12}" height="38" rx="3" fill="#090d16" stroke="#334155" stroke-width="1"/>`;
+    svg += `<text x="${cx}" y="${y + 54}" font-family="monospace" font-size="13" font-weight="900" fill="#ef4444" text-anchor="middle">230V</text>`;
+    svg += `<text x="${cx}" y="${y + 69}" font-family="monospace" font-size="11" font-weight="800" fill="#f97316" text-anchor="middle">04.2A</text>`;
+    svg += `<circle cx="${x + 14}" cy="${y + 84}" r="3" fill="#64748b"/><circle cx="${cx}" cy="${y + 84}" r="3" fill="#64748b"/><circle cx="${x + w - 14}" cy="${y + 84}" r="3" fill="#64748b"/>`;
+  } else if (m.kind === 'cross2' || m.kind === 'cross4') {
+    // Кросс-модуль с прозрачной крышкой и цветными винтами
+    svg += `<rect x="${x + 3}" y="${y + 22}" width="${w - 6}" height="${modH - 44}" rx="3" fill="#e2e8f0" stroke="#64748b" stroke-width="1"/>`;
+    const rows = m.kind === 'cross4' ? 4 : 2;
+    const rowCols = ['#dc2626', '#92400e', '#475569', '#2563eb'];
+    for (let r = 0; r < rows; r++) {
+      const ry = y + 27 + r * (m.kind === 'cross4' ? 16 : 30);
+      svg += `<rect x="${x + 6}" y="${ry}" width="${w - 12}" height="11" rx="2" fill="#cbd5e1" stroke="#94a3b8" stroke-width="0.7"/>`;
+      for (let c = 0; c < 4; c++) {
+        const bx = x + 12 + c * ((w - 24) / 3);
+        svg += `<circle cx="${bx}" cy="${ry + 5.5}" r="2.6" fill="${rowCols[r]}" stroke="#1e293b" stroke-width="0.6"/>`;
+      }
+    }
+    svg += `<rect x="${x + 8}" y="${y + modH - 28}" width="${w - 16}" height="8" rx="2" fill="#facc15"/>`;
+    svg += `<text x="${cx}" y="${y + modH - 22}" font-size="6.5" font-weight="800" fill="#0f172a" text-anchor="middle">${m.nom}</text>`;
+  } else if (m.kind === 'busN' || m.kind === 'busPE') {
+    // Шина N (синяя) или PE (жёлто-зелёная) в изоляторе
+    const busCol = m.kind === 'busN' ? '#2563eb' : '#16a34a';
+    const busSub = m.kind === 'busN' ? '#93c5fd' : '#facc15';
+    svg += `<rect x="${x + 4}" y="${y + 24}" width="${w - 8}" height="${modH - 48}" rx="4" fill="${busCol}" stroke="#1e293b" stroke-width="1"/>`;
+    svg += `<rect x="${x + 8}" y="${y + 32}" width="${w - 16}" height="${modH - 64}" rx="2" fill="#eab308" stroke="#854d0e" stroke-width="0.8"/>`;
+    for (let k = 0; k < 5; k++) {
+      const ky = y + 38 + k * 10;
+      svg += `<circle cx="${cx - 7}" cy="${ky}" r="2.3" fill="#475569"/><circle cx="${cx + 7}" cy="${ky}" r="2.3" fill="#475569"/>`;
+    }
+    svg += `<text x="${cx}" y="${y + 21}" font-size="8" font-weight="900" fill="${busSub}" text-anchor="middle">${m.kind === 'busN' ? 'ШИНА N' : 'ШИНА PE'}</text>`;
+  } else {
+    // Автоматические выключатели, УЗО, Дифавтоматы, Контакторы
+    svg += `<rect x="${x + 3}" y="${y + 21}" width="${w - 6}" height="3" rx="1" fill="${ser.accent}"/>`;
+    svg += `<text x="${x + 5}" y="${y + 32}" font-size="7.5" font-weight="900" fill="${ser.text}">${ser.brand}</text>`;
+    svg += `<text x="${x + 5}" y="${y + 40}" font-size="6" font-weight="700" fill="#64748b">${ser.line}</text>`;
+    svg += `<text x="${x + 5}" y="${y + 50}" font-size="8.5" font-weight="800" fill="#0f172a">${m.nom}</text>`;
+
+    // Окошко индикатора состояния (зелёное/красное)
+    const indCol = m.style === 'main' ? '#dc2626' : '#16a34a';
+    svg += `<rect x="${x + 5}" y="${y + 54}" width="7" height="4" rx="1" fill="${indCol}"/>`;
+
+    // Кнопка "Т" (Тест) для УЗО и Дифавтоматов
+        if (m.kind === 'rcd2' || m.kind === 'rcd4' || m.kind === 'rcbo') {
+      svg += `<rect x="${x + w - 18}" y="${y + 27}" width="13" height="11" rx="2" fill="${ser.rcdBtn}" stroke="#334155" stroke-width="0.8"/>`;
+      svg += `<text x="${x + w - 11.5}" y="${y + 35}" font-size="7" font-weight="900" fill="#0f172a" text-anchor="middle">T</text>`;
+      svg += `<text x="${x + w - 7}" y="${y + modH - 21}" font-size="7" font-weight="800" fill="#2563eb" text-anchor="middle">N</text>`;
+    }
+
+    if (m.kind === 'cont2' || m.kind === 'cont4') {
+      svg += `<text x="${x + w - 8}" y="${y + 32}" font-size="6.5" font-weight="800" fill="#64748b" text-anchor="middle">A1</text>`;
+      svg += `<text x="${x + w - 8}" y="${y + modH - 21}" font-size="6.5" font-weight="800" fill="#64748b" text-anchor="middle">A2</text>`;
+    }
+
+    const leverCol = m.style === 'main' ? '#dc2626' : (m.style === 'rcd' ? '#2563eb' : ser.lever);
+    svg += `<rect x="${x + 4}" y="${y + 62}" width="${w - 8}" height="15" rx="2.5" fill="${leverCol}" stroke="#0f172a" stroke-width="1"/>`;
+    svg += `<line x1="${x + 6}" y1="${y + 67}" x2="${x + w - 6}" y2="${y + 67}" stroke="rgba(255,255,255,0.35)" stroke-width="1.2"/>`;
+  }
+
+  // Белая маркировочная бирка под аппаратом
+  svg += `<rect x="${x + 1}" y="${y + modH + 3}" width="${w - 2}" height="18" rx="3" fill="#ffffff" stroke="#64748b" stroke-width="0.9"/>`;
+  svg += `<text x="${cx}" y="${y + modH + 14.5}" font-size="8" font-weight="700" fill="#0f172a" text-anchor="middle">${String(m.label || '').slice(0, m.mods * 6 + 3)}</text>`;
+
+  svg += `</g>`;
+  return { svg, terms };
 }
+
 function buildAssembly() {
+  const serKey = document.getElementById('sh-series').value || 'iek';
+  const ser = SERIES_INFO[serKey] || SERIES_INFO.iek;
   const phases = Number(document.getElementById('sh-phases').value);
   const mainNom = document.getElementById('sh-main').value;
   const hasRelay = document.getElementById('sh-relay').checked;
   const hasCross = document.getElementById('sh-cross').checked;
+  const hasBuses = document.getElementById('sh-buses').checked;
 
   const modules = [];
+  let seq = 1;
+  const pushMod = obj => modules.push({ uid: 'm' + (seq++), ...obj });
+
   const mainMods = phases === 3 ? 3 : 2;
-  modules.push({ label: 'Ввод', nom: mainNom, mods: mainMods, style: 'main', phase: phases === 3 ? 'L1-L3' : 'L', specName: `Автомат ${phases === 3 ? '3P' : '2P'} ${mainNom}` });
+  pushMod({ kind: phases === 3 ? 'mcb3' : 'mcb2', label: 'Ввод', nom: mainNom, mods: mainMods, style: 'main', phase: phases === 3 ? 'L1-L3' : 'L', specName: `${ser.mcbPrefix} ${phases === 3 ? '3P' : '2P'} ${mainNom}` });
 
   if (hasRelay) {
     if (phases === 3) {
-      ['L1', 'L2', 'L3'].forEach(ph => modules.push({ label: `Реле ${ph}`, nom: '63А', mods: 2, style: 'relay', phase: ph, specName: 'Реле напряжения 63А (2 мод.)' }));
+      ['L1', 'L2', 'L3'].forEach(ph => pushMod({ kind: 'relay', label: `Реле ${ph}`, nom: '63А', mods: 2, style: 'relay', phase: ph, specName: 'Реле напряжения 63А (2 мод.)' }));
     } else {
-      modules.push({ label: 'Реле напр.', nom: '63А', mods: 2, style: 'relay', phase: 'L', specName: 'Реле напряжения 63А (2 мод.)' });
+      pushMod({ kind: 'relay', label: 'Реле напр.', nom: '63А', mods: 2, style: 'relay', phase: 'L', specName: 'Реле напряжения 63А (2 мод.)' });
     }
   }
 
   if (hasCross) {
     const cmMods = phases === 3 ? 4 : 2;
-    modules.push({ label: 'Кросс-мод.', nom: phases === 3 ? '4×7' : '2×7', mods: cmMods, style: 'normal', phase: '', specName: `Кросс-модуль ${phases === 3 ? '4×7 (4 мод.)' : '2×7 (2 мод.)'}` });
+    pushMod({ kind: phases === 3 ? 'cross4' : 'cross2', label: 'Кросс-мод.', nom: phases === 3 ? '4×7' : '2×7', mods: cmMods, style: 'normal', phase: '', specName: `Кросс-модуль ${phases === 3 ? '4×7 (4 мод.)' : '2×7 (2 мод.)'}` });
+  }
+
+  if (hasBuses) {
+    pushMod({ kind: 'busN', label: 'Шина N', nom: 'N', mods: 2, style: 'normal', phase: 'N', specName: 'Шина нулевая N на DIN-рейку' });
+    pushMod({ kind: 'busPE', label: 'Шина PE', nom: 'PE', mods: 2, style: 'normal', phase: 'PE', specName: 'Шина заземления PE на DIN-рейку' });
   }
 
   const phaseLoad = { L1: 0, L2: 0, L3: 0 };
   const assigned = groups.map(g => {
-    if (phases === 1 || g.kind === 'mcb3' || g.kind === 'rcd4') return { ...g, phase: phases === 3 ? 'L1-L3' : 'L' };
+    if (phases === 1 || g.kind === 'mcb3' || g.kind === 'mcb4' || g.kind === 'rcd4' || g.manual) return { ...g, phase: phases === 3 ? 'L1-L3' : 'L' };
     const minPh = ['L1', 'L2', 'L3'].sort((a, b) => phaseLoad[a] - phaseLoad[b])[0];
     phaseLoad[minPh] += Number(g.kw || 1);
     return { ...g, phase: minPh };
@@ -291,37 +504,159 @@ function buildAssembly() {
     ['L1', 'L2', 'L3'].forEach(ph => {
       const phGroups = assigned.filter(g => g.phase === ph && g.groupRcd);
       if (phGroups.length) {
-        modules.push({ label: `УЗО ${ph}`, nom: '40А 30мА', mods: 2, style: 'rcd', phase: ph, specName: 'УЗО 2P 40А 30мА (тип A)' });
-        phGroups.forEach(g => modules.push({ label: g.name, nom: g.nom, mods: g.mods, style: g.kind === 'rcbo' ? 'rcd' : 'normal', phase: ph, specName: `${g.kind === 'rcbo' ? 'Дифавтомат 2P' : 'Автомат 1P'} ${g.nom}` }));
+        pushMod({ kind: 'rcd2', label: `УЗО ${ph}`, nom: '40А 30мА', mods: 2, style: 'rcd', phase: ph, specName: `${ser.rcdPrefix} 2P 40А 30мА` });
+        phGroups.forEach(g => pushMod({ kind: g.kind, label: g.name, nom: g.nom, mods: g.mods, style: g.kind === 'rcbo' ? 'rcd' : 'normal', phase: ph, specName: `${g.kind === 'rcbo' ? ser.rcboPrefix : ser.mcbPrefix + ' 1P'} ${g.nom}` }));
       }
     });
   } else {
     const rcdGroups = assigned.filter(g => g.groupRcd);
     if (rcdGroups.length) {
-      modules.push({ label: 'УЗО групп.', nom: '40А 30мА', mods: 2, style: 'rcd', phase: 'L', specName: 'УЗО 2P 40А 30мА (тип A)' });
-      rcdGroups.forEach(g => modules.push({ label: g.name, nom: g.nom, mods: g.mods, style: g.kind === 'rcbo' ? 'rcd' : 'normal', phase: 'L', specName: `Автомат 1P ${g.nom}` }));
+      pushMod({ kind: 'rcd2', label: 'УЗО групп.', nom: '40А 30мА', mods: 2, style: 'rcd', phase: 'L', specName: `${ser.rcdPrefix} 2P 40А 30мА` });
+      rcdGroups.forEach(g => pushMod({ kind: g.kind, label: g.name, nom: g.nom, mods: g.mods, style: g.kind === 'rcbo' ? 'rcd' : 'normal', phase: 'L', specName: `${ser.mcbPrefix} 1P ${g.nom}` }));
     }
   }
 
   assigned.filter(g => !g.groupRcd).forEach(g => {
-    const kindTitle = g.kind === 'rcbo' ? 'Дифавтомат 2P' : (g.kind === 'mcb3' ? 'Автомат 3P' : (g.kind === 'mcb2' ? 'Автомат 2P' : 'Автомат 1P'));
-    modules.push({ label: g.name, nom: g.nom, mods: g.mods, style: g.kind === 'rcbo' ? 'rcd' : 'normal', phase: g.phase, specName: `${kindTitle} ${g.nom}` });
+    const labelMap = {
+      mcb1: `${ser.mcbPrefix} 1P`, mcb2: `${ser.mcbPrefix} 2P`, mcb3: `${ser.mcbPrefix} 3P`, mcb4: `${ser.mcbPrefix} 4P`,
+      rcd2: `${ser.rcdPrefix} 2P`, rcd4: `${ser.rcdPrefix} 4P`, rcbo: ser.rcboPrefix,
+      relay: 'Реле напряжения 63А', cont2: 'Контактор 2P (1 мод.)', cont4: 'Контактор 4P (2 мод.)',
+      cross2: 'Кросс-модуль 2×7', cross4: 'Кросс-модуль 4×7', busN: 'Шина нулевая N', busPE: 'Шина земли PE'
+    };
+    pushMod({ kind: g.kind, label: g.name, nom: g.nom, mods: g.mods, style: (g.kind === 'rcbo' || g.kind === 'rcd2' || g.kind === 'rcd4') ? 'rcd' : 'normal', phase: g.phase, specName: `${labelMap[g.kind] || g.kind} ${g.nom}` });
   });
 
-  return { modules, phaseLoad, phases };
+  return { modules, phaseLoad, phases, ser };
+}
+function buildOrthogonalRoundedPath(pts, radius = 7) {
+  if (!pts || pts.length < 2) return '';
+  let d = `M ${pts[0].x} ${pts[0].y}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+    const v1x = p1.x - p0.x, v1y = p1.y - p0.y;
+    const v2x = p2.x - p1.x, v2y = p2.y - p1.y;
+    const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+    const r = Math.min(radius, l1 / 2, l2 / 2);
+    if (r < 0.5) { d += ` L ${p1.x} ${p1.y}`; continue; }
+    const s1x = p1.x - (v1x / l1) * r, s1y = p1.y - (v1y / l1) * r;
+    const s2x = p1.x + (v2x / l2) * r, s2y = p1.y + (v2y / l2) * r;
+    d += ` L ${s1x} ${s1y} Q ${p1.x} ${p1.y} ${s2x} ${s2y}`;
+  }
+  const last = pts[pts.length - 1];
+  d += ` L ${last.x} ${last.y}`;
+  return d;
 }
 
-function renderAll() {
-  document.getElementById('grp-cnt').textContent = groups.length;
-  document.getElementById('grp-list').innerHTML = groups.map(g => `
-    <div class="item-row">
-      <div style="min-width:0;flex:1;"><strong>${g.name}</strong><br><small style="color:#64748b;">${g.nom} · ${g.kw} кВт · Кабель ${g.cable}</small></div>
-      <button class="btn-red" onclick="delGroup(${g.id})">✕</button>
-    </div>`).join('') || '<div style="text-align:center;color:#94a3b8;font-size:12px;padding:12px;">Добавьте первую группу слева</div>';
+function getWirePoints(w) {
+  const t1 = terminalCoords[w.from];
+  const t2 = terminalCoords[w.to];
+  if (!t1 || !t2) return null;
 
-  const { modules, phaseLoad, phases } = buildAssembly();
+  const stub1 = t1.side === 'T' ? -18 : 18;
+  const stub2 = t2.side === 'T' ? -18 : 18;
+  const y1 = t1.y + stub1;
+  const y2 = t2.y + stub2;
+
+  if (Math.abs(t1.x - t2.x) < 1 && t1.side !== t2.side) {
+    return [t1, t2];
+  }
+
+  const midY = w.midY !== undefined ? w.midY : Math.round((y1 + y2) / 2);
+  return [
+    { x: t1.x, y: t1.y },
+    { x: t1.x, y: midY },
+    { x: t2.x, y: midY },
+    { x: t2.x, y: t2.y }
+  ];
+}
+
+function onTerminalClick(termId) {
+  const hint = document.getElementById('wire-hint');
+  if (!selectedTerm) {
+    selectedTerm = termId;
+    if (hint) hint.textContent = '🔌 Выбрана первая клемма — теперь нажмите на вторую клемму для прокладки провода (или на ту же для отмены).';
+    renderSvgShield();
+    return;
+  }
+  if (selectedTerm === termId) {
+    selectedTerm = null;
+    if (hint) hint.textContent = '💡 Нажмите на любую круглую клемму сверху или снизу модуля, затем на вторую — построится провод под 90°.';
+    renderSvgShield();
+    return;
+  }
+  const t1 = terminalCoords[selectedTerm];
+  const t2 = terminalCoords[termId];
+  const sec = document.getElementById('wire-sec')?.value || '6';
+  const offsetIdx = (wires.length % 6) * 5 - 12;
+  const baseY = t1 && t2 ? Math.round(((t1.y + (t1.side === 'T' ? -22 : 22)) + (t2.y + (t2.side === 'T' ? -22 : 22))) / 2) + offsetIdx : 120;
+
+  const newWire = {
+    id: 'w_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+    from: selectedTerm,
+    to: termId,
+    color: curWireColor,
+    sec,
+    midY: baseY
+  };
+  wires.push(newWire);
+  selectedTerm = null;
+  selectedWireId = newWire.id;
+  if (hint) hint.textContent = '✅ Провод проложен! Потяните его горизонтальную часть вверх или вниз, чтобы уложить трассу.';
+  renderSvgShield();
+  renderSpecTable();
+}
+
+function selectWire(wId, e) {
+  if (e) e.stopPropagation();
+  selectedWireId = (selectedWireId === wId) ? null : wId;
+  const delBtn = document.getElementById('btn-del-wire');
+  if (delBtn) delBtn.style.display = selectedWireId ? 'inline-block' : 'none';
+  renderSvgShield();
+}
+
+function deleteSelectedWire() {
+  if (!selectedWireId) return;
+  wires = wires.filter(w => w.id !== selectedWireId);
+  selectedWireId = null;
+  const delBtn = document.getElementById('btn-del-wire');
+  if (delBtn) delBtn.style.display = 'none';
+  renderSvgShield();
+  renderSpecTable();
+}
+
+let draggingWireId = null;
+function startDragWireMidY(wId, e) {
+  e.stopPropagation();
+  draggingWireId = wId;
+  selectedWireId = wId;
+  const delBtn = document.getElementById('btn-del-wire');
+  if (delBtn) delBtn.style.display = 'inline-block';
+}
+
+window.addEventListener('pointermove', e => {
+  if (!draggingWireId) return;
+  const svg = document.getElementById('shield-svg');
+  const w = wires.find(x => x.id === draggingWireId);
+  if (!svg || !w) return;
+  const rect = svg.getBoundingClientRect();
+  const scaleY = svg.viewBox.baseVal.height ? (svg.viewBox.baseVal.height / rect.height) : 1;
+  const y = Math.round((e.clientY - rect.top) * scaleY);
+  w.midY = Math.max(12, Math.min(svg.height.baseVal.value - 12, y));
+  renderSvgShield();
+});
+
+window.addEventListener('pointerup', () => {
+  if (draggingWireId) {
+    draggingWireId = null;
+    renderSpecTable();
+  }
+});
+
+function renderSvgShield() {
+  const svgEl = document.getElementById('shield-svg');
+  if (!svgEl) return;
+  const { modules, ser } = buildAssembly();
   const rowCap = Number(document.getElementById('sh-row-mods').value);
-  const totalMods = modules.reduce((s, m) => s + m.mods, 0);
 
   const rails = [[]];
   let curUsed = 0;
@@ -331,55 +666,235 @@ function renderAll() {
     curUsed += m.mods;
   });
 
-  const stdSizes =[12, 18, 24, 36, 48, 54, 72];
-  const minNeed = Math.max(totalMods + 2, rails.length * rowCap);
-  const boxSize = stdSizes.find(s => s >= minNeed) || (rails.length * rowCap);
+  const modW = 36;
+  const modH = 114;
+  const padX = 28;
+  const padY = 44;
+  const rowGap = 186;
+  const totalW = padX * 2 + rowCap * modW;
+  const totalH = padY + rails.length * rowGap + 16;
+
+  svgEl.setAttribute('width', totalW);
+  svgEl.setAttribute('height', totalH);
+  svgEl.setAttribute('viewBox', `0 0 ${totalW} ${totalH}`);
+
+  terminalCoords = {};
+  let railsBgSvg = '';
+  let modulesSvg = '';
+  let termsSvg = '';
+
+  rails.forEach((rMods, rIdx) => {
+    const ry = padY + rIdx * rowGap;
+    const railW = rowCap * modW;
+
+    // Металлическая DIN-рейка с перфорацией
+    railsBgSvg += `<g>
+      <text x="${padX}" y="${ry - 16}" font-size="11" font-weight="700" fill="#94a3b8">DIN-рейка №${rIdx + 1} (${rMods.reduce((s, x) => s + x.mods, 0)} / ${rowCap} мод.)</text>
+      <rect x="${padX - 8}" y="${ry + 44}" width="${railW + 16}" height="26" rx="2" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="${padX - 8}" y="${ry + 49}" width="${railW + 16}" height="16" fill="#94a3b8"/>
+    </g>`;
+
+    let cx = padX;
+    rMods.forEach(m => {
+      const res = drawRealisticModuleSVG(m, cx, ry, modW, modH, ser);
+      modulesSvg += res.svg;
+      res.terms.forEach(t => {
+        terminalCoords[t.id] = t;
+        const isSel = selectedTerm === t.id;
+        termsSvg += `<circle class="term-dot ${isSel ? 'selected' : ''}" cx="${t.x}" cy="${t.y}" r="${isSel ? 7 : 4.2}" fill="${t.color}" stroke="#0f172a" stroke-width="1.2" onclick="onTerminalClick('${t.id}')"/>`;
+      });
+      cx += m.mods * modW;
+    });
+
+    // Пустые слоты рейки
+    const used = rMods.reduce((s, x) => s + x.mods, 0);
+    for (let e = used; e < rowCap; e++) {
+      const ex = padX + e * modW;
+      railsBgSvg += `<rect x="${ex + 1}" y="${ry + 12}" width="${modW - 2}" height="${modH - 24}" rx="3" fill="none" stroke="#1e293b" stroke-dasharray="3 3" stroke-width="1"/>`;
+    }
+  });
+
+  // Отрисовка проводов
+  let wiresSvg = '<g id="wires-layer">';
+  wires.forEach(w => {
+    const pts = getWirePoints(w);
+    if (!pts) return;
+    const d = buildOrthogonalRoundedPath(pts, 7);
+    const isSel = selectedWireId === w.id;
+    const strokeW = Math.max(2.6, Math.min(5.2, Number(w.sec || 4) * 0.65));
+    const dash = w.color === '#16a34a' ? 'stroke-dasharray="7 4"' : '';
+
+    // Тень провода для объёма
+    wiresSvg += `<path d="${d}" fill="none" stroke="rgba(0,0,0,0.55)" stroke-width="${strokeW + 2}" stroke-linecap="round"/>`;
+    if (w.color === '#16a34a') {
+      wiresSvg += `<path d="${d}" fill="none" stroke="#eab308" stroke-width="${strokeW}" stroke-linecap="round"/>`;
+    }
+    wiresSvg += `<path d="${d}" fill="none" stroke="${isSel ? '#facc15' : w.color}" ${dash} stroke-width="${isSel ? strokeW + 1.2 : strokeW}" stroke-linecap="round"/>`;
+    wiresSvg += `<path class="wire-hit" d="${d}" onclick="selectWire('${w.id}', event)"/>`;
+
+    // Ползунок на горизонтальной полке для перетаскивания вверх/вниз
+    if (pts.length >= 4) {
+      const hx = (pts[1].x + pts[2].x) / 2;
+      const hy = pts[1].y;
+      wiresSvg += `<rect class="wire-seg-handle" x="${hx - 14}" y="${hy - 5}" width="28" height="10" rx="5" fill="${isSel ? '#facc15' : '#1e293b'}" stroke="#fff" stroke-width="1.2" onpointerdown="startDragWireMidY('${w.id}', event)"/>`;
+    }
+  });
+  wiresSvg += '</g>';
+
+  // Порядок слоёв: либо провода Спереди (поверх модулей), либо За рейкой (под модулями)
+  svgEl.innerHTML = wireLayerFront
+    ? (railsBgSvg + modulesSvg + wiresSvg + termsSvg)
+    : (railsBgSvg + wiresSvg + modulesSvg + termsSvg);
+}
+
+function autoRouteDefaultWires() {
+  renderSvgShield();
+  const { modules, phases } = buildAssembly();
+  wires = [];
+  const mainMod = modules.find(m => m.style === 'main');
+  const relays = modules.filter(m => m.kind === 'relay');
+  const cross = modules.find(m => m.kind === 'cross4' || m.kind === 'cross2');
+
+  if (mainMod && relays.length) {
+    relays.forEach((rel, idx) => {
+      const pIdx = Math.min(idx, mainMod.mods - 1);
+      const col = idx === 0 ? '#dc2626' : (idx === 1 ? '#92400e' : '#64748b');
+      const t1 = terminalCoords[`${mainMod.uid}_B_${pIdx}`];
+      const t2 = terminalCoords[`${rel.uid}_T_0`];
+      if (t1 && t2) {
+        wires.push({
+          id: 'aw_' + idx, from: t1.id, to: t2.id, color: col, sec: '6',
+          midY: Math.round(t1.y + 18 + idx * 6)
+        });
+      }
+    });
+  }
+
+  if (relays.length && cross) {
+    relays.forEach((rel, idx) => {
+      const col = idx === 0 ? '#dc2626' : (idx === 1 ? '#92400e' : '#64748b');
+      const t1 = terminalCoords[`${rel.uid}_B_0`];
+      const t2 = terminalCoords[`${cross.uid}_T_${Math.min(idx, 3)}`];
+      if (t1 && t2) {
+        wires.push({
+          id: 'awc_' + idx, from: t1.id, to: t2.id, color: col, sec: '6',
+          midY: Math.round(t1.y + 24 + idx * 6)
+        });
+      }
+    });
+  }
+
+  selectedWireId = null;
+  renderSvgShield();
+  renderSpecTable();
+}
+function renderSpecTable() {
+  const { modules, phaseLoad, phases } = buildAssembly();
+  const rowCap = Number(document.getElementById('sh-row-mods').value);
+  const totalMods = modules.reduce((s, m) => s + m.mods, 0);
+  const rowsCount = Math.max(1, Math.ceil(totalMods / rowCap));
+  const stdSizes =;
+  const boxSize = stdSizes.find(s => s >= Math.max(totalMods + 2, rowsCount * rowCap)) || (rowsCount * rowCap);
 
   document.getElementById('vis-title').textContent = document.getElementById('sh-title').value || 'Компоновка щита';
-  document.getElementById('vis-meta').textContent = `Занято: ${totalMods} мод. · Рекомендуемый корпус: на ${boxSize} модулей (${rails.length} ряд. по ${rowCap} мод.)`;
+  document.getElementById('vis-meta').textContent = `Занято: ${totalMods} мод. · Корпус: на ${boxSize} мод. (${rowsCount} ряд. по ${rowCap} мод.) · Проводов: ${wires.length} шт.`;
   document.getElementById('phase-load-box').innerHTML = phases === 3
     ? `Нагрузка: <span class="badge b-l1">L1: ${phaseLoad.L1.toFixed(1)} кВт</span> <span class="badge b-l2">L2: ${phaseLoad.L2.toFixed(1)} кВт</span> <span class="badge b-l3">L3: ${phaseLoad.L3.toFixed(1)} кВт</span>`
     : '';
 
-  const unitW = 34;
-  document.getElementById('shield-canvas').innerHTML = rails.map((rMods, rIdx) => {
-    const usedInRow = rMods.reduce((s, m) => s + m.mods, 0);
-    const freeSlots = Math.max(0, rowCap - usedInRow);
-    const modsHtml = rMods.map(m => {
-      const w = m.mods * unitW + (m.mods - 1) * 2;
-      const screws = Array.from({ length: m.mods }).map(() => '<span class="screw"></span>').join('');
-      const phColor = m.phase === 'L1' ? '#d97706' : (m.phase === 'L2' ? '#059669' : (m.phase === 'L3' ? '#dc2626' : '#64748b'));
-      return `<div style="width:${w}px;flex-shrink:0;">
-        <div class="mod-unit" style="width:100%;">
-          <div class="mod-screws">${screws}</div>
-          <div class="mod-brand" style="color:${phColor};">${m.phase || 'MOD'}</div>
-          <div class="mod-nom">${m.nom}</div>
-          <div class="mod-lever ${m.style}"></div>
-          <div class="mod-screws">${screws}</div>
-        </div>
-        <div class="mod-tag" title="${m.label}">${m.label}</div>
-      </div>`;
-    }).join('');
-    const emptyHtml = Array.from({ length: freeSlots }).map(() => `<div class="empty-slot" style="width:${unitW}px;"></div>`).join('');
-    return `<div style="font-size:11px;font-weight:700;color:#334155;margin-bottom:4px;">DIN-рейка №${rIdx + 1} (${usedInRow} / ${rowCap} мод.)</div>
-      <div class="rail-wrap"><div class="rail-bar"></div><div class="rail-mods">${modsHtml}${emptyHtml}</div></div>`;
-  }).join('');
-
   const specMap = {};
-  specMap[`Корпус щита на ${boxSize} модулей`] = 1;
-  modules.forEach(m => { specMap[m.specName] = (specMap[m.specName] || 0) + 1; });
+  specMap[`Корпус щита на ${boxSize} модулей`] = '1 шт.';
+  modules.forEach(m => {
+    const prev = parseInt(specMap[m.specName] || '0', 10);
+    specMap[m.specName] = (prev + 1) + ' шт.';
+  });
+
+  const wireLenMap = {};
+  wires.forEach(w => {
+    const pts = getWirePoints(w);
+    if (!pts) return;
+    let pxLen = 0;
+    for (let i = 1; i < pts.length; i++) pxLen += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    const meters = Math.max(0.25, Math.round((pxLen / 36) * 0.035 * 10) / 10);
+    const cName = w.color === '#2563eb' ? 'синий (N)' : (w.color === '#16a34a' ? 'жёлто-зелёный (PE)' : 'фазный (L)');
+    const key = `Провод монтажный ПуГВ 1×${w.sec || '6'} мм² ${cName}`;
+    wireLenMap[key] = (wireLenMap[key] || 0) + meters;
+  });
+  Object.entries(wireLenMap).forEach(([k, m]) => {
+    specMap[k] = `${Math.ceil(m * 10) / 10} м`;
+  });
+
   document.getElementById('spec-table').innerHTML = `<table>
-    <thead><tr><th style="width:36px;">№</th><th>Наименование оборудования</th><th style="width:80px;">Кол-во</th></tr></thead>
-    <tbody>${Object.entries(specMap).map(([k, v], i) => `<tr><td>${i + 1}</td><td>${k}</td><td><strong>${v} шт.</strong></td></tr>`).join('')}</tbody>
+    <thead><tr><th style="width:36px;">№</th><th>Наименование оборудования и материалов</th><th style="width:90px;">Кол-во</th></tr></thead>
+    <tbody>${Object.entries(specMap).map(([k, v], i) => `<tr><td>${i + 1}</td><td>${k}</td><td><strong>${v}</strong></td></tr>`).join('')}</tbody>
   </table>`;
+}
+
+function renderAll() {
+  document.getElementById('grp-cnt').textContent = groups.length;
+  document.getElementById('grp-list').innerHTML = groups.map(g => `
+    <div class="item-row">
+      <div style="min-width:0;flex:1;"><strong>${g.name}</strong><br><small style="color:#94a3b8;">${g.nom} · ${g.kw} кВт · Кабель ${g.cable}</small></div>
+      <button class="btn-red" onclick="delGroup(${g.id})">✕</button>
+    </div>`).join('') || '<div style="text-align:center;color:#64748b;font-size:12px;padding:12px;">Добавьте первую группу слева</div>';
+
+  renderSvgShield();
+  renderSpecTable();
+}
+
+function loadPreset(mode) {
+  wires = [];
+  selectedTerm = null;
+  selectedWireId = null;
+  if (mode === '1ph') {
+    document.getElementById('sh-phases').value = '1';
+    document.getElementById('sh-main').value = 'C40';
+    document.getElementById('sh-row-mods').value = '18';
+    groups = [
+      { id: 1, name: 'Варочная', kw: 7.0, kind: 'mcb1', mods: 1, nom: 'C32', cable: '3×6', groupRcd: true },
+      { id: 2, name: 'Духовка', kw: 3.2, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 3, name: 'Роз. кухня', kw: 3.0, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 4, name: 'Стиралка', kw: 2.2, kind: 'rcbo', mods: 2, nom: 'C16 10mA', cable: '3×2.5', groupRcd: false },
+      { id: 5, name: 'Санузел', kw: 1.5, kind: 'rcbo', mods: 2, nom: 'C16 10mA', cable: '3×2.5', groupRcd: false },
+      { id: 6, name: 'Комната', kw: 2.5, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 7, name: 'Кондиц.', kw: 1.2, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 8, name: 'Свет', kw: 0.8, kind: 'mcb1', mods: 1, nom: 'B10', cable: '3×1.5', groupRcd: true }
+    ];
+  } else {
+    document.getElementById('sh-phases').value = '3';
+    document.getElementById('sh-main').value = 'C40';
+    document.getElementById('sh-row-mods').value = '18';
+    groups = [
+      { id: 1, name: 'Варочная', kw: 7.5, kind: 'mcb3', mods: 3, nom: 'C16', cable: '5×2.5', groupRcd: true },
+      { id: 2, name: 'Духовка', kw: 3.2, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 3, name: 'ПММ', kw: 2.2, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 4, name: 'Роз. кухня', kw: 3.0, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 5, name: 'Стиралка', kw: 2.5, kind: 'rcbo', mods: 2, nom: 'C16 10mA', cable: '3×2.5', groupRcd: false },
+      { id: 6, name: 'Бойлер', kw: 2.0, kind: 'rcbo', mods: 2, nom: 'C16 30mA', cable: '3×2.5', groupRcd: false },
+      { id: 7, name: 'Гостиная', kw: 2.5, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 8, name: 'Спальня 1', kw: 2.0, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 9, name: 'Спальня 2', kw: 2.0, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 10, name: 'Кондиц.', kw: 2.4, kind: 'mcb1', mods: 1, nom: 'C16', cable: '3×2.5', groupRcd: true },
+      { id: 11, name: 'Свет 1', kw: 0.6, kind: 'mcb1', mods: 1, nom: 'B10', cable: '3×1.5', groupRcd: true },
+      { id: 12, name: 'Свет 2', kw: 0.6, kind: 'mcb1', mods: 1, nom: 'B10', cable: '3×1.5', groupRcd: true }
+    ];
+  }
+  renderAll();
+  autoRouteDefaultWires();
 }
 
 function exportShieldPDF() {
   if (typeof html2pdf === 'undefined') return alert('Для PDF откройте страницу с интернетом');
-  html2pdf().from(document.getElementById('pdf-area')).set({ margin: 8, filename: 'Схема_щита.pdf', html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' } }).save();
+  html2pdf().from(document.getElementById('pdf-area')).set({
+    margin: 8,
+    filename: 'Схема_и_спецификация_щита.pdf',
+    html2canvas: { scale: 2, backgroundColor: '#0f172a' },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+  }).save();
 }
 
 loadPreset('3ph');
 </script>
 </body>
 </html>
+

@@ -594,10 +594,10 @@ function openStage(sid) {
   document.getElementById('p-view-stages').classList.add('hidden');
   document.getElementById('p-view-stage-detail').classList.remove('hidden');
   document.getElementById('fab-add-obj')?.classList.add('hidden');
-  ();
+  renderStageDetail();
 }
 
-function setEstTab(t) { if (user.role === 'worker') t = 'fact'; curEstType = t; (); }
+function setEstTab(t) { if (user.role === 'worker') t = 'fact'; curEstType = t; renderStageDetail(); }
 
 function exportStagePDF(type) {
   if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');

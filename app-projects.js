@@ -274,16 +274,18 @@ function openObj(oid) {
     ? `<span onclick="viewDocPhoto(${d.id})" style="color:#2563eb;font-weight:bold;font-size:13px;cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🖼️ ${d.title}</span>`
     : `<a href="${d.url}" download="${d.title}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:bold;font-size:13px;text-decoration:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📄 ${d.title} ↗</a>`;
 
-  const docsHtml = `<div class="card" style="background:#f8fafc;border:1px dashed #cbd5e1;box-shadow:none;">
-    <div class="row" style="justify-content:space-between;margin-bottom:${docs.length ? '6px' : '0'};">
-      <h4 style="margin:0;color:#334155;">📁 Документы и схемы (${docs.length})</h4>
-      ${!isWorker ? `<button type="button" onclick="openAddDocModal(${o.id})" class="btn-sm btn-green">+ Добавить</button>` : ''}
-    </div>
-    ${docs.map(d => `<div class="list-row" style="padding:5px 0;">
-      ${openDocItem(d)}
-      ${!isWorker ? `<button type="button" onclick="delObjDoc(${d.id})" class="btn-sm btn-red btn-icon" style="margin-left:6px;" title="Удалить">${TRASH_SVG}</button>` : ''}
-    </div>`).join('') || '<div style="font-size:12px;color:#94a3b8;margin-top:4px;">Проекты, схемы щитов и чертежи ещё не прикреплены</div>'}
-  </div>`;
+    const docsHtml = docs.length === 0
+    ? (!isWorker ? `<button type="button" onclick="openAddDocModal(${o.id})" class="btn-sm" style="width:100%;margin:0 0 8px;padding:9px 12px;background:#f8fafc;border:1px dashed #cbd5e1;color:#334155;display:flex;align-items:center;justify-content:center;gap:6px;">📁 <span>Прикрепить документ или схему</span></button>` : '')
+    : `<div class="card" style="background:#f8fafc;border:1px dashed #cbd5e1;box-shadow:none;">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+        <h4 style="margin:0;color:#334155;">📁 Документы и схемы (${docs.length})</h4>
+        ${!isWorker ? `<button type="button" onclick="openAddDocModal(${o.id})" class="btn-sm btn-green">+ Добавить</button>` : ''}
+      </div>
+      ${docs.map(d => `<div class="list-row" style="padding:5px 0;">
+        ${openDocItem(d)}
+        ${!isWorker ? `<button type="button" onclick="delObjDoc(${d.id})" class="btn-sm btn-red btn-icon" style="margin-left:6px;" title="Удалить">${TRASH_SVG}</button>` : ''}
+      </div>`).join('')}
+    </div>`;
 
     const stagesList = oStages.map(s => {
     const st = getStageStatus(s);

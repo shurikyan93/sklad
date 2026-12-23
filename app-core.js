@@ -681,7 +681,7 @@ if (isDemoMode()) {
       : '';
   }
 
-  document.getElementById('hub-proj-btn')?.classList.toggle('hidden', isWorker && !uPerms.docs);
+  document.getElementById('hub-proj-btn')?.classList.toggle('hidden', isWorker);
   document.getElementById('hub-salary-btn')?.classList.toggle('hidden', !feat.salary);
   document.getElementById('hub-overhead-btn')?.classList.toggle('hidden', !isAdmin || !feat.overhead);
   document.getElementById('hub-reports-btn')?.classList.toggle('hidden', !isAdmin || !feat.reports);

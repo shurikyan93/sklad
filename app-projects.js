@@ -319,8 +319,7 @@ function openObj(oid) {
       ${!isWorker ? `<button type="button" onclick="copyClientLink(${o.id})" class="btn-sm btn-icon" title="Ссылка для заказчика">🔗</button>` : ''}
       ${!isWorker ? `<button type="button" onclick="editObjModal(${o.id})" class="btn-sm btn-icon" title="Редактировать">✏️</button>` : ''}
       ${!isWorker ? `<button type="button" onclick="exportObjectActPDF(${o.id})" class="btn-sm" title="Сводный акт по объекту в PDF">📄 Акт</button>` : ''}
-      <button type="button" onclick="backToObjList()" class="btn-sm btn-dark" style="margin-left:auto;">← Объекты</button>
-    </div>
+      </div>
   </div>${docsHtml}${stagesHtml}`;
 }
 
@@ -1336,16 +1335,14 @@ function renderStageDetail() {
 
   const completeHtml = (!isWorker && !isPrelim && !['done', 'completed', 'завершен', 'Завершен'].includes(String(s.status || ''))) ? `<div class="card"><button type="button" onclick="completeStage(${s.id})" class="btn-green">✅ Завершить этап и вернуть остатки на склад</button></div>` : '';
 
-  document.getElementById('p-view-stage-detail').innerHTML = `<div class="card">
+    document.getElementById('p-view-stage-detail').innerHTML = `<div class="card">
     <div style="margin-bottom:8px;">
       <small style="color:#64748b;">${o.name}</small>
-      <div class="row" style="gap:6px;margin-top:2px;">
-        <h3 style="margin:0;flex:1;min-width:0;">${s.name}</h3>
-        <button type="button" onclick="openObj(${curObjId})" class="btn-sm btn-dark">← Этапы</button>
-      </div>
+      <h3 style="margin:2px 0 0;">${s.name}</h3>
     </div>
     ${modeSwitcher}
   </div>${worksListHtml}${matsListHtml}${paysHtml}${completeHtml}`;
+
 }
 
 function renameStageModal(sid) {
@@ -1643,7 +1640,7 @@ function openWorkerWorkModal() {
       <div id="sw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
       <div id="sw-shift-info" style="font-weight:bold;color:#059669;font-size:13px;margin-bottom:6px;"></div>
       <input id="sw-shift-note" placeholder="Комментарий к сменам (необязательно)">
-      <button type="button" onclick="toggleShiftVolsOverlay(true)" class="btn-sm btn-amber" style="width:100%;padding:9px;margin-bottom:6px;">📋 Указать выполненные объёмы (в отчёт этапа)<strong id="sw-vols-cnt"></strong></button>
+      ${(typeof getFeatures === 'function' && getFeatures().shift_vols) ? `<button type="button" onclick="toggleShiftVolsOverlay(true)" class="btn-sm btn-amber" style="width:100%;padding:9px;margin-bottom:6px;">📋 Указать выполненные объёмы (в отчёт этапа)<strong id="sw-vols-cnt"></strong></button>` : ''}
     </div>
     <div id="sw-piece-box" class="hidden">
       <div id="sw-vols-modal-wrap">

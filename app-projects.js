@@ -1672,6 +1672,10 @@ function openWorkerWorkModal() {
         </div>
       </div>
     </div>
+        <label style="display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;margin-top:6px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;font-size:12px;color:#334155;cursor:pointer;">
+      📸 <span>Прикрепить фотоотчёт к этапу (необязательно)</span>
+      <input id="sw-photo-inp" type="file" accept="image/*" multiple class="hidden" onchange="this.previousElementSibling.textContent = this.files.length ? 'Выбрано фото: ' + this.files.length + ' шт.' : 'Прикрепить фотоотчёт к этапу (необязательно)'">
+    </label>
     <div class="row" style="margin-top:8px;"><button id="sw-submit-btn" onclick="submitWorkerWork()" class="btn-green">Отправить на проверку</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   onWorkerObjChange();
   toggleWorkerWorkMode();
@@ -1747,6 +1751,27 @@ async function submitWorkerWork() {
     shiftSelectedDates = new Set([new Date().toISOString().slice(0, 10)]);
     workerQtyMap = {};
     workerCustomItems = [];
+            const photoInp = document.getElementById('sw-photo-inp');
+  if (photoInp && photoInp.files && photoInp.files.length && oid && sid) {
+    for (const file of Array.from(photoInp.files)) {
+      const dataUrl = await new Promise(res => {
+        const img = new Image();
+        img.onload = () => {
+          const sc = Math.min(1, 1000 / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          res(c.toDataURL('image/jpeg', 0.75));
+        };
+        img.onerror = () => res(null);
+        img.src = URL.createObjectURL(file);
+      });
+      if (dataUrl) {
+        await api('object_docs', 'POST', { object_id: Number(oid), title: `[STAGE:${sid}] Фото от ${user.name} (${new Date().toLocaleDateString('ru-RU')})`, url: dataUrl });
+      }
+    }
+  }
+
     closeModal();
     return await refresh();
   }

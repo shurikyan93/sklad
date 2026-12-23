@@ -558,15 +558,25 @@ function openFeaturesModal() {
     <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleFeature('${key}', this.checked)" style="width:20px;height:20px;margin:0;accent-color:#059669;">
   </label>`;
 
-    openModal(`<h3>⚙️ Настройки приложения</h3>
+  openModal(`<h3>⚙️ Настройки приложения</h3>
     <div style="border-top:1px solid #e2e8f0;margin-bottom:10px;">
       ${row('prelim', 'Предварительное КП (два режима сметы)', 'Разделение этапа на КП (предвар.) и Отчёт (факт)', !!f.prelim)}
+      ${row('shift_vols', 'Объёмы работ при подаче смены', 'Кнопка указания выполненных работ внутри окладной смены', !!f.shift_vols)}
       ${row('tools', 'Склад и инструмент', 'Учёт остатков, инструмента и QR-сканер', f.tools)}
       ${row('salary', 'Бригада, табель и ЗП', 'Сотрудники, смены и выплаты', f.salary)}
       ${row('receipts', 'Подотчёт и чеки сотрудников', 'Реестр чеков на возмещение в модуле ЗП', !!f.receipts)}
       ${row('price', 'Прайс-лист работ', 'Справочник расценок для сметы', f.price)}
       ${row('finance_all', 'Финансы, накладные и отчёты', 'Накладные расходы и сводная аналитика', finChecked)}
       ${row('bonus_reserve', 'Индикатор эффективности бригады', 'Сравнение сметной ЗП с выплаченными окладами', !!f.bonus_reserve)}
+    </div>
+
+    <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:10px;margin-bottom:10px;">
+      <strong style="font-size:13px;color:#0f172a;display:block;margin-bottom:6px;">📥 Перенос данных из Excel (101group и др.)</strong>
+      <div class="row" style="gap:6px;flex-wrap:wrap;">
+        <label class="btn-sm btn-blue" style="flex:1;margin:0;text-align:center;cursor:pointer;">Прайс-лист<input type="file" accept=".xlsx,.xls,.csv" onchange="importPriceExcel(this)" class="hidden"></label>
+        <label class="btn-sm btn-green" style="flex:1;margin:0;text-align:center;cursor:pointer;">Склад<input type="file" accept=".xlsx,.xls,.csv" onchange="importConsExcel(this)" class="hidden"></label>
+        <label class="btn-sm btn-dark" style="flex:1;margin:0;text-align:center;cursor:pointer;">Сотрудники<input type="file" accept=".xlsx,.xls,.csv" onchange="importEmpsExcel(this)" class="hidden"></label>
+      </div>
     </div>
 
     <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:10px;margin-bottom:10px;">
@@ -620,12 +630,22 @@ if (isDemoMode()) {
     demoBar.id = 'hub-demo-banner';
     hubHdrCard.parentNode.insertBefore(demoBar, hubHdrCard.nextSibling);
   }
-        if (demoBar) {
-        demoBar.innerHTML = `<div class="card" style="background:#fef3c7;border:1px solid #fcd34d;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-          <div style="font-size:12px;color:#92400e;"><strong>🧪 Демо-режим</strong> · данные на устройстве</div>
-          <div class="row" style="gap:4px;">
-            <button type="button" onclick="resetDemoMode(true)" class="btn-sm btn-red" style="width:auto;margin:0;padding:5px 9px;">С нуля</button>
-            <button type="button" onclick="resetDemoMode(false)" class="btn-sm btn-amber" style="width:auto;margin:0;padding:5px 9px;">Пример</button>
+              if (demoBar) {
+        const r = user?.role || 'admin';
+        const rBtn = (rl, lbl) => `<button type="button" onclick="setDemoRole('${rl}')" class="btn-sm" style="width:auto;margin:0;padding:4px 8px;font-size:11px;background:${r === rl ? '#0f172a' : '#fff'};color:${r === rl ? '#fff' : '#78350f'};border:1px solid #f59e0b;">${lbl}</button>`;
+        demoBar.innerHTML = `<div class="card" style="background:#fef3c7;border:1px solid #fcd34d;padding:8px 10px;">
+          <div class="row" style="justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+            <div style="font-size:12px;color:#92400e;"><strong>🧪 Демо-режим</strong></div>
+            <div class="row" style="gap:4px;">
+              <button type="button" onclick="resetDemoMode(true)" class="btn-sm btn-red" style="width:auto;margin:0;padding:4px 8px;font-size:11px;">С нуля</button>
+              <button type="button" onclick="resetDemoMode(false)" class="btn-sm btn-amber" style="width:auto;margin:0;padding:4px 8px;font-size:11px;">Пример</button>
+            </div>
+          </div>
+          <div class="row" style="gap:4px;flex-wrap:wrap;align-items:center;">
+            <span style="font-size:11px;color:#92400e;font-weight:600;">Роль:</span>
+            ${rBtn('admin', '👑 Руководитель')}
+            ${rBtn('foreman', '👷 Прораб')}
+            ${rBtn('worker', '🛠️ Монтажник')}
           </div>
         </div>`;
       }
@@ -869,6 +889,13 @@ function openHelpModal(topic) {
     <button type="button" onclick="closeModal()" class="btn-dark">Понятно</button>`);
 }
 
+function setDemoRole(role) {
+  const db = getDemoDb(false);
+  const found = db.employees.find(e => e.role === role) || db.employees[0];
+  saveSession(found);
+  refresh().then(() => openHub());
+}
+
 function goBackStep() {
   const modal = document.getElementById('modal');
   if (modal && !modal.classList.contains('hidden')) {
@@ -877,11 +904,13 @@ function goBackStep() {
   }
   if (!activeMod) return false;
   if (activeMod === 'projects') {
-    if (typeof curStageId !== 'undefined' && curStageId) {
+    const stDetail = document.getElementById('p-view-stage-detail');
+    const stList = document.getElementById('p-view-stages');
+    if (stDetail && !stDetail.classList.contains('hidden') && typeof curObjId !== 'undefined' && curObjId) {
       openObj(curObjId);
       return true;
     }
-    if (typeof curObjId !== 'undefined' && curObjId) {
+    if (stList && !stList.classList.contains('hidden')) {
       backToObjList();
       return true;
     }
@@ -1555,10 +1584,11 @@ function openCustomSelectSheet(sel) {
 
 function attachCustomSelects() {
   document.querySelectorAll('select').forEach(sel => {
-    if (sel.dataset.customSel || sel.style.display === 'none' || sel.classList.contains('hidden')) return;
+    if (sel.dataset.customSel) return;
     sel.dataset.customSel = '1';
     const btn = document.createElement('button');
     btn.type = 'button';
+    btn.className = 'custom-sel-btn';
     btn.style.cssText = 'width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;background:#f8fafc;color:#0f172a;border:1px solid #cbd5e1;border-radius:10px;padding:9px 10px;font-size:13px;font-weight:600;text-align:left;cursor:pointer;min-width:0;';
     if (sel.style.margin) btn.style.margin = sel.style.margin;
     else btn.style.margin = '0 0 8px 0';
@@ -1568,7 +1598,7 @@ function attachCustomSelects() {
     if (sel.style.fontSize) btn.style.fontSize = sel.style.fontSize;
 
     const syncLabel = () => {
-      const hidden = sel.classList.contains('hidden') || sel.style.display === 'none';
+      const hidden = sel.classList.contains('hidden');
       btn.style.display = hidden ? 'none' : 'flex';
       const curOpt = sel.options[sel.selectedIndex];
       const txt = curOpt ? curOpt.text : '— Выбрать —';
@@ -1580,10 +1610,90 @@ function attachCustomSelects() {
     btn.onclick = () => openCustomSelectSheet(sel);
     sel.addEventListener('change', syncLabel);
     const optObs = new MutationObserver(syncLabel);
-    optObs.observe(sel, { childList: true, attributes: true, attributeFilter: ['class', 'style'] });
+    optObs.observe(sel, { childList: true, attributes: true, attributeFilter: ['class'] });
     syncLabel();
   });
 }
+
+async function importConsExcel(inp) {
+  const file = inp.files?.[0];
+  if (!file || typeof XLSX === 'undefined') return;
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+    let colName = 0, colUnit = 1, colQty = 2, colPrice = 3, startRow = 0;
+    for (let r = 0; r < Math.min(rows.length, 6); r++) {
+      const cells = (rows[r] || []).map(c => String(c || '').trim().toLowerCase());
+      const ni = cells.findIndex(c => c.includes('наимен') || c.includes('назван') || c.includes('матер') || c.includes('товар'));
+      if (ni !== -1) {
+        startRow = r + 1; colName = ni;
+        const ui = cells.findIndex(c => c.includes('ед') || c === 'изм');
+        const qi = cells.findIndex(c => c.includes('кол') || c.includes('остат'));
+        const pi = cells.findIndex(c => c.includes('цен') || c.includes('стоим') || c.includes('закуп'));
+        if (ui !== -1) colUnit = ui;
+        if (qi !== -1) colQty = qi;
+        if (pi !== -1) colPrice = pi;
+        break;
+      }
+    }
+    const parseNum = v => Number(String(v || '0').replace(/\s+/g, '').replace(',', '.').replace(/[^\d.]/g, '')) || 0;
+    const toAdd = [];
+    for (let i = startRow; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || !r.length) continue;
+      const name = String(r[colName] || '').trim();
+      if (!name || name.toLowerCase().includes('итого')) continue;
+      toAdd.push({ name, unit: String(r[colUnit] || 'шт').trim() || 'шт', qty: parseNum(r[colQty]), price: parseNum(r[colPrice]) });
+    }
+    if (!toAdd.length) return alert('Не удалось распознать материалы в файле');
+    await api('consumables', 'POST', toAdd);
+    closeModal();
+    await refresh();
+    alert(`✅ Загружено позиций на склад: ${toAdd.length}`);
+  } catch (e) { alert('Ошибка чтения Excel: ' + e.message); }
+}
+
+async function importEmpsExcel(inp) {
+  const file = inp.files?.[0];
+  if (!file || typeof XLSX === 'undefined') return;
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+    let colName = 0, colJob = 1, colSal = 2, startRow = 0;
+    for (let r = 0; r < Math.min(rows.length, 6); r++) {
+      const cells = (rows[r] || []).map(c => String(c || '').trim().toLowerCase());
+      const ni = cells.findIndex(c => c.includes('фио') || c.includes('имя') || c.includes('сотрудн'));
+      if (ni !== -1) {
+        startRow = r + 1; colName = ni;
+        const ji = cells.findIndex(c => c.includes('должн') || c.includes('роль'));
+        const si = cells.findIndex(c => c.includes('ставк') || c.includes('оклад') || c.includes('зп'));
+        if (ji !== -1) colJob = ji;
+        if (si !== -1) colSal = si;
+        break;
+      }
+    }
+    const parseNum = v => Number(String(v || '0').replace(/\s+/g, '').replace(',', '.').replace(/[^\d.]/g, '')) || 0;
+    const toAdd = [];
+    for (let i = startRow; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || !r.length) continue;
+      const name = String(r[colName] || '').trim();
+      if (!name) continue;
+      const job = String(r[colJob] || 'Монтажник').trim() || 'Монтажник';
+      const sal = parseNum(r[colSal]);
+      const isForeman = job.toLowerCase().includes('прораб');
+      toAdd.push({ name, role: isForeman ? 'foreman' : 'worker', job_title: job, pin: '1111', salary_type: sal > 15000 ? 'month' : 'day', base_salary: sal });
+    }
+    if (!toAdd.length) return alert('Не удалось распознать сотрудников в файле');
+    await api('employees', 'POST', toAdd);
+    closeModal();
+    await refresh();
+    alert(`✅ Загружено сотрудников: ${toAdd.length}`);
+  } catch (e) { alert('Ошибка чтения Excel: ' + e.message); }
+}
+
 function openCustomDateSheet(inp) {
   let overlay = document.getElementById('custom-picker-overlay');
   if (!overlay) {

@@ -925,7 +925,7 @@ function makeHdr(title, sub) {
     document.querySelectorAll('[id^="mod-"] > .card:first-child').forEach(el => {
       el.style.position = 'sticky';
       el.style.top = '0';
-      el.style.zIndex = '85';
+      el.style.zIndex = '20';
     });
   });
   return `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
@@ -1545,48 +1545,49 @@ function attachSearchClearBtns() {
   });
 }
 
-function openCustomSelectSheet(sel) {
+function openCustomSelectSheet(sel, anchorBtn) {
   let overlay = document.getElementById('custom-picker-overlay');
-  if (!overlay) {
-    overlay = document.createElement('div');
-    overlay.id = 'custom-picker-overlay';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2500;display:flex;align-items:flex-end;justify-content:center;padding:10px;';
-    overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
-    document.body.appendChild(overlay);
-  }
+  if (overlay) overlay.remove();
+
+  overlay = document.createElement('div');
+  overlay.id = 'custom-picker-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.18);z-index:2500;';
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+  document.body.appendChild(overlay);
+
   const opts = Array.from(sel.options);
-  const needSearch = opts.length > 8;
-  overlay.innerHTML = `<div class="card" style="width:100%;max-width:440px;max-height:78vh;display:flex;flex-direction:column;margin:0;padding:12px;border-radius:16px;box-shadow:0 12px 32px rgba(15,23,42,.25);">
-    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <strong style="font-size:14px;color:#0f172a;">Выберите значение</strong>
-      <button type="button" onclick="document.getElementById('custom-picker-overlay')?.remove()" class="btn-sm btn-icon" style="margin:0;">✕</button>
-    </div>
-    ${needSearch ? `<input id="cp-sel-search" placeholder="Быстрый поиск..." style="margin:0 0 8px;padding:8px 10px;font-size:13px;">` : ''}
-    <div id="cp-sel-list" style="overflow-y:auto;flex:1;border-top:1px solid #f1f5f9;"></div>
-  </div>`;
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 10px 28px rgba(15,23,42,.22);overflow-y:auto;max-height:260px;padding:4px;z-index:2501;';
+  box.innerHTML = opts.map(o => {
+    const isCur = o.value === sel.value;
+    return `<div data-val="${String(o.value).replace(/"/g, '&quot;')}" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;border-radius:8px;background:${isCur ? '#eff6ff' : 'transparent'};color:${isCur ? '#1d4ed8' : '#0f172a'};font-weight:${isCur ? '700' : '500'};font-size:13px;">
+      <span style="flex:1;min-width:0;">${o.text}</span>
+      ${isCur ? '<span style="color:#059669;font-weight:bold;">✓</span>' : ''}
+    </div>`;
+  }).join('') || '<div style="text-align:center;color:#94a3b8;padding:12px;font-size:12px;">Список пуст</div>';
+  overlay.appendChild(box);
 
-  const listEl = overlay.querySelector('#cp-sel-list');
-  const renderOpts = (q = '') => {
-    const query = q.trim().toLowerCase();
-    listEl.innerHTML = opts.filter(o => !query || o.text.toLowerCase().includes(query)).map(o => {
-      const isCur = o.value === sel.value;
-      return `<div data-val="${String(o.value).replace(/"/g, '&quot;')}" style="padding:11px 8px;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;border-radius:8px;background:${isCur ? '#eff6ff' : 'transparent'};color:${isCur ? '#1d4ed8' : '#0f172a'};font-weight:${isCur ? '700' : '500'};font-size:13px;">
-        <span style="flex:1;min-width:0;">${o.text}</span>
-        ${isCur ? '<span style="color:#059669;font-weight:bold;">✓</span>' : ''}
-      </div>`;
-    }).join('') || '<div style="text-align:center;color:#94a3b8;padding:16px;font-size:12px;">Ничего не найдено</div>';
+  box.querySelectorAll('[data-val]').forEach(row => {
+    row.onclick = () => {
+      sel.value = row.dataset.val;
+      overlay.remove();
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+  });
 
-    listEl.querySelectorAll('[data-val]').forEach(row => {
-      row.onclick = () => {
-        sel.value = row.dataset.val;
-        overlay.remove();
-        sel.dispatchEvent(new Event('change', { bubbles: true }));
-      };
-    });
-  };
-  renderOpts();
-  const sInp = overlay.querySelector('#cp-sel-search');
-  if (sInp) { sInp.oninput = () => renderOpts(sInp.value); setTimeout(() => sInp.focus(), 40); }
+  const rect = (anchorBtn || sel.nextElementSibling || sel).getBoundingClientRect();
+  const w = Math.max(rect.width, 200);
+  const left = Math.min(window.innerWidth - w - 8, Math.max(8, rect.left));
+  box.style.width = w + 'px';
+  box.style.left = left + 'px';
+
+  const boxH = box.offsetHeight || 220;
+  const spaceBelow = window.innerHeight - rect.bottom - 10;
+  if (spaceBelow >= boxH || spaceBelow >= rect.top) {
+    box.style.top = (rect.bottom + 4) + 'px';
+  } else {
+    box.style.top = Math.max(8, rect.top - boxH - 4) + 'px';
+  }
 }
 
 function attachCustomSelects() {
@@ -1614,7 +1615,7 @@ function attachCustomSelects() {
 
     sel.style.display = 'none';
     sel.parentNode.insertBefore(btn, sel.nextSibling);
-    btn.onclick = () => openCustomSelectSheet(sel);
+    btn.onclick = () => openCustomSelectSheet(sel, btn);
     sel.addEventListener('change', syncLabel);
     const optObs = new MutationObserver(syncLabel);
     optObs.observe(sel, { childList: true, attributes: true, attributeFilter: ['class'] });

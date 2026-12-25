@@ -921,6 +921,13 @@ function goBackStep() {
 
 function makeHdr(title, sub) {
   const topic = activeMod || 'hub';
+  requestAnimationFrame(() => {
+    document.querySelectorAll('[id^="mod-"] > .card:first-child').forEach(el => {
+      el.style.position = 'sticky';
+      el.style.top = '0';
+      el.style.zIndex = '85';
+    });
+  });
   return `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
     <div style="min-width:0;flex:1;">
       <div style="font-size:17px;font-weight:700;color:#ffffff;line-height:1.25;">${title}</div>

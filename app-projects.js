@@ -390,7 +390,7 @@ function openObj(oid) {
     const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
     const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
     const paidSum = stagePays.filter(p => Number(p.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.amount || 0), 0);
-    const sub = `<br><small style="color:#64748b;">Смета: ${totalClient.toLocaleString('ru-RU')} ₽ · Оплачено: ${paidSum.toLocaleString('ru-RU')} ₽</small>`;
+    const sub = `<br>      <small style="color:#64748b;line-height:1.4;"><span style="white-space:nowrap;">Смета: ${stTotal.toLocaleString('ru-RU')} ₽</span> · <span style="white-space:nowrap;">Оплачено: ${stPaid.toLocaleString('ru-RU')} ₽</span></small>`;
     const editBtn = !isWorker
       ? `<button type="button" onclick="event.stopPropagation();renameStageModal(${s.id})" class="btn-sm btn-edit btn-icon" style="margin:0;flex-shrink:0;" title="Редактировать или удалить этап">${EDIT_SVG}</button>`
       : '';
@@ -416,7 +416,7 @@ function openObj(oid) {
     <div class="row" style="gap:6px;flex-wrap:nowrap;">
       ${!isWorker ? `<button type="button" onclick="copyClientLink(${o.id})" class="btn-sm btn-icon" title="Ссылка для заказчика">🔗</button>` : ''}
       ${!isWorker ? `<button type="button" onclick="editObjModal(${o.id})" class="btn-sm btn-icon" title="Редактировать">✏️</button>` : ''}
-      ${!isWorker ? `<button type="button" onclick="exportObjectActPDF(${o.id})" class="btn-sm" title="Сводный акт по объекту в PDF">📄 Акт</button>` : ''}
+      ${!isWorker ? `<button type="button" onclick="exportObjActPDF(${o.id})" class="btn-sm btn-purple">📄 Отчёт / Акт PDF</button>` : ''}
       </div>
   </div>${docsHtml}${stagesHtml}`;
 }
@@ -1787,7 +1787,7 @@ function openWorkerWorkModal() {
         </div>
       </div>
     </div>
-        <label style="display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;margin-top:6px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;font-size:12px;color:#334155;cursor:pointer;">
+            <label style="display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;margin-top:6px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;font-size:12px;color:#334155;cursor:pointer;">
       📸 <span>Прикрепить фотоотчёт к этапу (необязательно)</span>
       <input id="sw-photo-inp" type="file" accept="image/*" multiple class="hidden" onchange="this.previousElementSibling.textContent = this.files.length ? 'Выбрано фото: ' + this.files.length + ' шт.' : 'Прикрепить фотоотчёт к этапу (необязательно)'">
     </label>
@@ -1904,6 +1904,26 @@ async function submitWorkerWork() {
 
   workerQtyMap = {};
   workerCustomItems = [];
+    const photoInp = document.getElementById('sw-photo-inp');
+  if (photoInp && photoInp.files && photoInp.files.length && oid && sid) {
+    for (const file of Array.from(photoInp.files)) {
+      const dataUrl = await new Promise(res => {
+        const img = new Image();
+        img.onload = () => {
+          const sc = Math.min(1, 1000 / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          res(c.toDataURL('image/jpeg', 0.75));
+        };
+        img.onerror = () => res(null);
+        img.src = URL.createObjectURL(file);
+      });
+      if (dataUrl) {
+        await api('object_docs', 'POST', { object_id: Number(oid), title: `[STAGE:${sid}] Фото от ${user.name} (${new Date().toLocaleDateString('ru-RU')})`, url: dataUrl });
+      }
+    }
+  }
   closeModal();
   await refresh();
 }

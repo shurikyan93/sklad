@@ -1478,7 +1478,7 @@ async function delAdvanceLog(id) {
 
 (function installAdvanceSubledger() {
   const renderAdvanceCard = () => {
-    const recBox = document.getElementById('sal-view-receipts');
+    const recBox = document.getElementById('s-sec-receipts');
     if (!recBox || recBox.classList.contains('hidden')) return;
     let card = document.getElementById('advance-subledger-card');
     if (!card) {

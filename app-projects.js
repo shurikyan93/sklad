@@ -390,7 +390,7 @@ function openObj(oid) {
     const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
     const totalClient = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
     const paidSum = stagePays.filter(p => Number(p.stage_id) === Number(s.id)).reduce((a, b) => a + Number(b.amount || 0), 0);
-    const sub = `<br>      <small style="color:#64748b;line-height:1.4;"><span style="white-space:nowrap;">Смета: ${stTotal.toLocaleString('ru-RU')} ₽</span> · <span style="white-space:nowrap;">Оплачено: ${stPaid.toLocaleString('ru-RU')} ₽</span></small>`;
+    const sub = `<br><small style="color:#64748b;line-height:1.4;"><span style="white-space:nowrap;">Смета: ${totalClient.toLocaleString('ru-RU')} ₽</span> · <span style="white-space:nowrap;">Оплачено: ${paidSum.toLocaleString('ru-RU')} ₽</span></small>`;
     const editBtn = !isWorker
       ? `<button type="button" onclick="event.stopPropagation();renameStageModal(${s.id})" class="btn-sm btn-edit btn-icon" style="margin:0;flex-shrink:0;" title="Редактировать или удалить этап">${EDIT_SVG}</button>`
       : '';

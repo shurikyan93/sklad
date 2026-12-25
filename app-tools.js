@@ -1460,8 +1460,8 @@ async function saveAdvanceGive() {
   const note = (document.getElementById('adv-note')?.value || '').trim();
   if (!eid || sum <= 0) return alert('Укажите сотрудника и сумму больше 0');
   const emp = (emps || []).find(e => Number(e.id) === eid);
-  await api('tool_logs', 'POST', {
-    tool_id: 0,
+  await api('logs', 'POST', {
+    tool_id: null,
     employee_id: eid,
     action: 'Подотчёт аванс',
     comment: `SUM:${sum} | DATE:${dt} | ${emp ? emp.name : ''}${note ? ' · ' + note : ''}`
@@ -1472,7 +1472,7 @@ async function saveAdvanceGive() {
 
 async function delAdvanceLog(id) {
   if (!confirm('Удалить запись о выдаче в подотчёт?')) return;
-  await api(`tool_logs/${id}`, 'DELETE');
+  await api(`logs?id=eq.${id}`, 'DELETE');
   await refresh();
 }
 

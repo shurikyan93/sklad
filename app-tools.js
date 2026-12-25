@@ -1433,3 +1433,113 @@ async function restoreAllConsFromTrash() {
   closeModal();
   await refresh();
 }
+function openAdvanceGiveModal() {
+  const staff = (emps || []).filter(e => e.role !== 'admin');
+  if (!staff.length) return alert('Сначала добавьте сотрудников');
+  const opts = staff.map(e => `<option value="${e.id}">${e.name} (${e.job_title || roleName(e.role)})</option>`).join('');
+  const today = new Date().toISOString().slice(0, 10);
+  openModal(`<h3>💵 Выдать деньги в подотчёт</h3>
+    <p style="font-size:12px;color:#64748b;margin:0 0 8px;">Аванс на закупку материалов и расходников (не вычитается из зарплаты):</p>
+    <label style="font-size:12px;color:#64748b;">Сотрудник:</label>
+    <select id="adv-emp">${opts}</select>
+    <div class="row" style="gap:6px;">
+      <div style="flex:1;"><label style="font-size:12px;color:#64748b;">Сумма, ₽:</label><input id="adv-sum" type="number" placeholder="Напр. 10000"></div>
+      <div style="flex:1;"><label style="font-size:12px;color:#64748b;">Дата:</label><input id="adv-date" type="date" value="${today}"></div>
+    </div>
+    <input id="adv-note" placeholder="На что выдано (напр. Кабель и автоматы)">
+    <div class="row">
+      <button type="button" onclick="saveAdvanceGive()" class="btn-green">Выдать в подотчёт</button>
+      <button type="button" onclick="closeModal()" class="btn-dark">Отмена</button>
+    </div>`);
+}
+
+async function saveAdvanceGive() {
+  const eid = Number(document.getElementById('adv-emp')?.value);
+  const sum = Number(document.getElementById('adv-sum')?.value || 0);
+  const dt = document.getElementById('adv-date')?.value || new Date().toISOString().slice(0, 10);
+  const note = (document.getElementById('adv-note')?.value || '').trim();
+  if (!eid || sum <= 0) return alert('Укажите сотрудника и сумму больше 0');
+  const emp = (emps || []).find(e => Number(e.id) === eid);
+  await api('tool_logs', 'POST', {
+    tool_id: 0,
+    employee_id: eid,
+    action: 'Подотчёт аванс',
+    comment: `SUM:${sum} | DATE:${dt} | ${emp ? emp.name : ''}${note ? ' · ' + note : ''}`
+  });
+  closeModal();
+  await refresh();
+}
+
+async function delAdvanceLog(id) {
+  if (!confirm('Удалить запись о выдаче в подотчёт?')) return;
+  await api(`tool_logs/${id}`, 'DELETE');
+  await refresh();
+}
+
+(function installAdvanceSubledger() {
+  const renderAdvanceCard = () => {
+    const recBox = document.getElementById('sal-view-receipts');
+    if (!recBox || recBox.classList.contains('hidden')) return;
+    let card = document.getElementById('advance-subledger-card');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'advance-subledger-card';
+      card.className = 'card';
+      card.style.cssText = 'background:#f8fafc;border:1px solid #cbd5e1;';
+      recBox.insertBefore(card, recBox.firstChild);
+    }
+
+    const isAdmin = user?.role === 'admin';
+    const advLogs = (tLogs || []).filter(l => l.action === 'Подотчёт аванс');
+    const recLogs = (tLogs || []).filter(l => l.action === 'Подотчётный чек');
+
+    const balances = {};
+    advLogs.forEach(l => {
+      const eid = Number(l.employee_id);
+      const sum = Number((String(l.comment || '').match(/SUM:([0-9.]+)/) || [])[1]) || 0;
+      balances[eid] = (balances[eid] || 0) + sum;
+    });
+    recLogs.forEach(l => {
+      if (/^\[ВОЗМЕЩЕНО\]/.test(String(l.comment || ''))) return;
+      const eid = Number(l.employee_id);
+      const sum = Number((String(l.comment || '').match(/SUM:([0-9.]+)/) || [])[1]) || 0;
+      balances[eid] = (balances[eid] || 0) - sum;
+    });
+
+    const visibleEmps = isAdmin ? (emps || []).filter(e => balances[e.id] && Math.abs(balances[e.id]) > 0) : (emps || []).filter(e => Number(e.id) === Number(user?.id));
+    const balHtml = visibleEmps.map(e => {
+      const b = balances[e.id] || 0;
+      const statusTxt = b > 0
+        ? `На руках у сотрудника: <strong style="color:#d97706;">${b.toLocaleString('ru-RU')} ₽</strong>`
+        : (b < 0 ? `Перерасход (мы должны): <strong style="color:#e11d48;">${Math.abs(b).toLocaleString('ru-RU')} ₽</strong>` : `Расчёт в ноль: <strong style="color:#059669;">0 ₽</strong>`);
+      return `<div style="font-size:12.5px;padding:4px 0;border-bottom:1px dashed #e2e8f0;"><strong>${e.name}:</strong> ${statusTxt}</div>`;
+    }).join('');
+
+    const recentAdv = advLogs.filter(l => isAdmin || Number(l.employee_id) === Number(user?.id)).slice(-5).reverse();
+    const historyHtml = recentAdv.map(l => {
+      const sum = Number((String(l.comment || '').match(/SUM:([0-9.]+)/) || [])[1]) || 0;
+      const dtRaw = (String(l.comment || '').match(/DATE:([0-9-]+)/) || [])[1] || String(l.created_at || '').slice(0, 10);
+      const cleanTxt = String(l.comment || '').replace(/SUM:[0-9.]+\s*\|\s*/g, '').replace(/DATE:[0-9-]+\s*\|\s*/g, '');
+      return `<div class="list-row" style="padding:5px 0;font-size:12px;">
+        <div><strong>+${sum.toLocaleString('ru-RU')} ₽</strong> <small style="color:#64748b;">(${fmtDate(dtRaw)}) · ${cleanTxt}</small></div>
+        ${isAdmin ? `<button type="button" onclick="delAdvanceLog(${l.id})" class="btn-sm btn-red btn-icon" title="Удалить">✕</button>` : ''}
+      </div>`;
+    }).join('');
+
+    card.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+      <h4 style="margin:0;color:#0f172a;">💵 Деньги в подотчёт (на закупки)</h4>
+      ${isAdmin ? `<button type="button" onclick="openAdvanceGiveModal()" class="btn-sm btn-green" style="width:auto;margin:0;padding:6px 10px;white-space:nowrap;">+ Выдать</button>` : ''}
+    </div>
+    ${balHtml || '<div style="font-size:12px;color:#64748b;">Активных подотчётных сумм нет</div>'}
+    ${historyHtml ? `<div style="margin-top:6px;"><small style="color:#64748b;font-weight:700;">Последние выдачи:</small>${historyHtml}</div>` : ''}`;
+  };
+
+  const obs = new MutationObserver(() => renderAdvanceCard());
+  const init = () => {
+    renderAdvanceCard();
+    const target = document.getElementById('mod-salary') || document.body;
+    obs.observe(target, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  };
+  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

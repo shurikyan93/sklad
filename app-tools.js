@@ -245,7 +245,7 @@ function renderToolsMod() {
       return 'На руках';
     };
     const list = (tLogs || []).filter(l => {
-      if (l.action === 'Подотчётный чек') return false;
+      if (l.action === 'Подотчётный чек' || l.action === 'Подотчёт аванс') return false;
       if (!q) return true;
       const tl = tools.find(x => x.id === l.tool_id), em = emps.find(x => x.id === l.employee_id);
       return [tl?.inv_number, tl?.name, l.action, em?.name, getLogPlace(l), formatCleanLogComment(l)].filter(Boolean).join(' ').toLowerCase().includes(q);
@@ -597,7 +597,7 @@ function onConsObjChange() {
 }
 
 function openConsCard(id) {
-  const c = cons.find(x => x.id === id);
+  const c = cons.find(x => Number(x.id) === Number(id));
   if (!c) return;
   const objOpt = objs.filter(x => x.id !== 1).map(x => `<option value="${x.id}">${x.name}</option>`).join('') || '<option value="1">На объект</option>';
   const isStaff = user.role === 'admin' || user.role === 'foreman';
@@ -609,21 +609,39 @@ function openConsCard(id) {
       <input id="cs-qty" type="number" step="any" value="1" placeholder="Сколько списать">
       <select id="cs-obj" onchange="onConsObjChange()">${objOpt}</select>
       <select id="cs-stage"></select>
-      <button type="button" onclick="consTake(${id})" class="btn-green" style="margin:0;">Списать на объект</button>
+      <button type="button" onclick="consTake(${c.id})" class="btn-green" style="margin:0;">Списать на объект</button>
     </div>
     ${isStaff ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px;margin-bottom:8px;">
       <strong style="font-size:12px;color:#92400e;display:block;margin-bottom:4px;">📥 Пополнить остаток на складе:</strong>
       <div class="row" style="gap:6px;">
         <input id="cs-add-qty" type="number" step="any" placeholder="+ Кол-во (${c.unit || 'шт'})" style="margin:0;flex:1;">
-        <button type="button" onclick="consAddQty(${id})" class="btn-amber" style="width:auto;margin:0;padding:10px 14px;">+ Пополнить</button>
+        <button type="button" onclick="consAddQty(${c.id})" class="btn-amber" style="width:auto;margin:0;padding:10px 14px;">+ Пополнить</button>
       </div>
     </div>
-    <div class="row" style="gap:8px;">
-      <button type="button" onclick="editConsModal(${id})" class="btn-dark btn-sm" style="flex:1;padding:8px 10px;">✏️ Редактировать</button>
-      <button type="button" onclick="consDel(${id})" class="btn-red btn-sm" style="flex:1;padding:8px 10px;gap:6px;">${TRASH_SVG} Удалить</button>
+    <div class="row" style="gap:6px;">
+      <button type="button" onclick="printQrSticker('mat', ${c.id}, '${String(c.name).replace(/'/g, "\\'")}')" class="btn-sm" style="flex:1;padding:8px 8px;background:#e2e8f0;color:#0f172a;">🖨️ QR</button>
+      <button type="button" onclick="editConsModal(${c.id})" class="btn-dark btn-sm" style="flex:1;padding:8px 8px;">✏️ Изменить</button>
+      <button type="button" onclick="consDel(${c.id})" class="btn-red btn-sm" style="flex:1;padding:8px 8px;gap:4px;">${TRASH_SVG} Удалить</button>
     </div>` : ''}
   `);
   onConsObjChange();
+}
+
+function printQrSticker(kind, id, title) {
+  const baseUrl = window.location.origin + window.location.pathname;
+  const targetUrl = `${baseUrl}?${kind}=${id}`;
+  const qrSrc = `https://qrserver.com{encodeURIComponent(targetUrl)}`;
+  openModal(`<h3 style="margin-bottom:6px;">🖨️ QR-этикетка на коробку / кейс</h3>
+    <p style="font-size:12px;color:#64748b;margin:0 0 10px;">Наведите камеру телефона на этот код — сразу откроется карточка списания или пополнения:</p>
+    <div id="qr-print-card" style="border:2px dashed #0f172a;border-radius:12px;padding:14px;text-align:center;background:#fff;margin-bottom:10px;">
+      <img src="${qrSrc}" alt="QR" style="width:170px;height:170px;display:block;margin:0 auto 8px;">
+      <div style="font-size:15px;font-weight:700;color:#0f172a;">${title}</div>
+      <div style="font-size:11px;color:#64748b;margin-top:2px;">Склад · ID #${id}</div>
+    </div>
+    <div class="row">
+      <button type="button" onclick="window.print()" class="btn-green">🖨️ Печать</button>
+      <button type="button" onclick="closeModal()" class="btn-dark">Закрыть</button>
+    </div>`);
 }
 
 function editConsModal(id) {

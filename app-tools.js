@@ -630,7 +630,7 @@ function openConsCard(id) {
 function printQrSticker(kind, id, title) {
   const baseUrl = window.location.origin + window.location.pathname;
   const targetUrl = `${baseUrl}?${kind}=${id}`;
-  const qrSrc = `https://qrserver.com{encodeURIComponent(targetUrl)}`;
+  const qrSrc = makeQR(targetUrl);
   openModal(`<h3 style="margin-bottom:6px;">🖨️ QR-этикетка на коробку / кейс</h3>
     <p style="font-size:12px;color:#64748b;margin:0 0 10px;">Наведите камеру телефона на этот код — сразу откроется карточка списания или пополнения:</p>
     <div id="qr-print-card" style="border:2px dashed #0f172a;border-radius:12px;padding:14px;text-align:center;background:#fff;margin-bottom:10px;">

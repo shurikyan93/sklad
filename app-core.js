@@ -1480,11 +1480,20 @@ if (urlParams.get('demo') === '1' || isDemoMode()) {
     const savedId = localStorage.getItem('portal_user_id');
     if (savedId) {
       const found = emps.find(e => Number(e.id) === Number(savedId));
-      if (found) {
+            if (found) {
         saveSession(found);
         await refresh();
         openHub();
         document.getElementById('login-screen').classList.add('hidden');
+        const matId = urlParams.get('mat');
+        const toolId = urlParams.get('tool');
+        if (matId && typeof openConsCard === 'function') {
+          openModule('tools'); showToolTab('cons');
+          setTimeout(() => openConsCard(Number(matId)), 150);
+        } else if (toolId && typeof openToolCard === 'function') {
+          openModule('tools'); showToolTab('tools');
+          setTimeout(() => openToolCard(Number(toolId)), 150);
+        }
       }
     }
   } catch (e) {

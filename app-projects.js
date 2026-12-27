@@ -189,11 +189,32 @@ function copyClientLink(oid) {
 function openAddDocModal(oid) {
   openModal(`<h3>📄 Добавить документ или схему</h3>
     <input id="doc-title" placeholder="Название (напр. Схема щита 1 этаж)">
-    <label style="font-size:12px;color:#64748b;display:block;margin-bottom:4px;">📎 Прикрепить файл с ПК / телефона (фото или PDF):</label>
-    <input id="doc-file" type="file" accept="image/*,.pdf" onchange="if(!document.getElementById('doc-title').value && this.files[0]) document.getElementById('doc-title').value = this.files[0].name.replace(/\.[^.]+$/, '')">
+    <label style="display:flex;align-items:center;justify-content:center;gap:6px;padding:11px;margin:4px 0 8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;font-size:13px;font-weight:600;color:#334155;cursor:pointer;">
+      📷 <span id="doc-file-lbl">Выбрать фото или PDF с устройства</span>
+      <input id="doc-file" type="file" accept="image/*,.pdf" class="hidden" onchange="onDocFilePicked(this)">
+    </label>
     <div style="text-align:center;font-size:11px;color:#94a3b8;margin:4px 0;">— или вставьте ссылку на облако —</div>
     <input id="doc-url" placeholder="https://yandex.ru...">
     <div class="row"><button id="btn-save-doc" onclick="saveObjDoc(${oid})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+}
+
+function onDocFilePicked(inp) {
+  const f = inp?.files?.[0];
+  const lbl = document.getElementById('doc-file-lbl');
+  const titleInp = document.getElementById('doc-title');
+  if (!f) {
+    if (lbl) lbl.textContent = 'Выбрать фото или PDF с устройства';
+    return;
+  }
+  const kb = Math.max(1, Math.round(f.size / 1024));
+  const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+  if (lbl) lbl.textContent = `✅ ${isPdf ? 'PDF выбран' : 'Фото выбрано'} (${kb} КБ)`;
+  if (titleInp && !titleInp.value.trim()) {
+    const clean = f.name.replace(/\.[^.]+$/, '');
+    titleInp.value = /^\d{8,}/.test(clean)
+      ? `${isPdf ? 'Документ' : 'Фото / схема'} от ${new Date().toLocaleDateString('ru-RU')}`
+      : clean;
+  }
 }
 
 async function saveObjDoc(oid) {
@@ -203,20 +224,21 @@ async function saveObjDoc(oid) {
   if (!title) return alert('Укажите название документа');
 
   const btn = document.getElementById('btn-save-doc');
-  if (btn) { btn.disabled = true; btn.textContent = 'Сохранение...'; }
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Обработка...'; }
 
   if (fileInp && fileInp.files && fileInp.files.length) {
     const file = fileInp.files[0];
     if (file.type.startsWith('image/')) {
+      if (btn) btn.textContent = '⏳ Сжимаем фото...';
       url = await new Promise(resolve => {
         const img = new Image();
         img.onload = () => {
-          const scale = Math.min(1, 1200 / Math.max(img.width, img.height));
+          const scale = Math.min(1, 900 / Math.max(img.width, img.height));
           const c = document.createElement('canvas');
           c.width = Math.round(img.width * scale);
           c.height = Math.round(img.height * scale);
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          resolve(c.toDataURL('image/jpeg', 0.78));
+          resolve(c.toDataURL('image/jpeg', 0.72));
         };
         img.onerror = () => resolve(null);
         img.src = URL.createObjectURL(file);
@@ -240,10 +262,12 @@ async function saveObjDoc(oid) {
     if (btn) { btn.disabled = false; btn.textContent = 'Сохранить'; }
     return alert('Выберите файл с устройства или вставьте ссылку');
   }
+  if (btn) btn.textContent = '⏳ Отправляем...';
   await api('object_docs', 'POST', { object_id: oid, title, url });
   closeModal();
   await refresh();
 }
+
 function exportObjActPDF(oid) {
   const o = objs.find(x => Number(x.id) === Number(oid));
   if (!o) return;
@@ -259,7 +283,7 @@ function exportObjActPDF(oid) {
     </label>`;
   }).join('');
 
-  openModal(`<h3>📄 Отчёт / Акт выполненных работ</h3>
+  openModal(`<h3>📄 Отчёт о выполненных работах</h3>
     <p style="font-size:12px;color:#64748b;margin:0 0 8px;">Отметьте этапы, которые нужно включить в документ для заказчика:</p>
     <div style="max-height:46vh;overflow-y:auto;border-top:1px solid #e2e8f0;margin-bottom:10px;">${rowsHtml}</div>
     <div class="row">
@@ -332,7 +356,7 @@ function runSelectedStagesReportPDF(oid) {
 
   const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">
     ${companyHdr}
-    <h2 style="margin:0 0 6px;font-size:17px;">ОТЧЁТ / АКТ ВЫПОЛНЕННЫХ РАБОТ</h2>
+    <h2 style="margin:0 0 6px;font-size:17px;">ОТЧЁТ О ВЫПОЛНЕННЫХ РАБОТАХ</h2>
     <p style="font-size:12px;color:#334155;margin:0 0 12px;">Объект: <strong>${objName}</strong>${objAddr ? ` (${objAddr})` : ''} · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>
     ${stagesBlocksHtml}
     ${summaryHtml}
@@ -416,7 +440,7 @@ function openObj(oid) {
     <div class="row" style="gap:6px;flex-wrap:nowrap;">
       ${!isWorker ? `<button type="button" onclick="copyClientLink(${o.id})" class="btn-sm btn-icon" title="Ссылка для заказчика">🔗</button>` : ''}
       ${!isWorker ? `<button type="button" onclick="editObjModal(${o.id})" class="btn-sm btn-icon" title="Редактировать">✏️</button>` : ''}
-      ${!isWorker ? `<button type="button" onclick="exportObjActPDF(${o.id})" class="btn-sm btn-purple">📄 Отчёт / Акт PDF</button>` : ''}
+      ${!isWorker ? `<button type="button" onclick="exportObjActPDF(${o.id})" class="btn-sm btn-purple">📄 Отчёт PDF</button>` : ''}
       </div>
   </div>${docsHtml}${stagesHtml}`;
 }
@@ -1338,12 +1362,18 @@ function renderStageDetail() {
 
   const mFactCost = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
   const stageProfit = totalClient - mFactCost - shiftSalarySum - pieceSalarySum;
-  const salaryRowsHtml = (!isWorker && !isPrelim)
-    ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;font-size:12px;color:#334155;">
-        <div>👷 ЗП по сменам: <strong style="white-space:nowrap;">${shiftSalarySum.toLocaleString('ru-RU')} ₽</strong></div>
-        <div>🛠️ ЗП по прайсам: <strong style="white-space:nowrap;">${pieceSalarySum.toLocaleString('ru-RU')} ₽</strong></div>
-        <div style="margin-top:3px;">💰 Прибыль этапа: <strong style="color:${stageProfit >= 0 ? '#059669' : '#e11d48'};white-space:nowrap;">${stageProfit >= 0 ? '+' : ''}${stageProfit.toLocaleString('ru-RU')} ₽</strong></div>
-      </div>`
+    const salaryRowsHtml = (!isWorker && !isPrelim)
+    ? `<details style="margin-top:8px;padding-top:6px;border-top:1px dashed #cbd5e1;font-size:12.5px;color:#334155;">
+        <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;font-weight:600;">
+          <span>📊 Прибыль этапа (нажмите для деталей) ▾</span>
+          <strong style="color:${stageProfit >= 0 ? '#059669' : '#e11d48'};white-space:nowrap;">${stageProfit >= 0 ? '+' : ''}${stageProfit.toLocaleString('ru-RU')} ₽</strong>
+        </summary>
+        <div style="margin-top:6px;padding:6px 8px;background:#fff;border-radius:8px;font-size:12px;line-height:1.5;">
+          <div style="display:flex;justify-content:space-between;"><span>Закупка материалов (факт):</span><strong>${mFactCost.toLocaleString('ru-RU')} ₽</strong></div>
+          <div style="display:flex;justify-content:space-between;"><span>ЗП по сменам:</span><strong>${shiftSalarySum.toLocaleString('ru-RU')} ₽</strong></div>
+          <div style="display:flex;justify-content:space-between;"><span>ЗП по прайсам:</span><strong>${pieceSalarySum.toLocaleString('ru-RU')} ₽</strong></div>
+        </div>
+      </details>`
     : (!isWorker && isPrelim)
       ? `<div style="font-size:12px;margin-top:6px;padding:6px 8px;border-radius:8px;background:#eff6ff;color:#1e40af;">💰 Себестоимость КП: <strong style="white-space:nowrap;">${totalCost.toLocaleString('ru-RU')} ₽</strong> · Маржа: <strong style="color:${marginVal >= 0 ? '#059669' : '#e11d48'};white-space:nowrap;">${marginVal >= 0 ? '+' : ''}${marginVal.toLocaleString('ru-RU')} ₽ (${marginPct}%)</strong></div>`
       : '';
@@ -1381,31 +1411,37 @@ function renderStageDetail() {
 
   const kpPdfBtnHtml = isPrelim ? `<div style="margin-bottom:8px;"><button onclick="exportStagePDF('prelim')" class="btn-sm btn-amber" style="width:100%;">📄 КП в PDF</button></div>` : '';
 
+  const clientBlockHtml = !isPrelim
+    ? `<div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span>Сумма этапа:</span><strong>${totalClient.toLocaleString('ru-RU')} ₽</strong></div>
+       <div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span>Оплачено заказчиком:</span><strong style="color:#059669;">${paidSum.toLocaleString('ru-RU')} ₽</strong></div>
+       <div style="display:flex;justify-content:space-between;"><span>${diff < 0 ? 'Переплата:' : 'Остаток к оплате:'}</span><strong style="color:${diff > 0 ? '#e11d48' : '#059669'};">${diff < 0 ? '+' + Math.abs(diff).toLocaleString('ru-RU') : diff.toLocaleString('ru-RU')} ₽</strong></div>`
+    : `<div style="display:flex;justify-content:space-between;"><span>Итого по КП клиенту:</span><strong>${totalClient.toLocaleString('ru-RU')} ₽</strong></div>`;
+
   const modeSwitcher = !isWorker ? `
     ${tabsHtml}
     ${transferBanner}
     ${kpPdfBtnHtml}
-    <div style="font-size:13px;background:#f8fafc;padding:8px;border-radius:10px;line-height:1.45;">
-      ${!isPrelim
-        ? `<span style="white-space:nowrap;">Итого клиенту: <strong>${totalClient.toLocaleString('ru-RU')} ₽</strong></span> · <span style="white-space:nowrap;">Оплачено: <strong style="color:#059669;">${paidSum.toLocaleString('ru-RU')} ₽</strong></span> · ${balHtml}`
-        : `Итого по КП клиенту: <strong style="white-space:nowrap;">${totalClient.toLocaleString('ru-RU')} ₽</strong>`}
+    <div style="font-size:13px;background:#f8fafc;padding:9px 10px;border-radius:10px;line-height:1.4;">
+      ${clientBlockHtml}
       ${salaryRowsHtml}
     </div>${photoBtnHtml}`
     : `<div style="font-size:13px;background:#f0fdf4;padding:8px;border-radius:10px;color:#065f46;">📑 Объёмы работ и материалов по этапу</div>${photoBtnHtml}`;
-  const wSumClient = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
-  const wSumCost = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
-  const mSumClient = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
-  const mSumCost = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.cost_price || 0), 0);
 
+  const wSumClient = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+  const mSumClient = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const renderItemRow = it => {
     const sumCl = Number(it.qty || 0) * Number(it.client_price || 0);
     const sumCs = Number(it.qty || 0) * Number(it.cost_price || 0);
-    const sub = isWorker
-      ? `${Number(it.qty)} ${it.unit || 'шт'}`
-      : `<span style="white-space:nowrap;">${Number(it.qty)} ${it.unit || 'шт'}</span> · <span style="white-space:nowrap;">Клиенту: <strong style="color:#0f172a;">${sumCl.toLocaleString('ru-RU')} ₽</strong></span> · <span style="white-space:nowrap;">Себест.: ${sumCs.toLocaleString('ru-RU')} ₽</span>`;
-    return `<div class="list-row" style="gap:6px;">
-      <div style="flex:1;min-width:0;"><strong>${it.name}</strong><br><small style="color:#64748b;line-height:1.4;">${sub}</small></div>
-      ${!isWorker ? `<div class="row" style="gap:4px;flex-shrink:0;">
+    return `<div class="list-row" style="gap:8px;align-items:center;">
+      <div style="flex:1;min-width:0;">
+        <strong style="display:block;line-height:1.3;">${it.name}</strong>
+        <small style="color:#64748b;">${Number(it.qty)} ${it.unit || 'шт'}</small>
+      </div>
+      ${!isWorker ? `<div style="text-align:right;flex-shrink:0;line-height:1.25;">
+        <strong style="font-size:13.5px;color:#0f172a;white-space:nowrap;">${sumCl.toLocaleString('ru-RU')} ₽</strong><br>
+        <small style="color:#94a3b8;font-size:11px;white-space:nowrap;">себест. ${sumCs.toLocaleString('ru-RU')} ₽</small>
+      </div>
+      <div class="row" style="gap:4px;flex-shrink:0;">
         <button type="button" onclick="editStageItemModal(${it.id})" class="btn-sm btn-edit btn-icon" title="Редактировать">${EDIT_SVG}</button>
         <button type="button" onclick="delStageItem(${it.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>
       </div>` : ''}
@@ -1413,23 +1449,23 @@ function renderStageDetail() {
   };
 
   const worksListHtml = `<div class="card">
-    <div style="margin-bottom:8px;">
-      <div class="row" style="justify-content:space-between;align-items:center;gap:6px;">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+      <div>
         <h4 style="margin:0;">🛠️ Работы (${works.length})</h4>
-        ${!isWorker ? `<button type="button" onclick="openStageWorksModal()" class="btn-sm btn-green" style="flex-shrink:0;width:auto;margin:0;padding:6px 10px;white-space:nowrap;">+ Добавить работу</button>` : ''}
+        ${!isWorker ? `<small style="color:#64748b;">Итого: ${wSumClient.toLocaleString('ru-RU')} ₽</small>` : ''}
       </div>
-      ${!isWorker ? `<small style="color:#64748b;display:block;margin-top:4px;line-height:1.4;"><span style="white-space:nowrap;">Клиенту: <strong style="color:#059669;">${wSumClient.toLocaleString('ru-RU')} ₽</strong></span> · <span style="white-space:nowrap;">Себест.: ${wSumCost.toLocaleString('ru-RU')} ₽</span></small>` : ''}
+      ${!isWorker ? `<button type="button" onclick="openStageWorksModal()" class="btn-sm btn-green" style="flex-shrink:0;width:auto;margin:0;padding:6px 10px;white-space:nowrap;">+ Добавить работу</button>` : ''}
     </div>
     ${works.map(renderItemRow).join('') || '<div style="font-size:12px;color:#94a3b8;">Работ пока нет</div>'}
   </div>`;
 
   const matsListHtml = `<div class="card">
-    <div style="margin-bottom:8px;">
-      <div class="row" style="justify-content:space-between;align-items:center;gap:6px;">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+      <div>
         <h4 style="margin:0;">🧱 Материалы (${mats.length})</h4>
-        ${!isWorker ? `<button type="button" onclick="openStageMatsModal()" class="btn-sm btn-green" style="flex-shrink:0;width:auto;margin:0;padding:6px 10px;white-space:nowrap;">+ Добавить материал</button>` : ''}
+        ${!isWorker ? `<small style="color:#64748b;">Итого: ${mSumClient.toLocaleString('ru-RU')} ₽</small>` : ''}
       </div>
-      ${!isWorker ? `<small style="color:#64748b;display:block;margin-top:4px;line-height:1.4;"><span style="white-space:nowrap;">Клиенту: <strong style="color:#059669;">${mSumClient.toLocaleString('ru-RU')} ₽</strong></span> · <span style="white-space:nowrap;">Себест.: ${mSumCost.toLocaleString('ru-RU')} ₽</span></small>` : ''}
+      ${!isWorker ? `<button type="button" onclick="openStageMatsModal()" class="btn-sm btn-green" style="flex-shrink:0;width:auto;margin:0;padding:6px 10px;white-space:nowrap;">+ Добавить материал</button>` : ''}
     </div>
     ${mats.map(renderItemRow).join('') || '<div style="font-size:12px;color:#94a3b8;">Материалов пока нет</div>'}
   </div>`;
@@ -1443,7 +1479,7 @@ function renderStageDetail() {
       const rawD = p.pay_date || (p.created_at ? String(p.created_at).slice(0, 10) : '');
       const pDate = rawD ? fmtDate(rawD) : '';
       return `<div class="list-row">
-        <div><strong>${Number(p.amount).toLocaleString('ru-RU')} ₽</strong> <small style="color:#64748b;">${pDate ? '· ' + pDate : ''}${p.comment ? ' · ' + p.comment : ''}</small></div>
+        <div><strong style="white-space:nowrap;">${Number(p.amount).toLocaleString('ru-RU')} ₽</strong> <small style="color:#64748b;">${pDate ? '· ' + pDate : ''}${p.comment ? ' · ' + p.comment : ''}</small></div>
         <div class="row"><button onclick="editStagePayModal(${p.id})" class="btn-sm">✏️</button>${isAdmin ? `<button onclick="delStagePay(${p.id})" class="btn-sm btn-red">✕</button>` : ''}</div>
       </div>`;
     }).join('') || '<div style="font-size:12px;color:#94a3b8;">Оплат пока нет</div>'}

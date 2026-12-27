@@ -206,9 +206,10 @@ function renderToolsMod() {
         ${trashList.length > 0 ? `<button type="button" onclick="openConsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:6px 10px;">${UNDO_SVG} <span>Корзина (${trashList.length})</span></button>` : ''}
       </div>` : '';
 
-    const bottomActions = (isSelMode && selSet.size > 0) ? `
+        const bottomActions = (isSelMode && selSet.size > 0) ? `
       <div class="row" style="gap:6px;margin-top:10px;position:sticky;bottom:76px;background:#fff;padding:8px;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,.12);z-index:15;">
-        <button type="button" onclick="deleteSelectedConsToTrash()" class="btn-red" style="width:100%;margin:0;padding:10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${TRASH_SVG} <span>Удалить в корзину (${selSet.size})</span></button>
+        <button type="button" onclick="printSelectedConsQR()" class="btn-dark" style="flex:1.2;margin:0;padding:10px 6px;font-size:13px;">🖨️ QR (${selSet.size})</button>
+        <button type="button" onclick="deleteSelectedConsToTrash()" class="btn-red" style="flex:1;margin:0;padding:10px 6px;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:4px;">${TRASH_SVG} <span>В корзину</span></button>
       </div>` : '';
 
     document.getElementById('c-list').innerHTML = topActions + (list.map(c => {
@@ -289,61 +290,62 @@ function printOneQR(id) {
 
 async function printAllQR() {
   if (!tools || !tools.length) return alert('Список инструмента пуст');
-  if (!window.jspdf || !window.jspdf.jsPDF) return alert('Модуль PDF ещё загружается, попробуйте через пару секунд');
+  if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');
 
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-
-  const loadImg = url => new Promise(res => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => res(img);
-    img.onerror = () => res(null);
-    img.src = url;
-  });
-
-  const makeLabelPng = txt => {
-    const c = document.createElement('canvas');
-    c.width = 240; c.height = 42;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 240, 42);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(String(txt || '').slice(0, 18), 120, 28);
-    return c.toDataURL('image/png');
-  };
-
-  const cols = 4, marginX = 12, marginY = 14, cellW = 46, cellH = 54;
-  let col = 0, row = 0;
-
-  for (let i = 0; i < tools.length; i++) {
-    const t = tools[i];
+  const cardsHtml = tools.map(t => {
     const code = t.inv_number || ('TOOL-' + t.id);
-    if (row > 0 && marginY + (row + 1) * cellH > 285) {
-      doc.addPage();
-      col = 0; row = 0;
-    }
-    const x = marginX + col * cellW;
-    const y = marginY + row * cellH;
+    const qrSrc = makeQR(code);
+    return `<div style="border:1.5px dashed #94a3b8;border-radius:8px;padding:8px 6px;text-align:center;page-break-inside:avoid;break-inside:avoid;">
+      <img src="${qrSrc}" style="width:105px;height:105px;display:block;margin:0 auto 5px;">
+      <div style="font-size:12px;font-weight:700;color:#0f172a;">${code}</div>
+      <div style="font-size:10px;color:#334155;line-height:1.2;margin-top:2px;max-height:24px;overflow:hidden;">${t.name}</div>
+    </div>`;
+  }).join('');
 
-    doc.setDrawColor(203, 213, 225);
-    doc.roundedRect(x + 1, y + 1, cellW - 2, cellH - 2, 2, 2);
+  const pdfHtml = `<div style="font-family:Arial,sans-serif;width:190mm;padding:4mm;box-sizing:border-box;">
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">${cardsHtml}</div>
+  </div>`;
 
-    const qrImg = await loadImg(makeQR(code));
-    if (qrImg) doc.addImage(qrImg, 'PNG', x + 7, y + 4, 32, 32);
+  html2pdf().from(pdfHtml).set({
+    margin: 8,
+    filename: 'QR-наклейки-инструмент.pdf',
+    pagebreak: { mode: ['css', 'legacy'] },
+    html2canvas: { scale: 2 },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  }).save();
+}
+function printSelectedConsQR() {
+  const selSet = window._consSelectedIds || new Set();
+  const items = cons.filter(c => selSet.has(Number(c.id)));
+  if (!items.length) return alert('Отметьте галочками нужные материалы');
+  if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');
 
-    doc.setFontSize(10);
-    doc.setTextColor(15, 23, 42);
-    doc.text(String(code), x + cellW / 2, y + 41, { align: 'center' });
-    doc.addImage(makeLabelPng(t.name), 'PNG', x + 3, y + 43, cellW - 6, 7);
+  const baseUrl = window.location.origin + window.location.pathname;
+  const cardsHtml = items.map(c => {
+    const targetUrl = `${baseUrl}?mat=${c.id}`;
+    const qrSrc = makeQR(targetUrl);
+    return `<div style="border:1.5px dashed #94a3b8;border-radius:8px;padding:8px 6px;text-align:center;page-break-inside:avoid;break-inside:avoid;">
+      <img src="${qrSrc}" style="width:110px;height:110px;display:block;margin:0 auto 5px;">
+      <div style="font-size:11px;font-weight:700;color:#0f172a;line-height:1.25;max-height:28px;overflow:hidden;">${c.name}</div>
+      <div style="font-size:9.5px;color:#64748b;margin-top:2px;">ID #${c.id} · ${c.unit || 'шт'}</div>
+    </div>`;
+  }).join('');
 
-    col++;
-    if (col >= cols) { col = 0; row++; }
-  }
+  const pdfHtml = `<div style="font-family:Arial,sans-serif;width:190mm;padding:4mm;box-sizing:border-box;">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">${cardsHtml}</div>
+  </div>`;
 
-  doc.save('QR-наклейки-склад.pdf');
+  html2pdf().from(pdfHtml).set({
+    margin: 8,
+    filename: `QR-коробки-склад_${new Date().toISOString().slice(0, 10)}.pdf`,
+    pagebreak: { mode: ['css', 'legacy'] },
+    html2canvas: { scale: 2 },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  }).save();
+
+  window._consSelectMode = false;
+  window._consSelectedIds = new Set();
+  renderToolsMod();
 }
 
 function openToolCard(id) {

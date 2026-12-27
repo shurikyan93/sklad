@@ -4226,7 +4226,7 @@ function exportClientPricePDF() {
   closeModal();
   const cleanName = `Прайс_лист_${new Date().toISOString().slice(0, 10)}.pdf`;
   html2pdf().from(pdfHtml).set({
-    margin:,
+    margin: 8,
     filename: cleanName,
     pagebreak: { mode: ['css', 'legacy'], avoid: ['.pdf-no-break', 'tr'] },
     html2canvas: { scale: 2 },

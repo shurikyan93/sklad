@@ -1209,14 +1209,13 @@ function renderRefPriceList() {
 function onEmpRoleFormChange(prefix) {
   const role = document.getElementById(prefix + '-role')?.value;
   const isOff = role === 'office';
+  const pinWrap = document.getElementById(prefix + '-pin-wrap');
   const pinInp = document.getElementById(prefix + '-pin');
-  const pinLbl = document.getElementById(prefix + '-pin-lbl');
   const stSel = document.getElementById(prefix + '-saltype') || document.getElementById(prefix + '-stype');
-  if (pinLbl) pinLbl.textContent = isOff ? 'Число месяца начисления оклада (1–31):' : 'ПИН-код для входа:';
-  if (pinInp) {
-    pinInp.placeholder = isOff ? 'Например: 25' : 'ПИН-код';
-    pinInp.type = isOff ? 'number' : 'text';
-    if (isOff && (!pinInp.value || isNaN(Number(pinInp.value)))) pinInp.value = '1';
+  if (pinWrap) pinWrap.classList.toggle('hidden', isOff);
+  if (pinInp && !isOff) {
+    pinInp.placeholder = 'ПИН-код';
+    pinInp.type = 'text';
   }
   if (stSel && isOff) stSel.value = 'month';
 
@@ -1231,16 +1230,6 @@ function onEmpRoleFormChange(prefix) {
   }
 }
 
-const PERM_PRESETS = {
-  worker: { title: 'Монтажник', baseRole: 'worker', shifts: true, price: true, tools: true, docs: true, approve: false, finance: false },
-  helper: { title: 'Разнорабочий', baseRole: 'worker', shifts: true, price: false, tools: false, docs: false, approve: false, finance: false },
-  supply: { title: 'Снабженец', baseRole: 'worker', shifts: false, price: false, tools: true, docs: true, approve: false, finance: false },
-  solo: { title: 'Мастер-одиночка', baseRole: 'admin', shifts: false, price: true, tools: true, docs: true, approve: false, finance: true },
-  foreman: { title: 'Прораб', baseRole: 'foreman', shifts: true, price: true, tools: true, docs: true, approve: true, finance: false },
-  admin: { title: 'Руководитель', baseRole: 'admin', shifts: true, price: true, tools: true, docs: true, approve: true, finance: true },
-  office: { title: 'Офис / АУП', baseRole: 'office', shifts: false, price: false, tools: false, docs: false, approve: false, finance: false }
-};
-
 function getEmpPerms(e) {
   if (!e) return PERM_PRESETS.worker;
   if (e.perms && typeof e.perms === 'object') return e.perms;
@@ -1252,29 +1241,30 @@ function renderEmpPermForm(prefix, e = null) {
   const titleVal = e ? (e.job_title || roleName(e.role)) : 'Монтажник';
   const roleVal = e ? e.role : 'worker';
   const isOff = roleVal === 'office';
-  const pinVal = e ? (isOff ? (String(e.pin || '').replace('AUTO-', '') || '1') : e.pin) : '';
+  const pinVal = e && !isOff ? (e.pin || '') : '';
   const salType = e ? e.salary_type : 'month';
   const salVal = e ? Number(e.base_salary || 0) : '';
+  const lockSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
 
-  return `<label style="font-size:12px;color:#64748b;">ФИО сотрудника:</label>
-    <input id="${prefix}-name" value="${e ? e.name : ''}" placeholder="Иванов Иван">
-    <div class="row">
-      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Базовый уровень:</small><select id="${prefix}-role" onchange="onEmpRoleFormChange('${prefix}')" style="margin:2px 0 0;"><option value="worker" ${roleVal === 'worker' ? 'selected' : ''}>Исполнитель</option><option value="foreman" ${roleVal === 'foreman' ? 'selected' : ''}>Начальник / Прораб</option><option value="admin" ${roleVal === 'admin' ? 'selected' : ''}>Руководитель</option><option value="office" ${roleVal === 'office' ? 'selected' : ''}>Офис (без входа)</option></select></div>
-      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Должность (любая):</small><input id="${prefix}-title" value="${titleVal}" oninput="this.dataset.custom='1'" style="margin:2px 0 0;"></div>
+  return `<label style="font-size:12px;color:#64748b;display:block;margin-bottom:3px;">ФИО сотрудника:</label>
+    <input id="${prefix}-name" value="${e ? e.name : ''}" placeholder="Иванов Иван" style="height:42px;margin:0 0 8px;">
+    <div class="row" style="align-items:flex-end;gap:8px;">
+      <div style="flex:1;min-width:0;"><small style="color:#64748b;font-size:11px;display:block;margin-bottom:3px;">Базовый уровень:</small><select id="${prefix}-role" onchange="onEmpRoleFormChange('${prefix}')" style="height:42px;margin:0;"><option value="worker" ${roleVal === 'worker' ? 'selected' : ''}>Исполнитель</option><option value="foreman" ${roleVal === 'foreman' ? 'selected' : ''}>Начальник / Прораб</option><option value="admin" ${roleVal === 'admin' ? 'selected' : ''}>Руководитель</option><option value="office" ${roleVal === 'office' ? 'selected' : ''}>Офис (без входа)</option></select></div>
+      <div style="flex:1;min-width:0;"><small style="color:#64748b;font-size:11px;display:block;margin-bottom:3px;">Должность (любая):</small><input id="${prefix}-title" value="${titleVal}" oninput="this.dataset.custom='1'" style="height:42px;margin:0;"></div>
     </div>
-    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin:8px 0;font-size:12px;">
-      <strong style="display:block;margin-bottom:4px;color:#334155;">🔐 Права доступа:</strong>
-      <label style="display:block;margin:3px 0;"><input type="checkbox" id="${prefix}-p-shifts" ${p.shifts ? 'checked' : ''} style="width:auto;margin-right:6px;">📅 Сдача смен (календарь)</label>
-      <label style="display:block;margin:3px 0;"><input type="checkbox" id="${prefix}-p-price" ${p.price ? 'checked' : ''} style="width:auto;margin-right:6px;">🛠️ Прайс-лист и сдельные работы</label>
-      <label style="display:block;margin:3px 0;"><input type="checkbox" id="${prefix}-p-tools" ${p.tools ? 'checked' : ''} style="width:auto;margin-right:6px;">🧰 Склад инструмента и расходников</label>
-      <label style="display:block;margin:3px 0;"><input type="checkbox" id="${prefix}-p-docs" ${p.docs ? 'checked' : ''} style="width:auto;margin-right:6px;">📁 Просмотр схем и документов объекта</label>
-      <label style="display:block;margin:3px 0;"><input type="checkbox" id="${prefix}-p-approve" ${p.approve ? 'checked' : ''} style="width:auto;margin-right:6px;">✅ Принимает работы бригады на проверку</label>
-      <label style="display:block;margin:3px 0;"><input type="checkbox" id="${prefix}-p-finance" ${p.finance ? 'checked' : ''} style="width:auto;margin-right:6px;">💰 Видит цены заказчика, прибыль и расходы</label>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 10px;margin:10px 0;font-size:12.5px;">
+      <strong style="display:flex;align-items:center;gap:6px;margin-bottom:6px;color:#334155;">${lockSvg} Права доступа:</strong>
+      <label style="display:flex;align-items:center;gap:8px;margin:5px 0;"><input type="checkbox" id="${prefix}-p-shifts" ${p.shifts ? 'checked' : ''} style="width:17px;height:17px;margin:0;"><span>📅 Сдача смен (календарь)</span></label>
+      <label style="display:flex;align-items:center;gap:8px;margin:5px 0;"><input type="checkbox" id="${prefix}-p-price" ${p.price ? 'checked' : ''} style="width:17px;height:17px;margin:0;"><span>🛠️ Прайс-лист и сдельные работы</span></label>
+      <label style="display:flex;align-items:center;gap:8px;margin:5px 0;"><input type="checkbox" id="${prefix}-p-tools" ${p.tools ? 'checked' : ''} style="width:17px;height:17px;margin:0;"><span>🧰 Склад инструмента и расходников</span></label>
+      <label style="display:flex;align-items:center;gap:8px;margin:5px 0;"><input type="checkbox" id="${prefix}-p-docs" ${p.docs ? 'checked' : ''} style="width:17px;height:17px;margin:0;"><span>📁 Просмотр схем и документов объекта</span></label>
+      <label style="display:flex;align-items:center;gap:8px;margin:5px 0;"><input type="checkbox" id="${prefix}-p-approve" ${p.approve ? 'checked' : ''} style="width:17px;height:17px;margin:0;"><span>✅ Принимает работы бригады на проверку</span></label>
+      <label style="display:flex;align-items:center;gap:8px;margin:5px 0;"><input type="checkbox" id="${prefix}-p-finance" ${p.finance ? 'checked' : ''} style="width:17px;height:17px;margin:0;"><span>💰 Видит цены заказчика, прибыль и расходы</span></label>
     </div>
-    <div class="row">
-      <div style="flex:1;"><small id="${prefix}-pin-lbl" style="color:#64748b;font-size:11px;">${isOff ? 'День выплаты (1–31):' : 'ПИН-код:'}</small><input id="${prefix}-pin" value="${pinVal}" placeholder="ПИН" style="margin:2px 0 0;"></div>
-      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Тип оклада:</small><select id="${prefix}-saltype" style="margin:2px 0 0;"><option value="month" ${salType !== 'day' ? 'selected' : ''}>В месяц</option><option value="day" ${salType === 'day' ? 'selected' : ''}>В день (смена)</option></select></div>
-      <div style="flex:1;"><small style="color:#64748b;font-size:11px;">Оклад, ₽:</small><input id="${prefix}-sal" type="number" value="${salVal}" placeholder="0" style="margin:2px 0 0;"></div>
+    <div class="row" style="align-items:flex-end;gap:8px;">
+      <div id="${prefix}-pin-wrap" class="${isOff ? 'hidden' : ''}" style="flex:1;min-width:0;"><small id="${prefix}-pin-lbl" style="color:#64748b;font-size:11px;display:block;margin-bottom:3px;">ПИН-код:</small><input id="${prefix}-pin" value="${pinVal}" placeholder="ПИН" style="height:42px;margin:0;"></div>
+      <div style="flex:1;min-width:0;"><small style="color:#64748b;font-size:11px;display:block;margin-bottom:3px;">Тип оклада:</small><select id="${prefix}-saltype" style="height:42px;margin:0;"><option value="month" ${salType !== 'day' ? 'selected' : ''}>В месяц</option><option value="day" ${salType === 'day' ? 'selected' : ''}>В день (смена)</option></select></div>
+      <div style="flex:1;min-width:0;"><small style="color:#64748b;font-size:11px;display:block;margin-bottom:3px;">Оклад, ₽:</small><input id="${prefix}-sal" type="number" value="${salVal}" placeholder="0" style="height:42px;margin:0;"></div>
     </div>`;
 }
 
@@ -1283,7 +1273,7 @@ function collectEmpForm(prefix) {
   const job_title = document.getElementById(prefix + '-title').value.trim() || 'Сотрудник';
   const role = document.getElementById(prefix + '-role').value;
   const rawPin = document.getElementById(prefix + '-pin').value.trim();
-  const pin = role === 'office' ? ('AUTO-' + Math.min(31, Math.max(1, Number(rawPin) || 1))) : rawPin;
+  const pin = role === 'office' ? 'AUTO-1' : rawPin;
   const salary_type = role === 'office' ? 'month' : document.getElementById(prefix + '-saltype').value;
   const base_salary = Number(document.getElementById(prefix + '-sal').value) || 0;
   const perms = {
@@ -1298,7 +1288,7 @@ function collectEmpForm(prefix) {
 }
 
 function openAddEmpModal() {
-  openModal(`<h3>👷 Новый сотрудник</h3>${renderEmpPermForm('ref-emp')}<div class="row" style="margin-top:10px;"><button onclick="addEmp()" class="btn-green">Добавить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  openModal(`<h3>👷 Новый сотрудник</h3>${renderEmpPermForm('ref-emp')}<div class="row" style="margin-top:12px;"><button onclick="addEmp()" class="btn-green" style="height:42px;">Добавить</button><button onclick="closeModal()" class="btn-red" style="height:42px;">Отмена</button></div>`);
 }
 
 async function addEmp() {
@@ -1312,7 +1302,7 @@ async function addEmp() {
 function editEmpModal(id) {
   const e = emps.find(x => x.id === id);
   if (!e) return;
-  openModal(`<h3>✏️ Карточка сотрудника</h3>${renderEmpPermForm('ed-emp', e)}<div class="row" style="margin-top:10px;"><button onclick="saveEmp(${id})" class="btn-green">Сохранить</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+  openModal(`<h3>✏️ Карточка сотрудника</h3>${renderEmpPermForm('ed-emp', e)}<div class="row" style="margin-top:12px;"><button onclick="saveEmp(${id})" class="btn-green" style="height:42px;">Сохранить</button><button onclick="closeModal()" class="btn-red" style="height:42px;">Отмена</button></div>`);
 }
 
 async function saveEmp(id) {
@@ -1597,7 +1587,9 @@ function attachCustomSelects() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'custom-sel-btn';
-    btn.style.cssText = 'width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;background:#f8fafc;color:#0f172a;border:1px solid #cbd5e1;border-radius:10px;padding:9px 10px;font-size:13px;font-weight:600;text-align:left;cursor:pointer;min-width:0;';
+        btn.className = 'cp-sel-btn';
+    btn.style.cssText = 'width:100%;height:42px;min-height:42px;margin:0 0 8px;padding:0 12px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;color:#0f172a;font-size:14px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer;box-sizing:border-box;';
+
     if (sel.style.margin) btn.style.margin = sel.style.margin;
     else btn.style.margin = '0 0 8px 0';
     if (sel.style.flex) btn.style.flex = sel.style.flex;

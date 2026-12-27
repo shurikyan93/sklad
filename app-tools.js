@@ -777,12 +777,24 @@ async function startCam() {
         cvs.width = vid.videoWidth; cvs.height = vid.videoHeight;
         ctx.drawImage(vid, 0, 0);
         const code = jsQR(ctx.getImageData(0, 0, cvs.width, cvs.height).data, cvs.width, cvs.height);
-        if (code && code.data) {
-          const val = code.data.trim().toUpperCase();
-          const found = tools.find(t => (t.inv_number || ('TOOL-' + t.id)).toUpperCase() === val);
+                if (code && code.data) {
+          const raw = code.data.trim();
+          const matMatch = raw.match(/[?&]mat=(\d+)/i);
+          const toolMatch = raw.match(/[?&]tool=(\d+)/i);
           stopCam();
-          if (found) openToolCard(found.id); else alert('Неизвестный QR: ' + val);
+          if (matMatch && typeof openConsCard === 'function') {
+            showToolTab('cons');
+            openConsCard(Number(matMatch[1]));
+          } else if (toolMatch) {
+            showToolTab('tools');
+            openToolCard(Number(toolMatch[1]));
+          } else {
+            const val = raw.toUpperCase();
+            const found = tools.find(t => (t.inv_number || ('TOOL-' + t.id)).toUpperCase() === val);
+            if (found) openToolCard(found.id); else alert('Неизвестный QR: ' + raw);
+          }
         }
+
       }
     }, 300);
   } catch (e) { if (st) st.innerHTML = `<div style="color:#dc2626;margin-bottom:6px;">Нет доступа к камере</div><button type="button" onclick="startCam()" class="btn-green">Включить камеру</button>`; }

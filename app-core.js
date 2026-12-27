@@ -1230,6 +1230,16 @@ function onEmpRoleFormChange(prefix) {
   }
 }
 
+const PERM_PRESETS = {
+  worker: { title: 'Монтажник', baseRole: 'worker', shifts: true, price: true, tools: true, docs: true, approve: false, finance: false },
+  helper: { title: 'Разнорабочий', baseRole: 'worker', shifts: true, price: false, tools: false, docs: false, approve: false, finance: false },
+  supply: { title: 'Снабженец', baseRole: 'worker', shifts: false, price: false, tools: true, docs: true, approve: false, finance: false },
+  solo: { title: 'Мастер-одиночка', baseRole: 'admin', shifts: false, price: true, tools: true, docs: true, approve: false, finance: true },
+  foreman: { title: 'Прораб', baseRole: 'foreman', shifts: true, price: true, tools: true, docs: true, approve: true, finance: false },
+  admin: { title: 'Руководитель', baseRole: 'admin', shifts: true, price: true, tools: true, docs: true, approve: true, finance: true },
+  office: { title: 'Офис / АУП', baseRole: 'office', shifts: false, price: false, tools: false, docs: false, approve: false, finance: false }
+};
+
 function getEmpPerms(e) {
   if (!e) return PERM_PRESETS.worker;
   if (e.perms && typeof e.perms === 'object') return e.perms;

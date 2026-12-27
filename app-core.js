@@ -1566,7 +1566,7 @@ function openCustomSelectSheet(sel, anchorBtn) {
 
   const opts = Array.from(sel.options);
   const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 10px 28px rgba(15,23,42,.22);overflow-y:auto;max-height:260px;padding:4px;z-index:2501;';
+  box.style.cssText = 'position:fixed;background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 10px 28px rgba(15,23,42,.22);overflow-y:auto;max-height:72vh;padding:4px;z-index:2501;';
   box.innerHTML = opts.map(o => {
     const isCur = o.value === sel.value;
     return `<div data-val="${String(o.value).replace(/"/g, '&quot;')}" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;border-radius:8px;background:${isCur ? '#eff6ff' : 'transparent'};color:${isCur ? '#1d4ed8' : '#0f172a'};font-weight:${isCur ? '700' : '500'};font-size:13px;">
@@ -1590,12 +1590,17 @@ function openCustomSelectSheet(sel, anchorBtn) {
   box.style.width = w + 'px';
   box.style.left = left + 'px';
 
+  const spaceBelow = window.innerHeight - rect.bottom - 12;
+  const spaceAbove = rect.top - 12;
   const boxH = box.offsetHeight || 220;
-  const spaceBelow = window.innerHeight - rect.bottom - 10;
-  if (spaceBelow >= boxH || spaceBelow >= rect.top) {
+
+  if (spaceBelow >= boxH || spaceBelow >= spaceAbove) {
+    box.style.maxHeight = Math.max(160, spaceBelow) + 'px';
     box.style.top = (rect.bottom + 4) + 'px';
   } else {
-    box.style.top = Math.max(8, rect.top - boxH - 4) + 'px';
+    box.style.maxHeight = Math.max(160, spaceAbove) + 'px';
+    const actualH = Math.min(boxH, Math.max(160, spaceAbove));
+    box.style.top = Math.max(8, rect.top - actualH - 4) + 'px';
   }
 }
 

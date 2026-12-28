@@ -4263,14 +4263,15 @@ function openClientPricePdfModal() {
     <div style="max-height:42vh;overflow-y:auto;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;margin-bottom:10px;">
       ${catsHtml}
     </div>
-    <div class="row" style="gap:8px;">
-      <button type="button" onclick="exportClientPricePDF()" class="btn-green" style="flex:1.4;margin:0;">Скачать PDF</button>
-      <button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;">Отмена</button>
+        <div class="row" style="gap:6px;">
+      <button type="button" onclick="exportClientPricePDF(true)" class="btn-green" style="flex:1.3;margin:0;padding:11px 8px;">📲 В мессенджер</button>
+      <button type="button" onclick="exportClientPricePDF(false)" class="btn-dark" style="flex:1;margin:0;padding:11px 8px;">📥 Скачать</button>
+      <button type="button" onclick="closeModal()" class="btn-red" style="flex:0.8;margin:0;padding:11px 8px;">Отмена</button>
     </div>
   `);
 }
 
-function exportClientPricePDF() {
+async function exportClientPricePDF(shareMode = false) {
   if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');
   const selectedCats = new Set(Array.from(document.querySelectorAll('.pdf-price-cat-chk:checked')).map(c => c.value));
   if (!selectedCats.size) return alert('Выберите хотя бы один раздел прайс-листа');
@@ -4353,11 +4354,30 @@ function exportClientPricePDF() {
 
   closeModal();
   const cleanName = `Прайс_лист_${new Date().toISOString().slice(0, 10)}.pdf`;
-  html2pdf().from(pdfHtml).set({
+  const worker = html2pdf().from(pdfHtml).set({
     margin: 8,
     filename: cleanName,
     pagebreak: { mode: ['css', 'legacy'] },
     html2canvas: { scale: 2 },
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-  }).save();
+  });
+
+  if (shareMode && navigator.share && navigator.canShare) {
+    try {
+      const pdfBlob = await worker.outputPdf('blob');
+      const pdfFile = new File([pdfBlob], cleanName, { type: 'application/pdf' });
+      if (navigator.canShare({ files: [pdfFile] })) {
+        await navigator.share({
+          files: [pdfFile],
+          title: docTitle,
+          text: 'Актуальный прайс-лист на электромонтажные работы'
+        });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
+  worker.save();
 }
+

@@ -2308,16 +2308,82 @@ function removeQuickCustom(idx) {
   renderQuickSheet();
 }
 let qwShiftDates = new Set([new Date().toISOString().slice(0, 10)]), qwCalY = new Date().getFullYear(), qwCalM = new Date().getMonth();
+let qwSelEmpIds = new Set(), qwEmpRates = {};
 
 function toggleQwAllEmps(checked) {
-  document.querySelectorAll('.qw-emp-chk').forEach(cb => { cb.checked = checked; });
-  renderQwShiftCal();
+  const fieldEmps = emps.filter(e => e.role !== 'office');
+  if (checked) {
+    fieldEmps.forEach(e => {
+      qwSelEmpIds.add(Number(e.id));
+      if (qwEmpRates[e.id] === undefined) qwEmpRates[e.id] = e.salary_type === 'day' ? Number(e.base_salary || 0) : 0;
+    });
+  } else {
+    qwSelEmpIds.clear();
+  }
+  renderQwEmpPickerList();
+}
+
+function openQwEmpPickerModal() {
+  let ov = document.getElementById('qw-emp-picker-ov');
+  if (ov) ov.remove();
+  ov = document.createElement('div');
+  ov.id = 'qw-emp-picker-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2600;display:flex;align-items:center;justify-content:center;padding:12px;';
+  ov.onclick = e => { if (e.target === ov) { ov.remove(); updateQwSummaryBar(); } };
+  ov.innerHTML = `<div class="card" style="width:100%;max-width:440px;max-height:82vh;display:flex;flex-direction:column;margin:0;padding:14px;border-radius:18px;">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+      <h3 style="margin:0;">👷 Сотрудники и ставка за смену</h3>
+      <button type="button" onclick="document.getElementById('qw-emp-picker-ov')?.remove();updateQwSummaryBar();" class="btn-sm btn-icon" style="margin:0;">✕</button>
+    </div>
+    <div class="row" style="gap:6px;margin-bottom:8px;">
+      <button type="button" onclick="toggleQwAllEmps(true)" class="btn-sm" style="flex:1;margin:0;background:#e2e8f0;color:#1e293b;">Выбрать всех</button>
+      <button type="button" onclick="toggleQwAllEmps(false)" class="btn-sm" style="flex:1;margin:0;background:#e2e8f0;color:#1e293b;">Снять всех</button>
+    </div>
+    <div id="qw-emp-picker-list" style="flex:1;overflow-y:auto;border:1px solid #e2e8f0;border-radius:10px;padding:0 8px;margin-bottom:10px;"></div>
+    <button type="button" onclick="document.getElementById('qw-emp-picker-ov')?.remove();updateQwSummaryBar();" class="btn-green" style="width:100%;margin:0;">Готово</button>
+  </div>`;
+  document.body.appendChild(ov);
+  renderQwEmpPickerList();
+}
+
+function renderQwEmpPickerList() {
+  const box = document.getElementById('qw-emp-picker-list');
+  if (!box) return;
+  const fieldEmps = emps.filter(e => e.role !== 'office');
+  box.innerHTML = fieldEmps.map(e => {
+    const eid = Number(e.id);
+    const chk = qwSelEmpIds.has(eid);
+    const rate = qwEmpRates[eid] !== undefined ? qwEmpRates[eid] : (e.salary_type === 'day' ? Number(e.base_salary || 0) : 0);
+    return `<div class="list-row" style="gap:8px;padding:8px 2px;">
+      <label style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer;margin:0;">
+        <input type="checkbox" ${chk ? 'checked' : ''} onchange="if(this.checked){qwSelEmpIds.add(${eid});if(qwEmpRates[${eid}]===undefined)qwEmpRates[${eid}]=${rate};}else{qwSelEmpIds.delete(${eid});}" style="width:18px;height:18px;margin:0;accent-color:#059669;flex-shrink:0;">
+        <span style="flex:1;min-width:0;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${e.name}</span>
+      </label>
+      <div class="row" style="gap:4px;flex-shrink:0;">
+        <input type="number" step="any" value="${rate || ''}" placeholder="0" oninput="qwEmpRates[${eid}]=Number(this.value)||0;qwSelEmpIds.add(${eid});" style="width:80px;height:36px;min-height:36px;margin:0;padding:4px 6px;font-size:13px;text-align:right;font-weight:600;">
+        <small style="color:#64748b;font-size:11px;">₽</small>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function setQwModeTab(m) {
+  const inp = document.getElementById('qw-mode');
+  if (inp) inp.value = m;
+  const isShift = m === 'shift';
+  const b1 = document.getElementById('qw-tab-shift');
+  const b2 = document.getElementById('qw-tab-piece');
+  if (b1) b1.style.cssText = `margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;font-weight:700;background:${isShift ? '#059669' : 'transparent'};color:${isShift ? '#fff' : '#475569'};`;
+  if (b2) b2.style.cssText = `margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;font-weight:700;background:${!isShift ? '#2563eb' : 'transparent'};color:${!isShift ? '#fff' : '#475569'};`;
+  toggleQuickWorkMode();
 }
 
 function openQuickWorkModal() {
   if (user.role === 'worker') return openWorkerWorkModal();
   quickQtyMap = {};
   quickCustomItems = [];
+  qwSelEmpIds = new Set();
+  qwEmpRates = {};
   const now = new Date();
   qwCalY = now.getFullYear();
   qwCalM = now.getMonth();
@@ -2325,35 +2391,18 @@ function openQuickWorkModal() {
   const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
   const fieldEmps = emps.filter(e => e.role !== 'office');
 
-  const empChksHtml = fieldEmps.map(e => {
-    const r = e.salary_type === 'day' ? Number(e.base_salary || 0) : 0;
-    return `<div class="list-row" style="gap:8px;padding:6px 4px;">
-      <label style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer;margin:0;">
-        <input type="checkbox" id="qw-chk-${e.id}" class="qw-emp-chk" value="${e.id}" onchange="renderQwShiftCal()" style="width:17px;height:17px;margin:0;accent-color:#059669;flex-shrink:0;">
-        <span style="flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${e.name}</span>
-      </label>
-      <div class="row" style="gap:3px;flex-shrink:0;">
-        <input type="number" step="any" id="qw-erate-${e.id}" value="${r || ''}" placeholder="0" oninput="document.getElementById('qw-chk-${e.id}').checked=true;renderQwShiftCal()" style="width:76px;margin:0;padding:5px 6px;font-size:12px;text-align:right;font-weight:600;">
-        <small style="color:#64748b;font-size:11px;">₽</small>
-      </div>
-    </div>`;
-  }).join('');
-
   openModal(`<h3>➕ Записать смены или работы</h3>
-    <select id="qw-mode" onchange="toggleQuickWorkMode()" style="margin-bottom:8px;">
-      <option value="shift">📅 Смены (бригада на объект)</option>
-      <option value="piece">🛠️ Сдельно (прайс-лист на работника)</option>
-    </select>
+    <input type="hidden" id="qw-mode" value="shift">
+    <div style="background:#e2e8f0;padding:4px;border-radius:12px;display:flex;gap:4px;margin-bottom:8px;flex-shrink:0;">
+      <button type="button" id="qw-tab-shift" onclick="setQwModeTab('shift')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;font-weight:700;background:#059669;color:#fff;">📅 Смены</button>
+      <button type="button" id="qw-tab-piece" onclick="setQwModeTab('piece')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;font-weight:700;background:transparent;color:#475569;">🛠️ Сдельно</button>
+    </div>
 
-    <div id="qw-multi-emp-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:6px 8px;margin-bottom:8px;background:#f8fafc;">
-      <div class="row" style="justify-content:space-between;margin-bottom:4px;">
-        <small style="font-weight:700;color:#334155;">Сотрудники и ставка за смену:</small>
-        <div class="row" style="gap:4px;">
-          <button type="button" onclick="toggleQwAllEmps(true)" class="btn-sm" style="margin:0;padding:3px 7px;font-size:11px;background:#e2e8f0;color:#1e293b;">Все</button>
-          <button type="button" onclick="toggleQwAllEmps(false)" class="btn-sm" style="margin:0;padding:3px 7px;font-size:11px;background:#e2e8f0;color:#1e293b;">Снять</button>
-        </div>
-      </div>
-      <div style="max-height:150px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:0 6px;">${empChksHtml}</div>
+    <div id="qw-multi-emp-box" style="margin-bottom:8px;flex-shrink:0;">
+      <button type="button" onclick="openQwEmpPickerModal()" style="width:100%;height:42px;min-height:42px;margin:0;padding:0 12px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;color:#0f172a;font-size:13.5px;font-weight:600;display:flex;justify-content:space-between;align-items:center;">
+        <span id="qw-emp-btn-lbl">👷 Выбрать сотрудников и ставки...</span>
+        <span style="color:#64748b;">▾</span>
+      </button>
     </div>
 
     <select id="qw-emp" class="hidden" onchange="onQuickWorkEmpChange()">
@@ -2361,25 +2410,30 @@ function openQuickWorkModal() {
       ${fieldEmps.map(e => `<option value="${e.id}">${e.name}</option>`).join('')}
     </select>
 
-    <select id="qw-obj" onchange="onQuickWorkObjChange()">
-      <option value="">— Выберите объект —</option>
-      ${activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}
-    </select>
-    <select id="qw-stage"><option value="">— Выберите этап —</option></select>
-
-    <div id="qw-shift-box">
-      <div id="qw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:6px;background:#f8fafc;"></div>
-      <div id="qw-shift-info" style="font-weight:bold;color:#059669;font-size:12px;margin-bottom:6px;"></div>
-      <input id="qw-note" placeholder="Комментарий">
+    <div class="row" style="gap:6px;margin-bottom:2px;flex-shrink:0;">
+      <div style="flex:1;min-width:0;"><select id="qw-obj" onchange="onQuickWorkObjChange()"><option value="">— Объект —</option>${activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}</select></div>
+      <div style="flex:1;min-width:0;"><select id="qw-stage"><option value="">— Этап —</option></select></div>
     </div>
 
-    <div id="qw-piece-box" class="hidden">
-      <div style="margin-bottom:6px;">
+    <div id="qw-shift-box" style="flex-shrink:0;">
+      <button type="button" onclick="document.getElementById('qw-cal-wrap').classList.toggle('hidden')" style="width:100%;height:42px;min-height:42px;margin:0 0 8px;padding:0 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;color:#0f172a;font-size:13.5px;font-weight:600;display:flex;justify-content:space-between;align-items:center;">
+        <span id="qw-dates-btn-lbl">📅 Даты: Сегодня (1 дн.)</span>
+        <span style="color:#2563eb;font-size:12px;">Календарь ▾</span>
+      </button>
+      <div id="qw-cal-wrap" class="hidden" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;">
+        <div id="qw-cal-box"></div>
+      </div>
+      <div id="qw-shift-info" style="font-weight:bold;color:#059669;font-size:12.5px;margin-bottom:6px;"></div>
+      <input id="qw-note" placeholder="Комментарий (необязательно)">
+    </div>
+
+    <div id="qw-piece-box" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+      <div style="margin-bottom:6px;flex-shrink:0;">
         <input id="qw-search" placeholder="Поиск по прайсу..." oninput="renderQuickSheet()" style="margin:0;padding:8px;font-size:13px;width:100%;">
       </div>
-      <div id="qw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:210px;overflow-y:auto;background:#fff;"></div>
-      <details style="margin-top:8px;border:1px dashed #93c5fd;border-radius:10px;background:#eff6ff;">
-        <summary style="list-style:none;font-size:13px;font-weight:bold;color:#2563eb;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;width:100%;box-sizing:border-box;">${typeof svgBox === 'function' ? svgBox('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 15) : ''}<span>+ Своя работа (не из прайса)</span></summary>
+      <div id="qw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;flex:1;min-height:180px;overflow-y:auto;background:#fff;"></div>
+      <details style="margin-top:8px;border:1px dashed #93c5fd;border-radius:10px;background:#eff6ff;flex-shrink:0;">
+        <summary style="list-style:none;font-size:13px;font-weight:bold;color:#2563eb;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px;width:100%;box-sizing:border-box;"><span>+ Своя работа (не из прайса)</span></summary>
         <div style="padding:0 10px 10px;">
           <input id="qw-cname" placeholder="Наименование работы">
           <div class="row">
@@ -2393,17 +2447,17 @@ function openQuickWorkModal() {
           <button type="button" onclick="addQuickCustomItem()" class="btn-sm btn-amber" style="width:100%;">Добавить в наряд</button>
         </div>
       </details>
-      <div id="qw-custom-list" style="margin-top:4px;"></div>
+      <div id="qw-custom-list" style="margin-top:4px;flex-shrink:0;"></div>
     </div>
-    <div style="position:sticky;bottom:-14px;background:#ffffff;padding:8px 0 4px;margin-top:10px;border-top:1px solid #f1f5f9;z-index:10;">
+
+    <div style="background:#ffffff;padding:8px 0 4px;margin-top:auto;border-top:1px solid #e2e8f0;flex-shrink:0;">
       <div id="qw-sheet-summary" class="hidden" style="font-size:13px;margin-bottom:6px;text-align:right;"></div>
       <div class="row" style="margin:0;"><button type="button" id="btn-qw-save" onclick="saveQuickWork()" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>
     </div>`);
-  onQuickWorkObjChange();
-  renderQuickSheet();
-  renderQwShiftCal();
+onQuickWorkObjChange();
+renderQuickSheet();
+renderQwShiftCal();
 }
-
 function onQuickWorkEmpChange() {}
 
 function onQuickWorkObjChange() {
@@ -2421,6 +2475,132 @@ function onQuickWorkObjChange() {
   }
   const lastId = list[list.length - 1].id;
   stSel.innerHTML = list.map(s => `<option value="${s.id}" ${Number(s.id) === Number(lastId) ? 'selected' : ''}>${s.name}</option>`).join('');
+}
+
+function toggleQuickWorkMode() {
+  const m = document.getElementById('qw-mode')?.value || 'shift';
+  const isShift = m === 'shift';
+  document.getElementById('qw-shift-box')?.classList.toggle('hidden', !isShift);
+  document.getElementById('qw-multi-emp-box')?.classList.toggle('hidden', !isShift);
+  document.getElementById('qw-piece-box')?.classList.toggle('hidden', isShift);
+  document.getElementById('qw-emp')?.classList.toggle('hidden', isShift);
+  document.getElementById('qw-sheet-summary')?.classList.toggle('hidden', isShift);
+}
+
+function updateQwSummaryBar() {
+  const empBtnLbl = document.getElementById('qw-emp-btn-lbl');
+  const datesBtnLbl = document.getElementById('qw-dates-btn-lbl');
+  const info = document.getElementById('qw-shift-info');
+
+  const cntEmps = qwSelEmpIds.size;
+  const perDayTotal = Array.from(qwSelEmpIds).reduce((s, eid) => s + (Number(qwEmpRates[eid]) || 0), 0);
+  if (empBtnLbl) {
+    empBtnLbl.textContent = cntEmps
+      ? `👷 Выбрано: ${cntEmps} чел. (${perDayTotal.toLocaleString('ru-RU')} ₽/день)`
+      : '👷 Выбрать сотрудников и ставки...';
+  }
+
+  const daysList = Array.from(qwShiftDates).sort();
+  const todayIso = new Date().toISOString().slice(0, 10);
+  if (datesBtnLbl) {
+    if (!daysList.length) datesBtnLbl.textContent = '📅 Даты не выбраны';
+    else if (daysList.length === 1 && daysList[0] === todayIso) datesBtnLbl.textContent = '📅 Даты: Сегодня (1 дн.)';
+    else if (daysList.length === 1) datesBtnLbl.textContent = `📅 Дата: ${fmtDate(daysList[0])} (1 дн.)`;
+    else datesBtnLbl.textContent = `📅 Выбрано дней: ${daysList.length} шт.`;
+  }
+
+  if (info) {
+    info.textContent = cntEmps
+      ? `Сотрудников: ${cntEmps} · Дней: ${daysList.length} · Итого: ${(perDayTotal * daysList.length).toLocaleString('ru-RU')} ₽`
+      : 'Нажмите «Выбрать сотрудников» сверху';
+  }
+}
+
+function renderQwShiftCal() {
+  const box = document.getElementById('qw-cal-box');
+  if (!box) return;
+  const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const firstDay = (new Date(qwCalY, qwCalM, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(qwCalY, qwCalM + 1, 0).getDate();
+  let grid = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(d => `<div style="text-align:center;font-size:11px;color:#64748b;font-weight:bold;">${d}</div>`).join('');
+  for (let i = 0; i < firstDay; i++) grid += '<div></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${qwCalY}-${String(qwCalM + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const sel = qwShiftDates.has(iso);
+    grid += `<button type="button" onclick="toggleQwShiftDate('${iso}')" style="margin:0;padding:6px 0;font-size:12px;border-radius:8px;background:${sel ? '#059669' : '#fff'};color:${sel ? '#fff' : '#1e293b'};border:1px solid ${sel ? '#059669' : '#cbd5e1'};">${d}</button>`;
+  }
+  box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="shiftQwCalMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[qwCalM]} ${qwCalY}</strong><button type="button" onclick="shiftQwCalMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div>`;
+  updateQwSummaryBar();
+}
+
+function shiftQwCalMonth(d) {
+  qwCalM += d;
+  if (qwCalM < 0) { qwCalM = 11; qwCalY--; }
+  if (qwCalM > 11) { qwCalM = 0; qwCalY++; }
+  renderQwShiftCal();
+}
+
+function toggleQwShiftDate(iso) {
+  if (qwShiftDates.has(iso)) qwShiftDates.delete(iso); else qwShiftDates.add(iso);
+  renderQwShiftCal();
+}
+
+async function saveQuickWork() {
+  const oid = Number(document.getElementById('qw-obj')?.value || 0);
+  const sid = Number(document.getElementById('qw-stage')?.value || 0);
+  const m = document.getElementById('qw-mode')?.value || 'shift';
+
+  if (m === 'shift') {
+    const empIds = Array.from(qwSelEmpIds);
+    if (!empIds.length) return alert('Выберите хотя бы одного сотрудника');
+    if (!oid || !sid) return alert('Выберите объект и этап');
+    const daysList = Array.from(qwShiftDates).sort();
+    if (!daysList.length) return alert('Выберите хотя бы одну дату в календаре');
+
+    const note = document.getElementById('qw-note')?.value.trim() || '';
+    const btn = document.getElementById('btn-qw-save');
+    if (btn) { btn.disabled = true; btn.textContent = 'Сохранение...'; }
+
+    for (const eid of empIds) {
+      const rate = Number(qwEmpRates[eid]) || 0;
+      const batchId = 'SHF-' + Date.now() + '-' + eid;
+      for (const dIso of daysList) {
+        const comment = ['Даты: ' + dIso, note].filter(Boolean).join(' · ');
+        await api('work_logs', 'POST', {
+          employee_id: eid, object_id: oid, stage_id: sid,
+          work_name: 'Смена (оклад за день)', unit: 'смена',
+          qty: 1, rate, total: rate, comment,
+          status: 'approved', batch_id: batchId,
+          created_at: dIso + 'T12:00:00'
+        });
+      }
+    }
+  } else {
+    const eid = Number(document.getElementById('qw-emp')?.value || 0);
+    if (!eid || !oid || !sid) return alert('Выберите сотрудника, объект и этап');
+    const items = [];
+    Object.entries(quickQtyMap).forEach(([id, q]) => {
+      const qty = Number(q) || 0;
+      if (qty > 0) {
+        const w = wTypes.find(x => Number(x.id) === Number(id));
+        if (w) items.push({ name: w.name, unit: w.unit || 'шт', qty, rate: Number(w.rate || 0), cRate: Number(w.client_rate || 0) });
+      }
+    });
+    quickCustomItems.forEach(it => { if (it.qty > 0) items.push(it); });
+    if (!items.length) return alert('Проставьте количество хотя бы в одной позиции');
+
+    const btn = document.getElementById('btn-qw-save');
+    if (btn) { btn.disabled = true; btn.textContent = 'Сохранение...'; }
+    const batchId = 'ORD-' + Date.now();
+    for (const it of items) {
+      await api('work_logs', 'POST', { employee_id: eid, object_id: oid, stage_id: sid, work_name: it.name, unit: it.unit, qty: it.qty, rate: it.rate, total: it.qty * it.rate, comment: '', status: 'approved', batch_id: batchId });
+      await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: it.name, unit: it.unit, qty: it.qty, cost_price: it.rate, client_price: it.cRate });
+    }
+  }
+  quickQtyMap = {};
+  quickCustomItems = [];
+  closeModal();
+  await refresh();
 }
 
 function toggleQuickWorkMode() {

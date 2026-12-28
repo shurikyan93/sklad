@@ -4263,10 +4263,10 @@ function openClientPricePdfModal() {
     <div style="max-height:42vh;overflow-y:auto;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;margin-bottom:10px;">
       ${catsHtml}
     </div>
-        <div class="row" style="gap:6px;">
-      <button type="button" onclick="exportClientPricePDF(true)" class="btn-green" style="flex:1.3;margin:0;padding:11px 8px;">📲 В мессенджер</button>
-      <button type="button" onclick="exportClientPricePDF(false)" class="btn-dark" style="flex:1;margin:0;padding:11px 8px;">📥 Скачать</button>
-      <button type="button" onclick="closeModal()" class="btn-red" style="flex:0.8;margin:0;padding:11px 8px;">Отмена</button>
+      <div class="row" style="gap:6px;">
+      <button type="button" onclick="exportClientPricePDF(true)" class="btn-green" style="flex:1.2;height:42px;margin:0;padding:0 8px;font-size:13px;white-space:nowrap;">📲 Отправить</button>
+      <button type="button" onclick="exportClientPricePDF(false)" class="btn-dark" style="flex:1;height:42px;margin:0;padding:0 8px;font-size:13px;white-space:nowrap;">📥 Скачать</button>
+      <button type="button" onclick="closeModal()" class="btn-red" style="flex:0.85;height:42px;margin:0;padding:0 8px;font-size:13px;white-space:nowrap;">Отмена</button>
     </div>
   `);
 }
@@ -4288,7 +4288,7 @@ async function exportClientPricePDF(shareMode = false) {
   const catsOrdered = Array.from(selectedCats);
 
   let rowNum = 1;
-  const pageLimitMm = 272;
+  const pageLimitMm = 256;
   let usedMm = companyHdr ? 38 : 18;
 
   const estRowMm = name => {

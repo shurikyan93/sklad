@@ -1031,14 +1031,6 @@ function openModal(html) {
   const body = document.getElementById('modal-body');
   body.innerHTML = html;
 
-  const isMobile = window.innerWidth <= 600;
-  let grabber = null;
-  if (isMobile) {
-    grabber = document.createElement('div');
-    grabber.style.cssText = 'width:40px;height:4px;border-radius:99px;background:#cbd5e1;margin:0 auto 10px;flex-shrink:0;';
-    body.insertBefore(grabber, body.firstChild);
-  }
-
   const firstH = body.querySelector('h3, h4');
   if (firstH) {
     const existingHdrClose = firstH.parentElement !== body ? firstH.parentElement.querySelector('[onclick*="closeModal"]') : null;
@@ -1060,40 +1052,6 @@ function openModal(html) {
       xBtn.onclick = () => closeModal();
       hdrRow.appendChild(xBtn);
     }
-  }
-
-  if (isMobile && !body.dataset.swipeBound) {
-    body.dataset.swipeBound = '1';
-    let startY = 0, curY = 0, dragging = false;
-    const sheet = body.parentElement;
-    body.addEventListener('touchstart', e => {
-      if (body.scrollTop <= 0 && e.touches.length === 1) {
-        startY = e.touches[0].clientY;
-        curY = startY;
-        dragging = true;
-        if (sheet) sheet.style.transition = 'none';
-      }
-    }, { passive: true });
-    body.addEventListener('touchmove', e => {
-      if (!dragging) return;
-      curY = e.touches[0].clientY;
-      const dy = curY - startY;
-      if (dy > 0 && sheet) sheet.style.transform = `translateY(${dy}px)`;
-    }, { passive: true });
-    body.addEventListener('touchend', () => {
-      if (!dragging) return;
-      dragging = false;
-      const dy = curY - startY;
-      if (sheet) {
-        sheet.style.transition = 'transform .2s ease';
-        if (dy > 95) {
-          sheet.style.transform = '';
-          closeModal();
-        } else {
-          sheet.style.transform = '';
-        }
-      }
-    });
   }
 
   const lastChild = body.lastElementChild;

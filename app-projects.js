@@ -3487,6 +3487,35 @@ function renderOverheads() {
   const chartEl = document.getElementById('oh-chart');
   if (!listEl) return;
 
+  const topCard = chartEl?.closest('.card');
+  if (topCard && !topCard.dataset.rearranged) {
+    topCard.dataset.rearranged = '1';
+    const addBtn = topCard.querySelector('button[onclick*="openAddOverheadModal"]');
+    const catBtn = topCard.querySelector('button[onclick*="openOhCatsModal"]');
+    const perBtn = topCard.querySelector('button[onclick*="toggleOhCal"]') || document.getElementById('oh-date-lbl')?.closest('button') || document.getElementById('oh-date-lbl');
+    const h3El = topCard.querySelector('h3, h4');
+    if (h3El) h3El.style.display = 'none';
+    if (addBtn) {
+      addBtn.style.cssText = 'width:100%;margin:0 0 10px;';
+      topCard.insertBefore(addBtn, topCard.firstChild);
+    }
+    if (catBtn && perBtn) {
+      const bar = document.createElement('div');
+      bar.className = 'row';
+      bar.style.cssText = 'justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;';
+      const totSpan = document.createElement('div');
+      totSpan.id = 'oh-inline-total';
+      totSpan.style.cssText = 'font-size:13.5px;font-weight:700;color:#0f172a;flex:1;min-width:0;';
+      catBtn.style.cssText = 'width:auto;margin:0;padding:8px 10px;font-size:12px;height:38px;min-height:38px;';
+      perBtn.style.cssText = 'width:auto;margin:0;padding:8px 10px;font-size:12px;height:38px;min-height:38px;';
+      bar.appendChild(totSpan);
+      bar.appendChild(catBtn);
+      bar.appendChild(perBtn);
+      if (addBtn && addBtn.nextSibling) topCard.insertBefore(bar, addBtn.nextSibling);
+      else topCard.insertBefore(bar, topCard.firstChild);
+    }
+  }
+
   const q = String(document.getElementById('oh-search')?.value || '').trim().toLowerCase();
   const curMonth = new Date().toISOString().slice(0, 7);
   if (openOhMonths[curMonth] === undefined) openOhMonths[curMonth] = true;
@@ -3499,15 +3528,18 @@ function renderOverheads() {
   if (typeof ohDateTo !== 'undefined' && ohDateTo) filtered = filtered.filter(o => String(o.expense_date || o.created_at || '').slice(0, 10) <= ohDateTo);
   if (q) filtered = filtered.filter(o => String(o.category || '').toLowerCase().includes(q) || String(o.comment || '').toLowerCase().includes(q));
 
+  const totalSum = filtered.reduce((s, o) => s + Number(o.amount || 0), 0);
+  const inlineTot = document.getElementById('oh-inline-total');
+  if (inlineTot) inlineTot.innerHTML = `Итого: <span style="color:#0f172a;white-space:nowrap;">${totalSum.toLocaleString('ru-RU')} ₽</span>`;
+
   if (chartEl) {
-    const totalSum = filtered.reduce((s, o) => s + Number(o.amount || 0), 0);
     const byCat = {};
     filtered.forEach(o => { const c = o.category || 'Прочее'; byCat[c] = (byCat[c] || 0) + Number(o.amount || 0); });
-    chartEl.innerHTML = `<div style="font-size:13px;margin-bottom:6px;">Итого за период: <strong>${totalSum.toLocaleString('ru-RU')} ₽</strong></div>` +
-      (Object.keys(byCat).length ? Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => {
-        const pct = totalSum > 0 ? Math.round((v / totalSum) * 100) : 0;
-        return `<div style="margin-bottom:6px;"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px;"><span>${c} <small style="color:#64748b;">(${pct}%)</small></span><strong>${v.toLocaleString('ru-RU')} ₽</strong></div><div style="height:6px;background:#f1f5f9;border-radius:4px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:#7c3aed;"></div></div></div>`;
-      }).join('') : '<div style="font-size:12px;color:#94a3b8;">За выбранный период расходов нет</div>');
+    chartEl.innerHTML = Object.keys(byCat).length
+      ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) =>
+          `<span style="background:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;padding:4px 8px;font-size:11.5px;color:#334155;">${c}: <strong>${v.toLocaleString('ru-RU')} ₽</strong></span>`
+        ).join('')}</div>`
+      : '<div style="font-size:12px;color:#94a3b8;">За выбранный период расходов нет</div>';
   }
 
   if (!filtered.length) { listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;">Список расходов пуст</div>'; return; }

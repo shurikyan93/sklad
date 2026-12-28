@@ -1030,10 +1030,9 @@ function renderActiveView() {
 function openModal(html) {
   const body = document.getElementById('modal-body');
   body.innerHTML = html;
-  const rows = body.querySelectorAll(':scope > .row');
-  const lastRow = rows[rows.length - 1];
-  if (lastRow && lastRow.querySelector('button')) {
-    lastRow.style.cssText += ';position:sticky;bottom:-14px;background:#ffffff;padding:8px 0 4px;margin-top:10px;border-top:1px solid #f1f5f9;z-index:10;';
+  const lastChild = body.lastElementChild;
+  if (lastChild && lastChild.querySelector('button')) {
+    lastChild.style.cssText += ';position:sticky;bottom:-16px;background:#ffffff;padding:10px 0 8px;margin-top:auto;border-top:1px solid #e2e8f0;z-index:10;flex-shrink:0;';
   }
   document.getElementById('modal').classList.remove('hidden');
   document.querySelectorAll('[id^="fab-"]').forEach(b => b.style.visibility = 'hidden');
@@ -1102,7 +1101,7 @@ function openPriceSettingsModal() {
       <input id="new-cat-name" placeholder="Новая категория" style="margin:0;">
       <button type="button" onclick="addWorkCategory()" class="btn-sm btn-green" style="width:auto;padding:10px 14px;margin:0;">+</button>
     </div>
-    <div style="max-height:36vh;overflow-y:auto;margin-bottom:8px;">${rows}</div>
+    <div style="flex:1;min-height:180px;overflow-y:auto;margin-bottom:8px;">${rows}</div>
     <button type="button" onclick="closeModal()" class="btn-dark">Готово</button>`);
 }
 

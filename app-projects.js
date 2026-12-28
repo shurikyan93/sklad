@@ -4287,9 +4287,17 @@ function exportClientPricePDF() {
   const catsOrdered = Array.from(selectedCats);
 
   let rowNum = 1;
+  const pageLimitMm = 272;
+  let usedMm = companyHdr ? 38 : 18;
+
+  const estRowMm = name => {
+    const lines = Math.max(1, Math.ceil(String(name || '').length / 56));
+    return 6.8 + (lines - 1) * 3.8;
+  };
+
   const makeDivRow = it => {
     const pr = Number(it.client_rate ?? it.client_price ?? it.rate_client ?? it.price ?? 0);
-    return `<div class="pdf-no-break" style="display:flex;align-items:stretch;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;border-bottom:1px solid #94a3b8;font-size:11px;page-break-inside:avoid;break-inside:avoid;background:#fff;">
+    return `<div style="display:flex;align-items:stretch;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;border-bottom:1px solid #94a3b8;font-size:11px;box-sizing:border-box;background:#fff;">
       <div style="width:34px;padding:5px;text-align:center;border-right:1px solid #94a3b8;flex-shrink:0;">${rowNum++}</div>
       <div style="flex:1;padding:5px 7px;border-right:1px solid #94a3b8;word-break:break-word;">${it.name}</div>
       <div style="width:58px;padding:5px;text-align:center;border-right:1px solid #94a3b8;flex-shrink:0;">${it.unit || 'шт'}</div>
@@ -4300,21 +4308,39 @@ function exportClientPricePDF() {
   const sectionsHtml = catsOrdered.map(cat => {
     const items = parsed.filter(x => x.cat === cat);
     if (!items.length) return '';
-    const firstRow = makeDivRow(items[0]);
-    const restRows = items.slice(1).map(makeDivRow).join('');
 
-    return `<div style="margin-bottom:12px;">
-      <div class="pdf-no-break" style="page-break-inside:avoid;break-inside:avoid;">
-        <div style="font-size:13px;font-weight:bold;background:#f1f5f9;padding:6px 8px;border:1px solid #94a3b8;border-bottom:none;border-left:4px solid #0f172a;">${cat}</div>
-        <div style="display:flex;align-items:stretch;background:#e2e8f0;border:1px solid #94a3b8;font-size:11px;font-weight:bold;">
-          <div style="width:34px;padding:5px;text-align:center;border-right:1px solid #94a3b8;flex-shrink:0;">№</div>
-          <div style="flex:1;padding:5px 7px;border-right:1px solid #94a3b8;">Наименование работ</div>
-          <div style="width:58px;padding:5px;text-align:center;border-right:1px solid #94a3b8;flex-shrink:0;">Ед. изм.</div>
-          <div style="width:88px;padding:5px 7px;text-align:right;flex-shrink:0;">Цена, ₽</div>
-        </div>
-        ${firstRow}
+    const hdrHeightMm = 16.5;
+    const firstRowMm = estRowMm(items[0].name);
+    let pageBreakBefore = '';
+
+    if (usedMm + hdrHeightMm + firstRowMm > pageLimitMm) {
+      pageBreakBefore = '<div class="html2pdf__page-break"></div>';
+      usedMm = 0;
+    }
+    usedMm += hdrHeightMm;
+
+    const rowsHtml = items.map(it => {
+      const h = estRowMm(it.name);
+      let brk = '';
+      if (usedMm + h > pageLimitMm) {
+        brk = '<div class="html2pdf__page-break" style="border-top:1px solid #94a3b8;"></div>';
+        usedMm = 0;
+      }
+      usedMm += h;
+      return brk + makeDivRow(it);
+    }).join('');
+
+    usedMm += 4;
+
+    return `${pageBreakBefore}<div style="margin-bottom:10px;">
+      <div style="font-size:13px;font-weight:bold;background:#f1f5f9;padding:6px 8px;border:1px solid #94a3b8;border-bottom:none;border-left:4px solid #0f172a;box-sizing:border-box;">${cat}</div>
+      <div style="display:flex;align-items:stretch;background:#e2e8f0;border:1px solid #94a3b8;font-size:11px;font-weight:bold;box-sizing:border-box;">
+        <div style="width:34px;padding:5px;text-align:center;border-right:1px solid #94a3b8;flex-shrink:0;">№</div>
+        <div style="flex:1;padding:5px 7px;border-right:1px solid #94a3b8;">Наименование работ</div>
+        <div style="width:58px;padding:5px;text-align:center;border-right:1px solid #94a3b8;flex-shrink:0;">Ед. изм.</div>
+        <div style="width:88px;padding:5px 7px;text-align:right;flex-shrink:0;">Цена, ₽</div>
       </div>
-      ${restRows}
+      ${rowsHtml}
     </div>`;
   }).join('');
 
@@ -4330,10 +4356,8 @@ function exportClientPricePDF() {
   html2pdf().from(pdfHtml).set({
     margin: 8,
     filename: cleanName,
-    pagebreak: { mode: ['css', 'legacy'], avoid: ['.pdf-no-break'] },
+    pagebreak: { mode: ['css', 'legacy'] },
     html2canvas: { scale: 2 },
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
   }).save();
 }
-
-

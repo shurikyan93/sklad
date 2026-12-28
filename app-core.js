@@ -1032,30 +1032,68 @@ function openModal(html) {
   body.innerHTML = html;
 
   const isMobile = window.innerWidth <= 600;
+  let grabber = null;
   if (isMobile) {
-    const grabber = document.createElement('div');
-    grabber.style.cssText = 'width:38px;height:4px;border-radius:99px;background:#cbd5e1;margin:0 auto 10px;flex-shrink:0;';
+    grabber = document.createElement('div');
+    grabber.style.cssText = 'width:40px;height:4px;border-radius:99px;background:#cbd5e1;margin:0 auto 10px;flex-shrink:0;';
     body.insertBefore(grabber, body.firstChild);
   }
 
   const firstH = body.querySelector('h3, h4');
-  if (firstH && !firstH.parentElement.querySelector('[onclick*="closeModal"]')) {
-    const hdrRow = document.createElement('div');
-    hdrRow.className = 'row';
-    hdrRow.style.cssText = 'justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-shrink:0;';
-    firstH.style.margin = '0';
-    firstH.style.flex = '1';
-    firstH.style.minWidth = '0';
-    firstH.parentNode.insertBefore(hdrRow, firstH);
-    hdrRow.appendChild(firstH);
+  if (firstH) {
+    const existingHdrClose = firstH.parentElement !== body ? firstH.parentElement.querySelector('[onclick*="closeModal"]') : null;
+    if (!existingHdrClose) {
+      const hdrRow = document.createElement('div');
+      hdrRow.className = 'row';
+      hdrRow.style.cssText = 'justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-shrink:0;';
+      firstH.style.margin = '0';
+      firstH.style.flex = '1';
+      firstH.style.minWidth = '0';
+      firstH.parentNode.insertBefore(hdrRow, firstH);
+      hdrRow.appendChild(firstH);
 
-    const xBtn = document.createElement('button');
-    xBtn.type = 'button';
-    xBtn.innerHTML = '✕';
-    xBtn.title = 'Закрыть';
-    xBtn.style.cssText = 'width:32px;height:32px;min-height:32px;padding:0;margin:0;border-radius:50%;background:#f1f5f9;color:#475569;font-size:15px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;';
-    xBtn.onclick = () => closeModal();
-    hdrRow.appendChild(xBtn);
+      const xBtn = document.createElement('button');
+      xBtn.type = 'button';
+      xBtn.innerHTML = '✕';
+      xBtn.title = 'Закрыть';
+      xBtn.style.cssText = 'width:32px;height:32px;min-height:32px;padding:0;margin:0;border-radius:50%;background:#f1f5f9;color:#475569;font-size:15px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;';
+      xBtn.onclick = () => closeModal();
+      hdrRow.appendChild(xBtn);
+    }
+  }
+
+  if (isMobile && !body.dataset.swipeBound) {
+    body.dataset.swipeBound = '1';
+    let startY = 0, curY = 0, dragging = false;
+    const sheet = body.parentElement;
+    body.addEventListener('touchstart', e => {
+      if (body.scrollTop <= 0 && e.touches.length === 1) {
+        startY = e.touches[0].clientY;
+        curY = startY;
+        dragging = true;
+        if (sheet) sheet.style.transition = 'none';
+      }
+    }, { passive: true });
+    body.addEventListener('touchmove', e => {
+      if (!dragging) return;
+      curY = e.touches[0].clientY;
+      const dy = curY - startY;
+      if (dy > 0 && sheet) sheet.style.transform = `translateY(${dy}px)`;
+    }, { passive: true });
+    body.addEventListener('touchend', () => {
+      if (!dragging) return;
+      dragging = false;
+      const dy = curY - startY;
+      if (sheet) {
+        sheet.style.transition = 'transform .2s ease';
+        if (dy > 95) {
+          sheet.style.transform = '';
+          closeModal();
+        } else {
+          sheet.style.transform = '';
+        }
+      }
+    });
   }
 
   const lastChild = body.lastElementChild;

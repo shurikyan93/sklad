@@ -1030,9 +1030,37 @@ function renderActiveView() {
 function openModal(html) {
   const body = document.getElementById('modal-body');
   body.innerHTML = html;
+
+  const isMobile = window.innerWidth <= 600;
+  if (isMobile) {
+    const grabber = document.createElement('div');
+    grabber.style.cssText = 'width:38px;height:4px;border-radius:99px;background:#cbd5e1;margin:0 auto 10px;flex-shrink:0;';
+    body.insertBefore(grabber, body.firstChild);
+  }
+
+  const firstH = body.querySelector('h3, h4');
+  if (firstH && !firstH.parentElement.querySelector('[onclick*="closeModal"]')) {
+    const hdrRow = document.createElement('div');
+    hdrRow.className = 'row';
+    hdrRow.style.cssText = 'justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-shrink:0;';
+    firstH.style.margin = '0';
+    firstH.style.flex = '1';
+    firstH.style.minWidth = '0';
+    firstH.parentNode.insertBefore(hdrRow, firstH);
+    hdrRow.appendChild(firstH);
+
+    const xBtn = document.createElement('button');
+    xBtn.type = 'button';
+    xBtn.innerHTML = '✕';
+    xBtn.title = 'Закрыть';
+    xBtn.style.cssText = 'width:32px;height:32px;min-height:32px;padding:0;margin:0;border-radius:50%;background:#f1f5f9;color:#475569;font-size:15px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;';
+    xBtn.onclick = () => closeModal();
+    hdrRow.appendChild(xBtn);
+  }
+
   const lastChild = body.lastElementChild;
   if (lastChild && lastChild.querySelector('button')) {
-    lastChild.style.cssText += ';position:sticky;bottom:-16px;background:#ffffff;padding:10px 0 8px;margin-top:auto;border-top:1px solid #e2e8f0;z-index:10;flex-shrink:0;';
+    lastChild.style.cssText += ';position:sticky;bottom:-14px;background:#ffffff;padding:10px 0 6px;margin-top:auto;border-top:1px solid #e2e8f0;z-index:10;flex-shrink:0;';
   }
   document.getElementById('modal').classList.remove('hidden');
   document.querySelectorAll('[id^="fab-"]').forEach(b => b.style.visibility = 'hidden');

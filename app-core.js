@@ -757,7 +757,7 @@ if (isDemoMode()) {
     const monthPlan = Number(sysCfg.month_plan || localStorage.getItem('portal_month_plan') || 500000);
     const monthsPassed = now.getMonth() + 1;
     const targetPlan = hubPeriod === 'month' ? monthPlan : monthPlan * monthsPassed;
-    const planLabel = hubPeriod === 'month' ? 'План месяца' : `План за ${monthsPassed} мес.`;
+        const planLabel = hubPeriod === 'month' ? 'План месяца (прибыль)' : `План за ${monthsPassed} мес. (прибыль)`;
     const pct = targetPlan > 0 ? Math.min(100, Math.max(0, Math.round((pProfit / targetPlan) * 100))) : 0;
     const barColor = pProfit >= targetPlan ? '#10b981' : '#f59e0b';
 
@@ -780,19 +780,23 @@ if (isDemoMode()) {
       })()}
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">В работе ➔</small><strong style="font-size:14px;">${activeObjsList.length} об.</strong></div>
       <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>
-      <div style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:9px 10px;border-radius:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
-          <span style="font-size:11px;color:#cbd5e1;font-weight:bold;display:inline-flex;align-items:center;gap:5px;">${svgBox(UI_SVG_PATHS['📅'], 13)} ${periodTitle}</span>
-          <div style="display:flex;gap:4px;">
-            <button type="button" onclick="setHubPeriod('month')" style="margin:0;padding:3px 8px;font-size:10px;border-radius:6px;width:auto;background:${hubPeriod === 'month' ? '#059669' : 'rgba(255,255,255,.12)'};color:#fff;">Месяц</button>
-            <button type="button" onclick="setHubPeriod('year')" style="margin:0;padding:3px 8px;font-size:10px;border-radius:6px;width:auto;background:${hubPeriod === 'year' ? '#059669' : 'rgba(255,255,255,.12)'};color:#fff;">С начала года</button>
+      <div style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:10px;border-radius:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+          <span style="font-size:11.5px;color:#cbd5e1;font-weight:700;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">${svgBox(UI_SVG_PATHS['📅'], 13)} ${periodTitle}</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <div style="background:rgba(15,23,42,.55);padding:2px;border-radius:8px;display:inline-flex;gap:2px;border:1px solid rgba(255,255,255,.12);">
+              <button type="button" onclick="setHubPeriod('month')" style="margin:0;padding:4px 8px;font-size:10.5px;font-weight:700;border-radius:6px;width:auto;min-height:auto;border:none;background:${hubPeriod === 'month' ? '#059669' : 'transparent'};color:${hubPeriod === 'month' ? '#fff' : '#cbd5e1'};">Месяц</button>
+              <button type="button" onclick="setHubPeriod('year')" style="margin:0;padding:4px 8px;font-size:10.5px;font-weight:700;border-radius:6px;width:auto;min-height:auto;border:none;background:${hubPeriod === 'year' ? '#059669' : 'transparent'};color:${hubPeriod === 'year' ? '#fff' : '#cbd5e1'};">С начала года</button>
+            </div>
+            <button type="button" onclick="editHubPlanModal()" title="Изменить цель" style="margin:0;width:26px;height:26px;min-height:26px;padding:0;border-radius:7px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);color:#fff;display:inline-flex;align-items:center;justify-content:center;">${svgBox(UI_SVG_PATHS['✏️'], 12)}</button>
           </div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:5px;">
-          <span style="color:#e2e8f0;">${planLabel} (прибыль): <strong style="color:${pProfit >= 0 ? '#34d399' : '#fb7185'};">${pProfit.toLocaleString('ru-RU')}</strong> / ${targetPlan.toLocaleString('ru-RU')} ₽ (${pct}%)</span>
-          <button type="button" onclick="editHubPlanModal()" style="margin:0;padding:2px 7px;font-size:10px;width:auto;background:rgba(255,255,255,.15);color:#fff;display:inline-flex;align-items:center;gap:4px;">${svgBox(UI_SVG_PATHS['✏️'], 11)} Цель</button>
+        <div style="font-size:11.5px;color:#cbd5e1;margin-bottom:3px;">${planLabel}:</div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;gap:8px;">
+          <div style="font-size:13.5px;color:#e2e8f0;white-space:nowrap;"><strong style="color:${pProfit >= 0 ? '#34d399' : '#fb7185'};font-size:15px;">${pProfit.toLocaleString('ru-RU')} ₽</strong> <span style="opacity:.75;">/ ${targetPlan.toLocaleString('ru-RU')} ₽</span></div>
+          <strong style="font-size:13.5px;color:${pProfit >= targetPlan ? '#34d399' : '#fbbf24'};white-space:nowrap;">${pct}%</strong>
         </div>
-        <div style="height:10px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden;">
+        <div style="height:9px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden;">
           <div style="height:100%;width:${pct}%;background:${barColor};border-radius:999px;transition:width .3s;"></div>
         </div>
       </div>`;

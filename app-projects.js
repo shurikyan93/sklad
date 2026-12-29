@@ -145,7 +145,7 @@ function editObjModal(id) {
     <input id="ed-o-name" value="${String(o.name || '').replace(/"/g, '&quot;')}" placeholder="Название объекта">
     <input id="ed-o-addr" value="${cleanObjAddress(o.address).replace(/"/g, '&quot;')}" placeholder="Адрес">
     <div class="row"><button type="button" onclick="saveObjEdit(${id})" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-dark">Отмена</button></div>
-    ${canDel ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delObj(${id})" class="btn-red" style="width:100%;">🗑️ Удалить объект целиком</button></div>` : ''}`);
+    ${canDel ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><button type="button" onclick="closeModal();delObj(${id})" class="btn-red" style="width:100%;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${TRASH_SVG} <span>Удалить объект целиком</span></button></div>` : ''}`);
 }
 
 async function saveObjEdit(id) {
@@ -268,6 +268,23 @@ async function saveObjDoc(oid) {
   await refresh();
 }
 
+const SHARE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>';
+const DL_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+
+async function sendOrSavePdfWorker(worker, cleanName, title, text, shareMode) {
+  if (shareMode && navigator.share && navigator.canShare) {
+    try {
+      const pdfBlob = await worker.outputPdf('blob');
+      const pdfFile = new File([pdfBlob], cleanName, { type: 'application/pdf' });
+      if (navigator.canShare({ files: [pdfFile] })) {
+        await navigator.share({ files: [pdfFile], title, text });
+        return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  worker.save();
+}
+
 function exportObjActPDF(oid) {
   const o = objs.find(x => Number(x.id) === Number(oid));
   if (!o) return;
@@ -275,24 +292,21 @@ function exportObjActPDF(oid) {
   if (!oStages.length) return alert('В этом объекте пока нет этапов');
 
   const rowsHtml = oStages.map(s => {
-    const stSum = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact')
-      .reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
-    return `<label class="list-row" style="cursor:pointer;gap:10px;padding:8px 2px;">
-      <input type="checkbox" class="rep-st-chk" value="${s.id}" checked style="width:19px;height:19px;margin:0;accent-color:#059669;">
-      <div style="flex:1;min-width:0;"><strong>${s.name}</strong><br><small style="color:#64748b;">Выполнено: ${stSum.toLocaleString('ru-RU')} ₽</small></div>
-    </label>`;
+    const stSum = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact').reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+    return `<label class="list-row" style="cursor:pointer;gap:10px;padding:8px 2px;"><input type="checkbox" class="rep-st-chk" value="${s.id}" checked style="width:19px;height:19px;margin:0;accent-color:#059669;"><div style="flex:1;min-width:0;"><strong>${s.name}</strong><br><small style="color:#64748b;">Выполнено: ${stSum.toLocaleString('ru-RU')} ₽</small></div></label>`;
   }).join('');
 
   openModal(`<h3>📄 Отчёт о выполненных работах</h3>
-    <p style="font-size:12px;color:#64748b;margin:0 0 8px;">Отметьте этапы, которые нужно включить в документ для заказчика:</p>
-    <div style="max-height:46vh;overflow-y:auto;border-top:1px solid #e2e8f0;margin-bottom:10px;">${rowsHtml}</div>
-    <div class="row">
-      <button type="button" onclick="runSelectedStagesReportPDF(${oid})" class="btn-purple">Сформировать PDF</button>
-      <button type="button" onclick="closeModal()" class="btn-dark">Отмена</button>
+    <p style="font-size:12px;color:#64748b;margin:0 0 8px;">Отметьте этапы для включения в отчёт:</p>
+    <div style="flex:1;min-height:140px;overflow-y:auto;border-top:1px solid #e2e8f0;margin-bottom:10px;">${rowsHtml}</div>
+    <div class="row" style="gap:6px;">
+      <button type="button" onclick="runSelectedStagesReportPDF(${oid}, true)" class="btn-green" title="Отправить в мессенджер" style="width:46px;height:42px;padding:0;margin:0;flex-shrink:0;">${SHARE_SVG}</button>
+      <button type="button" onclick="runSelectedStagesReportPDF(${oid}, false)" class="btn-purple" style="flex:1;height:42px;margin:0;gap:6px;">${DL_SVG} <span>Скачать PDF</span></button>
+      <button type="button" onclick="closeModal()" class="btn-dark" style="width:auto;height:42px;padding:0 14px;margin:0;">Отмена</button>
     </div>`);
 }
 
-function runSelectedStagesReportPDF(oid) {
+async function runSelectedStagesReportPDF(oid, shareMode = false) {
   if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');
   const o = objs.find(x => Number(x.id) === Number(oid));
   if (!o) return;
@@ -305,22 +319,24 @@ function runSelectedStagesReportPDF(oid) {
   const objAddr = typeof cleanObjAddress === 'function' ? cleanObjAddress(o.address) : cleanTag(o.address);
   const companyHdr = typeof buildPdfCompanyHeader === 'function' ? buildPdfCompanyHeader() : '';
   const tableHead = '<tr style="background:#e2e8f0;"><th style="border:1px solid #94a3b8;padding:5px;width:30px;">№</th><th style="border:1px solid #94a3b8;padding:5px;text-align:left;">Наименование</th><th style="border:1px solid #94a3b8;padding:5px;width:55px;">Кол-во</th><th style="border:1px solid #94a3b8;padding:5px;width:45px;">Ед.</th><th style="border:1px solid #94a3b8;padding:5px;width:75px;">Цена, ₽</th><th style="border:1px solid #94a3b8;padding:5px;width:85px;">Сумма, ₽</th></tr>';
+  const makeRows = list => list.map((it, idx) => {
+    const sum = Number(it.qty || 0) * Number(it.client_price || 0);
+    return `<tr><td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${idx + 1}</td><td style="border:1px solid #94a3b8;padding:5px;">${it.name}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;">${Number(it.qty)}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${it.unit || 'шт'}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;">${Number(it.client_price || 0).toLocaleString('ru-RU')}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;"><strong>${sum.toLocaleString('ru-RU')}</strong></td></tr>`;
+  }).join('');
 
   let grandTotal = 0;
   const stagesBlocksHtml = selStages.map(s => {
     const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
-    const stSum = items.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+    const works = items.filter(i => i.item_kind === 'work'), mats = items.filter(i => i.item_kind === 'mat');
+    const wSum = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+    const mSum = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
+    const stSum = wSum + mSum;
     grandTotal += stSum;
-    const rows = items.map((it, idx) => {
-      const sum = Number(it.qty || 0) * Number(it.client_price || 0);
-      return `<tr><td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${idx + 1}</td><td style="border:1px solid #94a3b8;padding:5px;">${it.name}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;">${Number(it.qty)}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${it.unit || 'шт'}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;">${Number(it.client_price || 0).toLocaleString('ru-RU')}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;"><strong>${sum.toLocaleString('ru-RU')}</strong></td></tr>`;
-    }).join('');
+    const wBlock = works.length ? `<div style="font-size:11.5px;font-weight:bold;padding:5px 8px;background:#f8fafc;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;">1. Выполненные работы</div><table style="width:100%;border-collapse:collapse;font-size:11px;">${tableHead}${makeRows(works)}</table><div style="text-align:right;font-size:11.5px;padding:4px 8px;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;border-bottom:1px solid #94a3b8;background:#f8fafc;">Итого работы: <strong>${wSum.toLocaleString('ru-RU')} ₽</strong></div>` : '';
+    const mBlock = mats.length ? `<div style="font-size:11.5px;font-weight:bold;padding:5px 8px;background:#f8fafc;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;">${works.length ? '2. ' : '1. '}Материалы и комплектующие</div><table style="width:100%;border-collapse:collapse;font-size:11px;">${tableHead}${makeRows(mats)}</table><div style="text-align:right;font-size:11.5px;padding:4px 8px;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;border-bottom:1px solid #94a3b8;background:#f8fafc;">Итого материалы: <strong>${mSum.toLocaleString('ru-RU')} ₽</strong></div>` : '';
     return `<div style="margin-bottom:12px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;background:#f1f5f9;padding:6px 8px;border:1px solid #94a3b8;border-bottom:none;font-size:12.5px;">
-        <strong>Этап: ${s.name}</strong>
-        <span>Итого по этапу: <strong>${stSum.toLocaleString('ru-RU')} ₽</strong></span>
-      </div>
-      <table style="width:100%;border-collapse:collapse;font-size:11px;">${tableHead}${rows || '<tr><td colspan="6" style="border:1px solid #94a3b8;padding:6px;text-align:center;color:#64748b;">Позиций нет</td></tr>'}</table>
+      <div style="display:flex;justify-content:space-between;align-items:center;background:#e2e8f0;padding:6px 8px;border:1px solid #94a3b8;border-left:4px solid #0f172a;font-size:12.5px;"><strong>Этап: ${s.name}</strong><span>Итого по этапу: <strong>${stSum.toLocaleString('ru-RU')} ₽</strong></span></div>
+      ${(wBlock || mBlock) ? (wBlock + mBlock) : '<div style="border:1px solid #94a3b8;border-top:none;padding:6px;text-align:center;font-size:11px;color:#64748b;">Позиций нет</div>'}
     </div>`;
   }).join('');
 
@@ -330,41 +346,18 @@ function runSelectedStagesReportPDF(oid) {
   const totalPaid = pays.reduce((a, b) => a + Number(b.amount || 0), 0);
   const diff = grandTotal - totalPaid;
 
-  const paysListHtml = pays.length
-    ? `<div style="margin:6px 0;padding-top:6px;border-top:1px dashed #cbd5e1;font-size:11.5px;color:#334155;">
-        <div style="font-weight:700;margin-bottom:3px;">Поступившие оплаты по выбранным этапам:</div>
-        ${pays.map(p => {
-          const stObj = stages.find(x => Number(x.id) === Number(p.stage_id));
-          const pDate = fmtDate(p.pay_date || p.created_at);
-          return `<div style="display:flex;justify-content:space-between;"><span>• ${pDate}${stObj ? ` (${stObj.name})` : ''}${p.comment ? ` — ${p.comment}` : ''}</span><strong>${Number(p.amount).toLocaleString('ru-RU')} ₽</strong></div>`;
-        }).join('')}
-      </div>`
-    : '';
-
-  const balanceLineHtml = diff > 0
-    ? `<div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid #94a3b8;font-size:14.5px;color:#b91c1c;"><strong>ОСТАТОК К ОПЛАТЕ:</strong><strong>${diff.toLocaleString('ru-RU')} ₽</strong></div>`
-    : (diff < 0
-      ? `<div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid #94a3b8;font-size:14px;color:#059669;"><strong>ПЕРЕПЛАТА ЗАКАЗЧИКА (АВАНС):</strong><strong>+${Math.abs(diff).toLocaleString('ru-RU')} ₽</strong></div>`
-      : `<div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid #94a3b8;font-size:14px;color:#059669;"><strong>ОПЛАЧЕНО ПОЛНОСТЬЮ (ОСТАТОК):</strong><strong>0 ₽</strong></div>`);
-
-  const summaryHtml = `<div style="margin-top:12px;padding:10px 12px;background:#f8fafc;border:1px solid #94a3b8;font-size:13px;line-height:1.55;page-break-inside:avoid;break-inside:avoid;">
-    <div style="display:flex;justify-content:space-between;"><span>Всего выполнено работ и материалов:</span><strong>${grandTotal.toLocaleString('ru-RU')} ₽</strong></div>
-    <div style="display:flex;justify-content:space-between;"><span>Всего оплачено заказчиком:</span><strong style="color:#059669;">${totalPaid.toLocaleString('ru-RU')} ₽</strong></div>
-    ${paysListHtml}
-    ${balanceLineHtml}
+  const summaryHtml = `<div style="margin-top:12px;padding:10px 12px;background:#f8fafc;border:1px solid #94a3b8;font-size:13.5px;line-height:1.6;page-break-inside:avoid;break-inside:avoid;">
+    <div style="display:flex;justify-content:space-between;"><span>Итого по объекту:</span><strong>${grandTotal.toLocaleString('ru-RU')} ₽</strong></div>
+    <div style="display:flex;justify-content:space-between;"><span>Оплачено заказчиком:</span><strong style="color:#059669;">${totalPaid.toLocaleString('ru-RU')} ₽</strong></div>
+    <div style="display:flex;justify-content:space-between;margin-top:5px;padding-top:5px;border-top:1px solid #cbd5e1;font-size:14.5px;color:${diff > 0 ? '#b91c1c' : '#059669'};"><strong>${diff > 0 ? 'Остаток к оплате:' : 'Баланс расчётов:'}</strong><strong>${diff > 0 ? diff.toLocaleString('ru-RU') + ' ₽' : 'Оплачено полностью'}</strong></div>
   </div>`;
 
-  const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">
-    ${companyHdr}
-    <h2 style="margin:0 0 6px;font-size:17px;">ОТЧЁТ О ВЫПОЛНЕННЫХ РАБОТАХ</h2>
-    <p style="font-size:12px;color:#334155;margin:0 0 12px;">Объект: <strong>${objName}</strong>${objAddr ? ` (${objAddr})` : ''} · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>
-    ${stagesBlocksHtml}
-    ${summaryHtml}
-  </div>`;
+  const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">${companyHdr}<h2 style="margin:0 0 6px;font-size:17px;">ОТЧЁТ О ВЫПОЛНЕННЫХ РАБОТАХ</h2><p style="font-size:12px;color:#334155;margin:0 0 12px;">Объект: <strong>${objName}</strong>${objAddr ? ` (${objAddr})` : ''} · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>${stagesBlocksHtml}${summaryHtml}</div>`;
 
   closeModal();
   const cleanName = `Отчет_${objName}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
-  html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).save();
+  const worker = html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } });
+  await sendOrSavePdfWorker(worker, cleanName, `Отчёт — ${objName}`, `Отчёт о выполненных работах: ${objName}`, shareMode);
 }
 
 async function delObjDoc(id) {
@@ -635,8 +628,13 @@ async function openClientPortal(oid) {
       }).join('')}
     </div>` : '';
 
-    const buildClientTable = list => `
-      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;">
+        const buildClientTable = list => `
+      <table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;margin-top:6px;">
+        <colgroup>
+          <col>
+          <col style="width:68px;">
+          <col style="width:86px;">
+        </colgroup>
         <thead>
           <tr style="background:#f8fafc;color:#64748b;border-bottom:1px solid #cbd5e1;">
             <th style="text-align:left;padding:6px 4px;font-weight:600;">Наименование</th>
@@ -648,13 +646,14 @@ async function openClientPortal(oid) {
           ${list.map(it => {
             const sum = Number(it.qty || 0) * Number(it.client_price || 0);
             return `<tr style="border-bottom:1px solid #f1f5f9;">
-              <td style="padding:7px 4px;line-height:1.3;color:#0f172a;">${it.name}</td>
+              <td style="padding:7px 4px;line-height:1.3;color:#0f172a;word-break:break-word;">${it.name}</td>
               <td style="padding:7px 4px;text-align:right;white-space:nowrap;color:#475569;vertical-align:top;">${Number(it.qty)} ${it.unit || 'шт'}</td>
               <td style="padding:7px 4px;text-align:right;white-space:nowrap;font-weight:700;color:#0f172a;vertical-align:top;">${sum.toLocaleString('ru-RU')} ₽</td>
             </tr>`;
           }).join('')}
         </tbody>
       </table>`;
+
 
     const stagesBlock = oStages.map(s => {
       const sItems = factItems.filter(i => Number(i.stage_id) === Number(s.id));
@@ -722,7 +721,7 @@ function openStage(sid) {
 
 function setEstTab(t) { if (user.role === 'worker') t = 'fact'; curEstType = t; renderStageDetail(); }
 
-function exportStagePDF(type) {
+async function exportStagePDF(type, shareMode = false) {
   if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');
   const s = stages.find(x => Number(x.id) === Number(curStageId)), o = objs.find(x => Number(x.id) === Number(curObjId));
   if (!s || !o) return;
@@ -748,7 +747,8 @@ function exportStagePDF(type) {
   </div>`;
   const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">${companyHdr}<h2 style="margin:0 0 6px;font-size:17px;">${title}</h2><p style="font-size:12px;color:#334155;margin:0 0 12px;">Объект: <strong>${objName}</strong>${objAddr ? ` (${objAddr})` : ''} · Этап: <strong>${s.name}</strong> · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>${works.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">1. Работы</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(works)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по работам: <strong>${wSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}${mats.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">2. Материалы и комплектующие</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(mats)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по материалам: <strong>${mSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}${totalsSummaryHtml}</div>`;
   const cleanName = `${prefix}_${objName}_${s.name}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
-  html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).save();
+      const worker = html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } });
+  await sendOrSavePdfWorker(worker, cleanName, `${prefix} — ${objName}`, `${title}: ${objName}`, shareMode);
 }
 
 function exportObjectActPDF(oid) {
@@ -960,6 +960,17 @@ async function addStageWorkItem() {
   if (curSt && curSt.status === 'done') await api(`object_stages?id=eq.${curStageId}`, 'PATCH', { status: 'work' });
   await refresh();
 }
+function setStageMatModeTab(mode) {
+  const inp = document.getElementById('st-m-mode');
+  if (inp) inp.value = mode;
+  const isStock = mode === 'stock';
+  const b1 = document.getElementById('st-mtab-stock');
+  const b2 = document.getElementById('st-mtab-manual');
+  if (b1) b1.style.cssText = `margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;font-weight:700;background:${isStock ? '#059669' : 'transparent'};color:${isStock ? '#fff' : '#475569'};`;
+  if (b2) b2.style.cssText = `margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;font-weight:700;background:${!isStock ? '#2563eb' : 'transparent'};color:${!isStock ? '#fff' : '#475569'};`;
+  onStageMatModeChange();
+}
+
 
 function onStageMatModeChange() {
   const mode = document.getElementById('st-m-mode')?.value || 'stock';
@@ -979,34 +990,46 @@ function setMatMarkupPct(val) {
   onStageStockMatChange();
 }
 
+function onStageStockSearchInput(q) {
+  const drop = document.getElementById('st-m-stock-drop');
+  const hid = document.getElementById('st-m-sel');
+  if (!drop) return;
+  if (hid) hid.value = '';
+  const query = String(q || '').trim().toLowerCase();
+  if (!query) { drop.classList.add('hidden'); drop.innerHTML = ''; return; }
+  const matches = cons.filter(c => Number(c.qty || 0) > 0 && String(c.name || '').toLowerCase().includes(query)).slice(0, 12);
+  drop.classList.remove('hidden');
+  if (!matches.length) { drop.innerHTML = '<div style="padding:8px 10px;font-size:12px;color:#94a3b8;">Ничего не найдено на складе</div>'; return; }
+  drop.innerHTML = matches.map(c => `<div onclick="pickStageStockItem(${c.id})" style="padding:8px 10px;border-bottom:1px solid #f1f5f9;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="flex:1;min-width:0;font-size:13px;"><strong>${c.name}</strong></div><div style="text-align:right;white-space:nowrap;font-size:11.5px;color:#059669;font-weight:600;">${c.qty} ${c.unit || 'шт'} · ${Number(c.price || 0).toLocaleString('ru-RU')} ₽</div></div>`).join('');
+}
+
+function pickStageStockItem(id) {
+  const c = cons.find(x => Number(x.id) === Number(id));
+  if (!c) return;
+  const hid = document.getElementById('st-m-sel'), inp = document.getElementById('st-m-stock-search'), drop = document.getElementById('st-m-stock-drop');
+  if (hid) hid.value = c.id;
+  if (inp) inp.value = `${c.name} (ост: ${c.qty} ${c.unit || 'шт'})`;
+  if (drop) { drop.classList.add('hidden'); drop.innerHTML = ''; }
+  onStageStockMatChange();
+  document.getElementById('st-m-qty')?.focus();
+}
+
 function onStageStockMatChange() {
-  const sel = document.getElementById('st-m-sel');
-  const priceInp = document.getElementById('st-m-price');
-  const cPriceInp = document.getElementById('st-m-cprice');
+  const sel = document.getElementById('st-m-sel'), priceInp = document.getElementById('st-m-price'), cPriceInp = document.getElementById('st-m-cprice');
   if (!sel || !priceInp) return;
   const c = cons.find(x => Number(x.id) === Number(sel.value));
   const pr = c ? (Number(c.price) || 0) : 0;
-  const markup = getMatMarkupPct();
   priceInp.value = pr || '';
-  if (cPriceInp) cPriceInp.value = pr ? Math.round(pr * (1 + markup / 100)) : '';
+  if (cPriceInp) cPriceInp.value = pr ? Math.round(pr * (1 + getMatMarkupPct() / 100)) : '';
 }
 
 function renderStageMatCart() {
-  const box = document.getElementById('st-m-cart');
-  const btn = document.getElementById('st-m-submit');
+  const box = document.getElementById('st-m-cart'), btn = document.getElementById('st-m-submit');
   if (!box) return;
-  if (!stageMatCart.length) {
-    box.classList.add('hidden');
-    box.innerHTML = '';
-    if (btn) btn.textContent = 'Сохранить в смету';
-    return;
-  }
+  if (!stageMatCart.length) { box.classList.add('hidden'); box.innerHTML = ''; if (btn) btn.textContent = 'Сохранить в смету'; return; }
   box.classList.remove('hidden');
   const cSum = stageMatCart.reduce((s, x) => s + x.qty * x.clientPrice, 0);
-  box.innerHTML = stageMatCart.map((it, idx) => `<div class="list-row" style="padding:5px 0;font-size:12px;">
-    <div><strong>${idx + 1}. ${it.name}</strong> (${it.qty} ${it.unit})<br><small style="color:#64748b;">Закуп: ${it.costPrice} ₽${user.role !== 'worker' ? ' · Клиент: ' + it.clientPrice + ' ₽' : ''}</small></div>
-    <button type="button" onclick="removeStageMatCart(${idx})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>
-  </div>`).join('') + (user.role !== 'worker' ? `<div style="text-align:right;font-size:12px;margin-top:4px;color:#059669;">Итого клиенту: <strong>${cSum.toLocaleString('ru-RU')} ₽</strong></div>` : '');
+  box.innerHTML = stageMatCart.map((it, idx) => `<div class="list-row" style="padding:5px 0;font-size:12px;"><div><strong>${idx + 1}. ${it.name}</strong> (${it.qty} ${it.unit})<br><small style="color:#64748b;">Закуп: ${it.costPrice} ₽${user.role !== 'worker' ? ' · Клиент: ' + it.clientPrice + ' ₽' : ''}</small></div><button type="button" onclick="removeStageMatCart(${idx})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button></div>`).join('') + (user.role !== 'worker' ? `<div style="text-align:right;font-size:12px;margin-top:4px;color:#059669;">Итого клиенту: <strong>${cSum.toLocaleString('ru-RU')} ₽</strong></div>` : '');
   if (btn) btn.textContent = `Сохранить в смету (${stageMatCart.length} поз.)`;
 }
 
@@ -1014,34 +1037,27 @@ function addStageMatToCart() {
   const mode = document.getElementById('st-m-mode')?.value || 'stock';
   const qty = Number(document.getElementById('st-m-qty')?.value || 0);
   const costPrice = Number(document.getElementById('st-m-price')?.value || 0);
-  const markup = getMatMarkupPct();
-  const autoClient = costPrice ? Math.round(costPrice * (1 + markup / 100)) : 0;
+  const autoClient = costPrice ? Math.round(costPrice * (1 + getMatMarkupPct() / 100)) : 0;
   const clientPrice = Number(document.getElementById('st-m-cprice')?.value) || autoClient || costPrice;
   if (qty <= 0) return alert('Укажите количество материала');
-
   let name = '', unit = 'шт', stockItem = null;
   if (mode === 'stock') {
-    const cid = Number(document.getElementById('st-m-sel')?.value || 0);
-    stockItem = cons.find(x => Number(x.id) === cid);
-    if (!stockItem) return alert('Выберите материал со склада');
-    if (curEstType === 'fact' && qty > Number(stockItem.qty || 0)) {
-    return alert(`На складе доступно только ${stockItem.qty} ${stockItem.unit || 'шт'}`);
-}
-    name = stockItem.name;
-    unit = stockItem.unit || 'шт';
+    stockItem = cons.find(x => Number(x.id) === Number(document.getElementById('st-m-sel')?.value || 0));
+    if (!stockItem) return alert('Выберите материал из поиска по складу');
+    if (curEstType === 'fact' && qty > Number(stockItem.qty || 0)) return alert(`На складе доступно только ${stockItem.qty} ${stockItem.unit || 'шт'}`);
+    name = stockItem.name; unit = stockItem.unit || 'шт';
   } else {
     name = (document.getElementById('st-m-name')?.value || '').trim();
     unit = (document.getElementById('st-m-unit')?.value || '').trim() || 'шт';
     if (!name) return alert('Введите название материала');
   }
-
   stageMatCart.push({ mode, stockItem, name, unit, qty, costPrice, clientPrice });
   document.getElementById('st-m-qty').value = '';
-  if (mode === 'manual') {
-    document.getElementById('st-m-name').value = '';
-    document.getElementById('st-m-price').value = '';
-    if (document.getElementById('st-m-cprice')) document.getElementById('st-m-cprice').value = '';
-  }
+  if (document.getElementById('st-m-sel')) document.getElementById('st-m-sel').value = '';
+  if (document.getElementById('st-m-stock-search')) document.getElementById('st-m-stock-search').value = '';
+  if (document.getElementById('st-m-name')) document.getElementById('st-m-name').value = '';
+  document.getElementById('st-m-price').value = '';
+  if (document.getElementById('st-m-cprice')) document.getElementById('st-m-cprice').value = '';
   renderStageMatCart();
 }
 
@@ -1250,12 +1266,12 @@ function openStageWorksModal() {
   stageWorkQtyMap = {}; stageCustomWorks = [];
   const isWorker = user.role === 'worker';
   openModal(`<h3>🛠️ Работы в ${curEstType === 'fact' ? 'отчёт' : 'КП'}</h3>
-    <div style="margin-bottom:8px;">
+    <div style="margin-bottom:8px;flex-shrink:0;">
       <input id="st-wsearch" placeholder="Поиск по прайсу..." oninput="renderStageWorkSheet()" style="margin:0;padding:8px;font-size:13px;width:100%;">
     </div>
-    <div id="st-work-sheet" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:220px;overflow-y:auto;background:#fff;"></div>
-    <details style="margin-top:8px;border:1px dashed #93c5fd;border-radius:10px;background:#eff6ff;">
-      <summary style="list-style:none;font-size:13px;font-weight:bold;color:#2563eb;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;width:100%;box-sizing:border-box;">${typeof svgBox === 'function' ? svgBox('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 15) : ''}<span>+ Своя работа (не из прайса)</span></summary>
+    <div id="st-work-sheet" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;flex:1;min-height:200px;overflow-y:auto;background:#fff;"></div>
+    <details style="margin-top:8px;border:1px dashed #93c5fd;border-radius:10px;background:#eff6ff;flex-shrink:0;">
+      <summary style="list-style:none;font-size:13px;font-weight:bold;color:#2563eb;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px;width:100%;box-sizing:border-box;">${typeof svgBox === 'function' ? svgBox('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 15) : ''}<span>+ Своя работа (не из прайса)</span></summary>
       <div style="padding:0 10px 10px;">
         <input id="st-wc-name" placeholder="Наименование работы">
         <div class="row">
@@ -1269,53 +1285,57 @@ function openStageWorksModal() {
         <button type="button" onclick="addStageCustomWorkItem()" class="btn-sm btn-amber" style="width:100%;">Добавить в список</button>
       </div>
     </details>
-    <div id="st-wcustom-list" style="margin-top:4px;"></div>
-    <div id="st-work-summary" style="font-size:13px;margin:8px 0;text-align:right;"></div>
-    <div class="row" style="gap:8px;"><button type="button" id="st-work-submit" onclick="saveStageWorksFromModal()" class="btn-green" style="flex:1.3;margin:0;white-space:nowrap;">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;white-space:nowrap;">Отмена</button></div>`);
+    <div id="st-wcustom-list" style="margin-top:4px;flex-shrink:0;"></div>
+    <div style="background:#ffffff;padding:8px 0 4px;margin-top:auto;border-top:1px solid #e2e8f0;flex-shrink:0;">
+      <div id="st-work-summary" style="font-size:13px;margin-bottom:6px;text-align:right;"></div>
+      <div class="row" style="gap:8px;margin:0;"><button type="button" id="st-work-submit" onclick="saveStageWorksFromModal()" class="btn-green" style="flex:1.3;margin:0;white-space:nowrap;">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;white-space:nowrap;">Отмена</button></div>
+    </div>`);
   renderStageWorkSheet();
 }
 
 async function saveStageWorksFromModal() { await addStageWorkItem(); closeModal(); }
 
+function filterStageStockList(q) {
+  const sel = document.getElementById('st-m-sel');
+  if (!sel) return;
+  const query = String(q || '').trim().toLowerCase();
+  const availCons = cons.filter(c => Number(c.qty || 0) > 0 && (!query || String(c.name || '').toLowerCase().includes(query)));
+  sel.innerHTML = availCons.length
+    ? availCons.map(c => `<option value="${c.id}">${c.name} (ост: ${c.qty} ${c.unit || 'шт'})</option>`).join('')
+    : '<option value="">Ничего не найдено на складе</option>';
+  onStageStockMatChange();
+}
+
 function openStageMatsModal() {
   stageMatCart = [];
   const isWorker = user.role === 'worker', markupPct = getMatMarkupPct();
   const hasTools = typeof getFeatures === 'function' ? !!getFeatures().tools : true;
-  const availCons = hasTools ? cons.filter(c => Number(c.qty || 0) > 0) : [];
-  const firstP = availCons.length ? (Number(availCons[0].price) || 0) : 0;
-  const firstCP = firstP ? Math.round(firstP * (1 + markupPct / 100)) : 0;
   const unitOpts = typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option><option value="м">м</option><option value="уп">уп</option><option value="компл">компл</option><option value="кг">кг</option><option value="л">л</option>';
 
-  openModal(`<div class="row" style="justify-content:space-between;margin-bottom:6px;"><h3 style="margin:0;">📦 Материалы</h3>${!isWorker ? `<div class="row" style="gap:4px;"><small style="color:#64748b;">Наценка %:</small><input type="number" step="any" min="0" value="${markupPct}" onchange="setMatMarkupPct(this.value)" style="width:56px;margin:0;padding:4px 6px;font-size:12px;text-align:center;"></div>` : ''}</div>
-    <select id="st-m-mode" onchange="onStageMatModeChange()" style="${!hasTools ? 'display:none;' : ''}">
-      ${hasTools ? `<option value="stock">Со склада</option>` : ''}
-      <option value="manual" ${!hasTools ? 'selected' : ''}>Вручную (с чека / накладной)</option>
-    </select>
-    <div id="st-m-stock-box" class="${!hasTools ? 'hidden' : ''}"><select id="st-m-sel" onchange="onStageStockMatChange()">${availCons.length ? availCons.map(c => `<option value="${c.id}">${c.name} (ост: ${c.qty} ${c.unit || 'шт'})</option>`).join('') : '<option value="">На складе нет материалов в наличии</option>'}</select></div>
-    <div id="st-m-manual-box" class="${hasTools ? 'hidden' : ''}">
-      <input id="st-m-name" placeholder="Название материала">
+  const modeTabsHtml = hasTools ? `<div style="background:#e2e8f0;padding:4px;border-radius:12px;display:flex;gap:4px;margin-bottom:8px;flex-shrink:0;">
+    <button type="button" id="st-mtab-stock" onclick="setStageMatModeTab('stock')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;font-weight:700;background:#059669;color:#fff;">📦 Со склада</button>
+    <button type="button" id="st-mtab-manual" onclick="setStageMatModeTab('manual')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;font-weight:700;background:transparent;color:#475569;">✍️ Вручную</button>
+  </div>` : '';
+
+  openModal(`<h3>📦 Материалы в ${curEstType === 'fact' ? 'отчёт' : 'КП'}</h3>
+    <input type="hidden" id="st-m-mode" value="${hasTools ? 'stock' : 'manual'}">
+    ${modeTabsHtml}
+    <div id="st-m-stock-box" class="${!hasTools ? 'hidden' : ''}" style="position:relative;">
+      <input type="hidden" id="st-m-sel" value="">
+      <input id="st-m-stock-search" autocomplete="off" placeholder="🔍 Начните вводить название материала..." oninput="onStageStockSearchInput(this.value)" style="margin:0;padding:10px;font-size:13.5px;">
+      <div id="st-m-stock-drop" class="hidden" style="border:1px solid #cbd5e1;border-top:none;border-radius:0 0 10px 10px;background:#fff;max-height:190px;overflow-y:auto;box-shadow:0 6px 16px rgba(15,23,42,.1);"></div>
     </div>
+    <div id="st-m-manual-box" class="${hasTools ? 'hidden' : ''}"><input id="st-m-name" placeholder="Название материала (с чека / накладной)"></div>
     <div class="row" style="gap:4px;align-items:flex-end;margin-top:6px;">
-      <div id="st-m-unit-wrap" class="${hasTools ? 'hidden' : ''}" style="width:74px;flex-shrink:0;">
-        <small style="color:#64748b;font-size:10px;display:block;">Ед.:</small>
-        <select id="st-m-unit" style="margin:2px 0 0;padding:9px 4px;font-size:13px;">${unitOpts}</select>
-      </div>
-      <div style="flex:1;min-width:0;">
-        <small style="color:#64748b;font-size:10px;display:block;">Кол-во:</small>
-        <input id="st-m-qty" type="number" step="any" placeholder="0" style="margin:2px 0 0;padding:9px 6px;font-size:13px;">
-      </div>
-      <div style="flex:1;min-width:0;">
-        <small style="color:#64748b;font-size:10px;display:block;">Закуп, ₽:</small>
-        <input id="st-m-price" type="number" step="any" value="${firstP || ''}" placeholder="0" oninput="if(document.getElementById('st-m-cprice')) document.getElementById('st-m-cprice').value = this.value ? Math.round(Number(this.value)*(1+getMatMarkupPct()/100)) : ''" style="margin:2px 0 0;padding:9px 6px;font-size:13px;">
-      </div>
-      ${!isWorker ? `<div style="flex:1;min-width:0;">
-        <small style="color:#64748b;font-size:10px;display:block;">Клиент, ₽:</small>
-        <input id="st-m-cprice" type="number" step="any" value="${firstCP || ''}" placeholder="0" style="margin:2px 0 0;padding:9px 6px;font-size:13px;">
-      </div>` : ''}
+      <div id="st-m-unit-wrap" class="${hasTools ? 'hidden' : ''}" style="width:72px;flex-shrink:0;"><small style="color:#64748b;font-size:10px;display:block;">Ед.:</small><select id="st-m-unit" style="margin:2px 0 0;padding:9px 4px;font-size:13px;">${unitOpts}</select></div>
+      <div style="flex:1;min-width:0;"><small style="color:#64748b;font-size:10px;display:block;">Кол-во:</small><input id="st-m-qty" type="number" step="any" placeholder="0" style="margin:2px 0 0;padding:9px 6px;font-size:13px;"></div>
+      <div style="flex:1;min-width:0;"><small style="color:#64748b;font-size:10px;display:block;">Закуп, ₽:</small><input id="st-m-price" type="number" step="any" placeholder="0" oninput="if(document.getElementById('st-m-cprice')) document.getElementById('st-m-cprice').value = this.value ? Math.round(Number(this.value)*(1+getMatMarkupPct()/100)) : ''" style="margin:2px 0 0;padding:9px 6px;font-size:13px;"></div>
+      ${!isWorker ? `<div style="width:62px;flex-shrink:0;"><small style="color:#64748b;font-size:10px;display:block;">Нац. %:</small><input type="number" step="any" min="0" value="${markupPct}" onchange="setMatMarkupPct(this.value)" style="margin:2px 0 0;padding:9px 4px;font-size:13px;text-align:center;"></div>
+      <div style="flex:1;min-width:0;"><small style="color:#64748b;font-size:10px;display:block;">Клиент, ₽:</small><input id="st-m-cprice" type="number" step="any" placeholder="0" style="margin:2px 0 0;padding:9px 6px;font-size:13px;"></div>` : ''}
     </div>
-    <button type="button" onclick="addStageMatToCart()" class="btn-sm btn-amber" style="width:100%;margin:8px 0;">+ Ещё позиция</button>
-    <div id="st-m-cart" class="hidden" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;max-height:140px;overflow-y:auto;"></div>
-    <div class="row"><button type="button" id="st-m-submit" onclick="saveStageMatsFromModal()" class="btn-green">Сохранить в смету</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <button type="button" onclick="addStageMatToCart()" class="btn-sm btn-amber" style="width:100%;margin:8px 0;">+ Добавить в список</button>
+    <div id="st-m-cart" class="hidden" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;flex:1;min-height:100px;overflow-y:auto;"></div>
+    <div class="row" style="margin-top:auto;"><button type="button" id="st-m-submit" onclick="saveStageMatsFromModal()" class="btn-green">Сохранить в смету</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   renderStageMatCart();
 }
 
@@ -1409,7 +1429,10 @@ function renderStageDetail() {
       <button onclick="setEstTab('prelim')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;background:${isPrelim ? '#2563eb' : 'transparent'};color:${isPrelim ? '#fff' : '#475569'};">📋 КП (предвар.)</button>
     </div>` : '';
 
-  const kpPdfBtnHtml = isPrelim ? `<div style="margin-bottom:8px;"><button onclick="exportStagePDF('prelim')" class="btn-sm btn-amber" style="width:100%;">📄 КП в PDF</button></div>` : '';
+    const kpPdfBtnHtml = isPrelim ? `<div class="row" style="gap:6px;margin-bottom:8px;">
+    <button type="button" onclick="exportStagePDF('prelim', true)" class="btn-sm btn-green" title="Отправить КП в мессенджер" style="width:42px;height:38px;padding:0;margin:0;flex-shrink:0;">${SHARE_SVG}</button>
+    <button type="button" onclick="exportStagePDF('prelim', false)" class="btn-sm btn-amber" style="flex:1;height:38px;margin:0;gap:6px;">${DL_SVG} <span>Скачать КП в PDF</span></button>
+  </div>` : '';
 
   const clientBlockHtml = !isPrelim
     ? `<div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span>Сумма этапа:</span><strong>${totalClient.toLocaleString('ru-RU')} ₽</strong></div>
@@ -1448,39 +1471,48 @@ function renderStageDetail() {
     </div>`;
   };
 
+     const plusBtn = fn => `<button type="button" onclick="${fn}" class="btn-sm btn-green" style="width:36px;height:36px;min-height:36px;padding:0;margin:0;border-radius:10px;font-size:20px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">+</button>`;
+
   const worksListHtml = `<div class="card">
-    <div class="row" style="justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
       <div>
         <h4 style="margin:0;">🛠️ Работы (${works.length})</h4>
         ${!isWorker ? `<small style="color:#64748b;">Итого: ${wSumClient.toLocaleString('ru-RU')} ₽</small>` : ''}
       </div>
-      ${!isWorker ? `<button type="button" onclick="openStageWorksModal()" class="btn-sm btn-green" style="flex-shrink:0;width:auto;margin:0;padding:6px 10px;white-space:nowrap;">+ Добавить работу</button>` : ''}
+      ${!isWorker ? plusBtn('openStageWorksModal()') : ''}
     </div>
     ${works.map(renderItemRow).join('') || '<div style="font-size:12px;color:#94a3b8;">Работ пока нет</div>'}
   </div>`;
 
   const matsListHtml = `<div class="card">
-    <div class="row" style="justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
       <div>
         <h4 style="margin:0;">🧱 Материалы (${mats.length})</h4>
         ${!isWorker ? `<small style="color:#64748b;">Итого: ${mSumClient.toLocaleString('ru-RU')} ₽</small>` : ''}
       </div>
-      ${!isWorker ? `<button type="button" onclick="openStageMatsModal()" class="btn-sm btn-green" style="flex-shrink:0;width:auto;margin:0;padding:6px 10px;white-space:nowrap;">+ Добавить материал</button>` : ''}
+      ${!isWorker ? plusBtn('openStageMatsModal()') : ''}
     </div>
     ${mats.map(renderItemRow).join('') || '<div style="font-size:12px;color:#94a3b8;">Материалов пока нет</div>'}
   </div>`;
 
-  const paysHtml = (!isWorker && !isPrelim) ? `<div class="card">
-    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;">
-      <h4 style="margin:0;">💵 Оплаты от заказчика (${pays.length})</h4>
-      <button type="button" onclick="openStagePayModal()" class="btn-sm btn-green" style="width:auto;margin:0;padding:6px 10px;white-space:nowrap;">+ Оплата</button>
+    const paysHtml = (!isWorker && !isPrelim) ? `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+      <div>
+        <h4 style="margin:0;">💵 Оплаты от заказчика (${pays.length})</h4>
+        <small style="color:#64748b;">Итого: ${paidSum.toLocaleString('ru-RU')} ₽</small>
+      </div>
+      ${plusBtn('openStagePayModal()')}
     </div>
+
     ${pays.map(p => {
       const rawD = p.pay_date || (p.created_at ? String(p.created_at).slice(0, 10) : '');
       const pDate = rawD ? fmtDate(rawD) : '';
-      return `<div class="list-row">
-        <div><strong style="white-space:nowrap;">${Number(p.amount).toLocaleString('ru-RU')} ₽</strong> <small style="color:#64748b;">${pDate ? '· ' + pDate : ''}${p.comment ? ' · ' + p.comment : ''}</small></div>
-        <div class="row"><button onclick="editStagePayModal(${p.id})" class="btn-sm">✏️</button>${isAdmin ? `<button onclick="delStagePay(${p.id})" class="btn-sm btn-red">✕</button>` : ''}</div>
+      return `<div class="list-row" style="gap:8px;align-items:center;">
+        <div style="flex:1;min-width:0;"><strong style="white-space:nowrap;">${Number(p.amount).toLocaleString('ru-RU')} ₽</strong> <small style="color:#64748b;">${pDate ? '· ' + pDate : ''}${p.comment ? ' · ' + p.comment : ''}</small></div>
+        <div class="row" style="gap:4px;flex-shrink:0;">
+          <button type="button" onclick="editStagePayModal(${p.id})" class="btn-sm btn-edit btn-icon" title="Редактировать">${EDIT_SVG}</button>
+          ${isAdmin ? `<button type="button" onclick="delStagePay(${p.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>` : ''}
+        </div>
       </div>`;
     }).join('') || '<div style="font-size:12px;color:#94a3b8;">Оплат пока нет</div>'}
   </div>` : '';
@@ -1598,15 +1630,24 @@ function onWorkerObjChange() {
   const oid = Number(document.getElementById('sw-obj')?.value || 0);
   const stSel = document.getElementById('sw-stage');
   if (!stSel) return;
-  const list = stages.filter(s => Number(s.object_id) === oid);
+  const list = stages.filter(s => Number(s.object_id) === oid && s.status !== 'done');
   if (!list.length) {
-    stSel.innerHTML = '<option value="">Нет этапов</option>';
+    stSel.innerHTML = '<option value="">Нет активных этапов</option>';
     return;
   }
-  const activeList = list.filter(s => s.status !== 'done');
-  const pool = activeList.length ? activeList : list;
-  const lastId = pool[pool.length - 1].id;
-  stSel.innerHTML = list.map(s => `<option value="${s.id}" ${Number(s.id) === Number(lastId) ? 'selected' : ''}>${s.name}${s.status === 'done' ? ' (завершён)' : ''}</option>`).join('');
+  const lastId = list[list.length - 1].id;
+  stSel.innerHTML = list.map(s => `<option value="${s.id}" ${Number(s.id) === Number(lastId) ? 'selected' : ''}>${s.name}</option>`).join('');
+}
+
+function setWorkerModeTab(m) {
+  const inp = document.getElementById('sw-mode');
+  if (inp) inp.value = m;
+  const isShift = m === 'shift';
+  const b1 = document.getElementById('sw-tab-shift');
+  const b2 = document.getElementById('sw-tab-piece');
+  if (b1) b1.style.cssText = `margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;font-weight:700;background:${isShift ? '#059669' : 'transparent'};color:${isShift ? '#fff' : '#475569'};`;
+  if (b2) b2.style.cssText = `margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;font-weight:700;background:${!isShift ? '#2563eb' : 'transparent'};color:${!isShift ? '#fff' : '#475569'};`;
+  toggleWorkerWorkMode();
 }
 
 function toggleWorkerWorkMode() {
@@ -1637,8 +1678,17 @@ function toggleWorkerShiftDate(iso) {
 
 function updateWorkerShiftInfo() {
   const info = document.getElementById('sw-shift-info');
+  const lbl = document.getElementById('sw-dates-btn-lbl');
+  const daysList = Array.from(shiftSelectedDates).sort();
+  const cnt = daysList.length;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  if (lbl) {
+    if (!cnt) lbl.textContent = '📅 Даты не выбраны';
+    else if (cnt === 1 && daysList[0] === todayIso) lbl.textContent = '📅 Даты: Сегодня (1 дн.)';
+    else if (cnt === 1) lbl.textContent = `📅 Дата: ${fmtDate(daysList[0])} (1 дн.)`;
+    else lbl.textContent = `📅 Выбрано дней: ${cnt} шт.`;
+  }
   if (!info) return;
-  const cnt = shiftSelectedDates.size;
   const rate = user.salary_type === 'day' ? Number(user.base_salary || 0) : 0;
   info.textContent = `Выбрано смен: ${cnt}${rate > 0 ? ` × ${rate.toLocaleString('ru-RU')} ₽ = ${(cnt * rate).toLocaleString('ru-RU')} ₽` : ''}`;
 }
@@ -1775,38 +1825,50 @@ function removeWorkerCustom(idx) {
 function openWorkerWorkModal() {
   workerQtyMap = {};
   workerCustomItems = [];
-  const allObjs = objs.filter(o => o.id !== 1);
+  shiftSelectedDates = new Set([new Date().toISOString().slice(0, 10)]);
+  const activeObjs = objs.filter(o => o.id !== 1 && getObjStatus(o.id) !== 'done');
   const cats = Array.from(new Set(wTypes.map(w => w.category || 'Общие работы'))).sort((a, b) => a.localeCompare(b, 'ru'));
   const hidePrice = typeof getEmpPerms === 'function' && getEmpPerms(user).price === false;
   const unitOpts = typeof renderUnitOptions === 'function' ? renderUnitOptions('шт') : '<option value="шт">шт</option><option value="м">м</option><option value="кв.м">кв.м</option><option value="уп">уп</option><option value="компл">компл</option><option value="час">час</option>';
 
+  const modeTabsHtml = !hidePrice ? `<div style="background:#e2e8f0;padding:4px;border-radius:12px;display:flex;gap:4px;margin-bottom:8px;flex-shrink:0;">
+    <button type="button" id="sw-tab-shift" onclick="setWorkerModeTab('shift')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;font-weight:700;background:#059669;color:#fff;">📅 Смена</button>
+    <button type="button" id="sw-tab-piece" onclick="setWorkerModeTab('piece')" style="margin:0;flex:1;padding:9px;border-radius:9px;font-size:13px;font-weight:700;background:transparent;color:#475569;">🛠️ Сдельно</button>
+  </div>` : '';
+
   openModal(`<h3>➕ Сдать смену или работы</h3>
-    <select id="sw-obj" onchange="onWorkerObjChange()">${allObjs.length ? allObjs.map(o => `<option value="${o.id}">${o.name}${getObjStatus(o.id) === 'done' ? ' (завершён)' : ''}</option>`).join('') : '<option value="">Нет объектов</option>'}</select>
-    <select id="sw-stage"></select>
-    <select id="sw-mode" onchange="toggleWorkerWorkMode()" style="${hidePrice ? 'display:none;' : ''}">
-      <option value="shift">📅 Смена (оклад за день)</option>
-      <option value="piece">🛠️ Сдельно (прайс-лист — в ЗП)</option>
-    </select>
-    <div id="sw-shift-box">
-      <div id="sw-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
-      <div id="sw-shift-info" style="font-weight:bold;color:#059669;font-size:13px;margin-bottom:6px;"></div>
+    <input type="hidden" id="sw-mode" value="shift">
+    ${modeTabsHtml}
+    <div class="row" style="gap:6px;margin-bottom:2px;flex-shrink:0;">
+      <div style="flex:1;min-width:0;"><select id="sw-obj" onchange="onWorkerObjChange()">${activeObjs.length ? activeObjs.map(o => `<option value="${o.id}">${o.name}</option>`).join('') : '<option value="">Нет активных объектов</option>'}</select></div>
+      <div style="flex:1;min-width:0;"><select id="sw-stage"></select></div>
+    </div>
+    <div id="sw-shift-box" style="flex-shrink:0;">
+      <button type="button" onclick="document.getElementById('sw-cal-wrap').classList.toggle('hidden')" style="width:100%;height:42px;min-height:42px;margin:0 0 8px;padding:0 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;color:#0f172a;font-size:13.5px;font-weight:600;display:flex;justify-content:space-between;align-items:center;">
+        <span id="sw-dates-btn-lbl">📅 Даты: Сегодня (1 дн.)</span>
+        <span style="color:#2563eb;font-size:12px;">Календарь ▾</span>
+      </button>
+      <div id="sw-cal-wrap" class="hidden" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;">
+        <div id="sw-cal-box"></div>
+      </div>
+      <div id="sw-shift-info" style="font-weight:bold;color:#059669;font-size:12.5px;margin-bottom:6px;"></div>
       <input id="sw-shift-note" placeholder="Комментарий к сменам (необязательно)">
       ${(typeof getFeatures === 'function' && getFeatures().shift_vols) ? `<button type="button" onclick="toggleShiftVolsOverlay(true)" class="btn-sm btn-amber" style="width:100%;padding:9px;margin-bottom:6px;">📋 Указать выполненные объёмы (в отчёт этапа)<strong id="sw-vols-cnt"></strong></button>` : ''}
     </div>
-    <div id="sw-piece-box" class="hidden">
-      <div id="sw-vols-modal-wrap">
+    <div id="sw-piece-box" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+      <div id="sw-vols-modal-wrap" style="flex:1;min-height:0;display:flex;flex-direction:column;">
         <div id="sw-vols-hdr" class="hidden" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
           <h3 style="margin:0;">📋 Выполненные объёмы</h3>
           <button type="button" onclick="toggleShiftVolsOverlay(false)" class="btn-sm btn-green" style="margin:0;">✅ Готово</button>
         </div>
-        <div id="sw-piece-host">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+        <div id="sw-piece-host" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;flex-shrink:0;">
             <select id="sw-cat-filter" onchange="renderWorkerSheet()" style="margin:0;padding:8px;font-size:12px;width:100%;min-width:0;"><option value="all">Все категории</option>${cats.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
             <input id="sw-search" placeholder="Поиск по прайсу..." oninput="renderWorkerSheet()" style="margin:0;padding:8px;font-size:12px;width:100%;min-width:0;">
           </div>
-          <div id="sw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;max-height:42vh;overflow-y:auto;background:#fff;"></div>
-          <details style="margin-top:8px;border:1px dashed #93c5fd;border-radius:10px;background:#eff6ff;">
-            <summary style="list-style:none;font-size:13px;font-weight:bold;color:#2563eb;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;width:100%;box-sizing:border-box;">${typeof svgBox === 'function' ? svgBox('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 15) : ''}<span>+ Своя работа (не из прайса)</span></summary>
+          <div id="sw-sheet-list" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;flex:1;min-height:180px;overflow-y:auto;background:#fff;"></div>
+          <details style="margin-top:8px;border:1px dashed #93c5fd;border-radius:10px;background:#eff6ff;flex-shrink:0;">
+            <summary style="list-style:none;font-size:13px;font-weight:bold;color:#2563eb;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px;width:100%;box-sizing:border-box;"><span>+ Своя работа (не из прайса)</span></summary>
             <div style="padding:0 10px 10px;">
               <input id="sw-cname" placeholder="Наименование работы">
               <div class="row" style="gap:6px;">
@@ -1818,18 +1880,21 @@ function openWorkerWorkModal() {
               <button type="button" onclick="addWorkerCustomItem()" class="btn-sm btn-amber" style="width:100%;margin-top:6px;">Добавить в список</button>
             </div>
           </details>
-          <div id="sw-custom-list" style="margin-top:4px;"></div>
-          <div id="sw-sheet-summary" style="font-size:13px;margin:8px 0;text-align:right;"></div>
+          <div id="sw-custom-list" style="margin-top:4px;flex-shrink:0;"></div>
         </div>
       </div>
     </div>
-            <label style="display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;margin-top:6px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;font-size:12px;color:#334155;cursor:pointer;">
+    <label style="display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;margin-top:6px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;font-size:12px;color:#334155;cursor:pointer;flex-shrink:0;">
       📸 <span>Прикрепить фотоотчёт к этапу (необязательно)</span>
       <input id="sw-photo-inp" type="file" accept="image/*" multiple class="hidden" onchange="this.previousElementSibling.textContent = this.files.length ? 'Выбрано фото: ' + this.files.length + ' шт.' : 'Прикрепить фотоотчёт к этапу (необязательно)'">
     </label>
-    <div class="row" style="margin-top:8px;"><button id="sw-submit-btn" onclick="submitWorkerWork()" class="btn-green">Отправить на проверку</button><button onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <div style="background:#ffffff;padding:8px 0 4px;margin-top:auto;border-top:1px solid #e2e8f0;flex-shrink:0;">
+      <div id="sw-sheet-summary" style="font-size:13px;margin-bottom:6px;text-align:right;"></div>
+      <div class="row" style="margin:0;"><button type="button" id="sw-submit-btn" onclick="submitWorkerWork()" class="btn-green">Отправить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>
+    </div>`);
   onWorkerObjChange();
   toggleWorkerWorkMode();
+  updateWorkerShiftInfo();
 }
 
 function toggleShiftVolsOverlay(show) {
@@ -1880,7 +1945,7 @@ async function submitWorkerWork() {
         if (mode === 'shift') {
     const daysList = Array.from(shiftSelectedDates).sort();
     if (!daysList.length) {
-      if (btn) { btn.disabled = false; btn.textContent = 'Отправить смену на проверку'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Отправить'; }
       return alert('Выберите хотя бы один день в календаре');
     }
     const rate = user.salary_type === 'day' ? Number(user.base_salary || 0) : 0;
@@ -3552,6 +3617,13 @@ function toggleOhMonth(ym) {
   renderOverheads();
 }
 
+let ohCatFilter = 'all';
+
+function setOhCatFilter(cat) {
+  ohCatFilter = ohCatFilter === cat ? 'all' : cat;
+  renderOverheads();
+}
+
 function renderOverheads() {
   const listEl = document.getElementById('oh-list');
   const chartEl = document.getElementById('oh-chart');
@@ -3566,23 +3638,29 @@ function renderOverheads() {
     const h3El = topCard.querySelector('h3, h4');
     if (h3El) h3El.style.display = 'none';
     if (addBtn) {
-      addBtn.style.cssText = 'width:100%;margin:0 0 10px;';
+      addBtn.style.cssText = 'width:100%;margin:0 0 8px;';
       topCard.insertBefore(addBtn, topCard.firstChild);
     }
     if (catBtn && perBtn) {
-      const bar = document.createElement('div');
-      bar.className = 'row';
-      bar.style.cssText = 'justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;';
-      const totSpan = document.createElement('div');
-      totSpan.id = 'oh-inline-total';
-      totSpan.style.cssText = 'font-size:13.5px;font-weight:700;color:#0f172a;flex:1;min-width:0;';
-      catBtn.style.cssText = 'width:auto;margin:0;padding:8px 10px;font-size:12px;height:38px;min-height:38px;';
-      perBtn.style.cssText = 'width:auto;margin:0;padding:8px 10px;font-size:12px;height:38px;min-height:38px;';
-      bar.appendChild(totSpan);
-      bar.appendChild(catBtn);
-      bar.appendChild(perBtn);
-      if (addBtn && addBtn.nextSibling) topCard.insertBefore(bar, addBtn.nextSibling);
-      else topCard.insertBefore(bar, topCard.firstChild);
+      const btnBar = document.createElement('div');
+      btnBar.className = 'row';
+      btnBar.style.cssText = 'gap:6px;margin-bottom:8px;';
+      catBtn.style.cssText = 'flex:1;margin:0;padding:8px;font-size:12.5px;height:38px;min-height:38px;';
+      perBtn.style.cssText = 'flex:1.35;margin:0;padding:8px;font-size:12px;height:38px;min-height:38px;white-space:nowrap;';
+      btnBar.appendChild(catBtn);
+      btnBar.appendChild(perBtn);
+
+      const totBar = document.createElement('div');
+      totBar.id = 'oh-inline-total';
+      totBar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:13.5px;font-weight:700;color:#0f172a;margin-bottom:8px;';
+
+      if (addBtn && addBtn.nextSibling) {
+        topCard.insertBefore(btnBar, addBtn.nextSibling);
+        topCard.insertBefore(totBar, btnBar.nextSibling);
+      } else {
+        topCard.insertBefore(totBar, topCard.firstChild);
+        topCard.insertBefore(btnBar, totBar);
+      }
     }
   }
 
@@ -3593,23 +3671,39 @@ function renderOverheads() {
   const mNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
   const fmtYm = ym => { const [y, m] = ym.split('-'); return `${mNames[Number(m) - 1] || m} ${y}`; };
 
-  let filtered = [...(overheads || [])];
-  if (typeof ohDateFrom !== 'undefined' && ohDateFrom) filtered = filtered.filter(o => String(o.expense_date || o.created_at || '').slice(0, 10) >= ohDateFrom);
-  if (typeof ohDateTo !== 'undefined' && ohDateTo) filtered = filtered.filter(o => String(o.expense_date || o.created_at || '').slice(0, 10) <= ohDateTo);
+  let byPeriod = [...(overheads || [])];
+  if (typeof ohDateFrom !== 'undefined' && ohDateFrom) byPeriod = byPeriod.filter(o => String(o.expense_date || o.created_at || '').slice(0, 10) >= ohDateFrom);
+  if (typeof ohDateTo !== 'undefined' && ohDateTo) byPeriod = byPeriod.filter(o => String(o.expense_date || o.created_at || '').slice(0, 10) <= ohDateTo);
+
+  const byCat = {};
+  byPeriod.forEach(o => { const c = o.category || 'Прочее'; byCat[c] = (byCat[c] || 0) + Number(o.amount || 0); });
+  const allPeriodSum = byPeriod.reduce((s, o) => s + Number(o.amount || 0), 0);
+
+  if (ohCatFilter !== 'all' && !byCat[ohCatFilter]) ohCatFilter = 'all';
+
+  if (chartEl) {
+    const entries = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+    if (entries.length) {
+      const allChip = `<button type="button" onclick="setOhCatFilter('all')" style="width:auto;min-height:auto;margin:0;padding:5px 9px;border-radius:8px;font-size:11.5px;font-weight:600;border:1px solid ${ohCatFilter === 'all' ? '#0f172a' : '#cbd5e1'};background:${ohCatFilter === 'all' ? '#0f172a' : '#ffffff'};color:${ohCatFilter === 'all' ? '#ffffff' : '#334155'};">Все · ${allPeriodSum.toLocaleString('ru-RU')} ₽</button>`;
+      const catChips = entries.map(([c, v]) => {
+        const active = ohCatFilter === c;
+        const safeC = c.replace(/'/g, "\\'");
+        return `<button type="button" onclick="setOhCatFilter('${safeC}')" style="width:auto;min-height:auto;margin:0;padding:5px 9px;border-radius:8px;font-size:11.5px;font-weight:600;border:1px solid ${active ? '#0f172a' : '#cbd5e1'};background:${active ? '#0f172a' : '#ffffff'};color:${active ? '#ffffff' : '#334155'};">${c} · ${v.toLocaleString('ru-RU')} ₽</button>`;
+      }).join('');
+      chartEl.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:5px;">${allChip}${catChips}</div>`;
+    } else {
+      chartEl.innerHTML = '<div style="font-size:12px;color:#94a3b8;">За выбранный период расходов нет</div>';
+    }
+  }
+
+  let filtered = byPeriod.filter(o => ohCatFilter === 'all' || (o.category || 'Прочее') === ohCatFilter);
   if (q) filtered = filtered.filter(o => String(o.category || '').toLowerCase().includes(q) || String(o.comment || '').toLowerCase().includes(q));
 
   const totalSum = filtered.reduce((s, o) => s + Number(o.amount || 0), 0);
   const inlineTot = document.getElementById('oh-inline-total');
-  if (inlineTot) inlineTot.innerHTML = `Итого: <span style="color:#0f172a;white-space:nowrap;">${totalSum.toLocaleString('ru-RU')} ₽</span>`;
-
-  if (chartEl) {
-    const byCat = {};
-    filtered.forEach(o => { const c = o.category || 'Прочее'; byCat[c] = (byCat[c] || 0) + Number(o.amount || 0); });
-    chartEl.innerHTML = Object.keys(byCat).length
-      ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) =>
-          `<span style="background:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;padding:4px 8px;font-size:11.5px;color:#334155;">${c}: <strong>${v.toLocaleString('ru-RU')} ₽</strong></span>`
-        ).join('')}</div>`
-      : '<div style="font-size:12px;color:#94a3b8;">За выбранный период расходов нет</div>';
+  if (inlineTot) {
+    const labelTxt = ohCatFilter === 'all' ? 'Итого за период:' : `Итого (${ohCatFilter}):`;
+    inlineTot.innerHTML = `<span style="color:#64748b;font-weight:600;">${labelTxt}</span><span style="color:#0f172a;font-size:14.5px;white-space:nowrap;">${totalSum.toLocaleString('ru-RU')} ₽</span>`;
   }
 
   if (!filtered.length) { listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;">Список расходов пуст</div>'; return; }
@@ -3622,7 +3716,7 @@ function renderOverheads() {
 
   listEl.innerHTML = Object.entries(groups).map(([ym, arr]) => {
     const mSum = arr.reduce((s, o) => s + Number(o.amount || 0), 0);
-    const isOpen = !!openOhMonths[ym] || !!q;
+    const isOpen = !!openOhMonths[ym] || !!q || ohCatFilter !== 'all';
     const rowsHtml = isOpen ? arr.map(o => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9;"><div style="padding-right:8px;"><div style="font-weight:600;font-size:13px;color:#0f172a;">${o.category || 'Расход'} · <strong>${Number(o.amount || 0).toLocaleString('ru-RU')} ₽</strong></div><div style="font-size:11px;color:#64748b;">${fmtDate(o.expense_date || o.created_at)}${o.comment ? ' — ' + o.comment : ''}</div></div><div style="display:flex;gap:4px;flex-shrink:0;"><button type="button" onclick="openEditOverheadModal(${o.id})" class="btn-sm btn-edit btn-icon" title="Редактировать">${EDIT_SVG}</button><button type="button" onclick="delOverhead(${o.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button></div></div>`).join('') : '';
     return `<div style="border:1px solid #e2e8f0;border-radius:10px;margin-bottom:8px;overflow:hidden;background:#fff;"><div onclick="toggleOhMonth('${ym}')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f8fafc;cursor:pointer;"><strong style="font-size:13px;color:#1e293b;">${isOpen ? '▾' : '▸'} ${fmtYm(ym)} <span style="color:#64748b;font-weight:normal;">(${arr.length})</span></strong><strong style="font-size:13px;color:#0f172a;">${mSum.toLocaleString('ru-RU')} ₽</strong></div>${isOpen ? `<div style="padding:0 12px;">${rowsHtml}</div>` : ''}</div>`;
   }).join('');
@@ -4263,10 +4357,10 @@ function openClientPricePdfModal() {
     <div style="max-height:42vh;overflow-y:auto;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;margin-bottom:10px;">
       ${catsHtml}
     </div>
-      <div class="row" style="gap:6px;">
-      <button type="button" onclick="exportClientPricePDF(true)" class="btn-green" style="flex:1.2;height:42px;margin:0;padding:0 8px;font-size:13px;white-space:nowrap;">📲 Отправить</button>
-      <button type="button" onclick="exportClientPricePDF(false)" class="btn-dark" style="flex:1;height:42px;margin:0;padding:0 8px;font-size:13px;white-space:nowrap;">📥 Скачать</button>
-      <button type="button" onclick="closeModal()" class="btn-red" style="flex:0.85;height:42px;margin:0;padding:0 8px;font-size:13px;white-space:nowrap;">Отмена</button>
+              <div class="row" style="gap:6px;">
+      <button type="button" onclick="exportClientPricePDF(true)" class="btn-green" title="Отправить прайс в мессенджер" style="width:46px;height:42px;padding:0;margin:0;flex-shrink:0;">${SHARE_SVG}</button>
+      <button type="button" onclick="exportClientPricePDF(false)" class="btn-dark" style="flex:1;height:42px;margin:0;gap:6px;">${DL_SVG} <span>Скачать PDF</span></button>
+      <button type="button" onclick="closeModal()" class="btn-red" style="width:auto;height:42px;padding:0 14px;margin:0;">Отмена</button>
     </div>
   `);
 }

@@ -1217,10 +1217,14 @@ function renderRefs() {
 const DEFAULT_WORK_CATS = ['Кабель и провод', 'Лотки и трубы', 'Щитовое оборудование', 'Розетки и выключатели', 'Освещение', 'Слаботочка и видеонаблюдение', 'Демонтаж и штробление', 'Пусконаладка и выезды', 'Общие работы'];
 
 function getWorkCategories() {
-  let saved = [];
-  try { saved = JSON.parse(localStorage.getItem('portal_work_cats') || '[]'); } catch (e) {}
+  let saved = null;
+  try {
+    const raw = localStorage.getItem('portal_work_cats');
+    if (raw) saved = JSON.parse(raw);
+  } catch (e) {}
   const fromDb = wTypes.map(w => (w.category || '').trim()).filter(Boolean);
-  const all = Array.from(new Set([...DEFAULT_WORK_CATS, ...saved, ...fromDb]));
+  const baseList = Array.isArray(saved) ? saved : DEFAULT_WORK_CATS;
+  const all = Array.from(new Set([...baseList, ...fromDb]));
   return all.length ? all : ['Общие работы'];
 }
 
@@ -1233,9 +1237,9 @@ function openPriceSettingsModal() {
   const rows = cats.map((c, idx) => `
     <div class="list-row" style="padding:5px 0;">
       <strong style="font-size:13px;">${c}</strong>
-      <div class="row">
-        <button type="button" onclick="renameWorkCategory(${idx})" class="btn-sm" title="Переименовать">✏️</button>
-        ${c !== 'Общие работы' ? `<button type="button" onclick="deleteWorkCategory(${idx})" class="btn-sm btn-red" title="Удалить">✕</button>` : ''}
+      <div class="row" style="gap:4px;">
+        <button type="button" onclick="renameWorkCategory(${idx})" class="btn-sm btn-edit btn-icon" title="Переименовать">${EDIT_SVG}</button>
+        ${cats.length > 1 ? `<button type="button" onclick="deleteWorkCategory(${idx})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>` : ''}
       </div>
     </div>`).join('');
 
@@ -1270,13 +1274,14 @@ async function renameWorkCategory(idx) {
   const cats = getWorkCategories();
   const oldName = cats.at(idx);
   if (!oldName) return;
-  const newName = prompt('Новое название категории:', oldName)?.trim();
-  if (!newName || newName === oldName) return;
-  cats[idx] = newName;
+  const newName = await uiPrompt('Новое название категории:', oldName);
+  const clean = (newName || '').trim();
+  if (!clean || clean === oldName) return;
+  cats[idx] = clean;
   saveWorkCategories(cats);
   const affected = wTypes.filter(w => (w.category || 'Общие работы') === oldName);
   for (const w of affected) {
-    await api('work_types?id=eq.' + w.id, 'PATCH', { category: newName }).catch(() => {});
+    await api('work_types?id=eq.' + w.id, 'PATCH', { category: clean }).catch(() => {});
   }
   await refresh();
   openPriceSettingsModal();
@@ -1285,12 +1290,13 @@ async function renameWorkCategory(idx) {
 async function deleteWorkCategory(idx) {
   const cats = getWorkCategories();
   const catName = cats.at(idx);
-  if (!catName || catName === 'Общие работы') return;
-  if (!confirm(`Удалить категорию «${catName}»? Позиции перенесутся в «Общие работы».`)) return;
+  if (!catName || cats.length <= 1) return;
+  const fallbackCat = cats.find(c => c !== catName) || 'Без категории';
+  if (!(await uiConfirm(`Удалить категорию «${catName}»? Позиции перенесутся в «${fallbackCat}».`, 'Удалить'))) return;
   saveWorkCategories(cats.filter((_, i) => i !== idx));
-  const affected = wTypes.filter(w => w.category === catName);
+  const affected = wTypes.filter(w => (w.category || 'Общие работы') === catName);
   for (const w of affected) {
-    await api('work_types?id=eq.' + w.id, 'PATCH', { category: 'Общие работы' }).catch(() => {});
+    await api('work_types?id=eq.' + w.id, 'PATCH', { category: fallbackCat }).catch(() => {});
   }
   await refresh();
   openPriceSettingsModal();

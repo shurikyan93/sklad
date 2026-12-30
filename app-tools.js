@@ -64,6 +64,8 @@ function renderToolsMod() {
   if (!user) return;
   const isAdmin = user.role === 'admin';
   const isStaff = isAdmin || user.role === 'foreman';
+  const consNavBtn = document.getElementById('nt-cons');
+  if (consNavBtn) consNavBtn.classList.toggle('hidden', user.role === 'worker');
   const scBar = document.getElementById('sc-mode-bar');
   const scPrint = document.getElementById('sc-print-box');
   if (scBar) scBar.classList.toggle('hidden', !isStaff);
@@ -71,7 +73,7 @@ function renderToolsMod() {
   if (!isStaff && typeof setScanMode === 'function') setScanMode('single');
   const hdrEl = document.getElementById('t-hdr');
   if (hdrEl) {
-    hdrEl.innerHTML = makeHdr('🧰 Инструмент и расходники');
+    hdrEl.innerHTML = makeHdr('🧰 Склад');
   }
 
     if (curToolTab === 'tools') {
@@ -351,31 +353,33 @@ function openToolCard(id) {
   let actions = '';
   if (status === 'stock') {
     actions = `<select id="tk-obj">${objOpt}</select><button type="button" onclick="toolTake(${id})" class="btn-green">Взять инструмент себе</button>
-      <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;">
+      <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1;">
         <input id="rp-comm" placeholder="Опишите поломку для ремонта..." style="margin-bottom:6px;">
         <button type="button" onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт со склада</button>
       </div>`;
   } else if (status === 'work') {
     if (isStaff || isMine) {
       actions = `<button type="button" onclick="toolReturn(${id})" class="btn-green">✅ Вернуть на склад</button>
-        <input id="rp-comm" placeholder="Опишите поломку..."><button type="button" onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
+        <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1;">
+          <input id="rp-comm" placeholder="Опишите поломку..." style="margin-bottom:6px;">
+          <button type="button" onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>
+        </div>`;
     } else {
       actions = `<div style="background:#fef3c7;color:#92400e;padding:8px 10px;border-radius:10px;font-size:12px;margin-bottom:8px;">⚠️ Инструмент закреплён за сотрудником <strong>${h ? h.name : ''}</strong>. Чтобы взять его себе, текущий владелец должен сначала нажать «Вернуть на склад».</div>
-        <input id="rp-comm" placeholder="Опишите поломку..."><button type="button" onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
+        <input id="rp-comm" placeholder="Опишите поломку..." style="margin-bottom:6px;"><button type="button" onclick="toolRepair(${id})" class="btn-red">🛠️ В ремонт</button>`;
     }
   } else if (canEdit) {
     actions = `<button type="button" onclick="toolReturn(${id})" class="btn-green">✅ Вернуть из ремонта</button>`;
   }
 
   openModal(`
-    <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong style="color:#2563eb;">${code}</strong><button type="button" onclick="closeModal()" class="btn-sm btn-icon">✕</button></div>
-    <h3 style="margin-bottom:6px;">${t.name}</h3>
+    <h3><span style="color:#2563eb;font-size:14px;margin-right:6px;">#${code}</span>${t.name}</h3>
     <div id="tool-photo-slot">${t.photo_url ? `<img src="${t.photo_url}" class="thumb">` : ''}</div>
     <p style="font-size:13px;color:#475569;margin-bottom:10px;">
       Место: <strong>${place}</strong> · У кого: <strong>${holderText}</strong><br>
       Поступил: <strong>${dtText}</strong>${canEdit ? ` · Стоимость: <strong>${prText}</strong>` : ''}${t.serial_number ? '<br>S/N: ' + t.serial_number : ''}
     </p>
-    ${actions}
+    <div>${actions}</div>
     ${canEdit ? `<div class="row" style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;gap:6px;">
       <button type="button" onclick="editToolModal(${t.id})" class="btn-dark btn-sm" style="flex:1;padding:8px 6px;display:inline-flex;align-items:center;justify-content:center;gap:4px;">${EDIT_SVG} <span>Изменить</span></button>
       <button type="button" onclick="toolWriteOff(${id})" class="btn-amber btn-sm" style="flex:1;padding:8px 6px;">📋 Списать</button>
@@ -385,6 +389,7 @@ function openToolCard(id) {
       <img src="${makeQR(code)}" style="width:110px;height:110px;border:1px solid #cbd5e1;padding:4px;border-radius:8px;">
       <div style="margin-top:6px;"><button type="button" onclick="printOneQR(${id})" class="btn-dark btn-sm" style="padding:7px 14px;">🖨️ Печать QR</button></div>
     </div>` : ''}
+    <div style="height:2px;"></div>
   `);
 
   if (t.photo_url === undefined) {
@@ -880,10 +885,26 @@ function setScanMode(m) {
   if (!isSingle && typeof renderInvList === 'function') renderInvList();
 }
 
-function changeInvScope() {
-  invScope = document.getElementById('inv-scope').value;
+function setInvScopeTab(scope) {
+  invScope = scope;
+  const scEl = document.getElementById('inv-scope');
+  if (scEl) scEl.value = scope;
+  const b1 = document.getElementById('inv-sc-stock');
+  const b2 = document.getElementById('inv-sc-all');
+  if (b1 && b2) {
+    b1.style.cssText = scope === 'stock'
+      ? 'margin:0;flex:1;padding:8px;border-radius:9px;font-size:12.5px;font-weight:700;background:#ffffff;color:#0f172a;box-shadow:0 2px 6px rgba(15,23,42,.1);'
+      : 'margin:0;flex:1;padding:8px;border-radius:9px;font-size:12.5px;font-weight:600;background:transparent;color:#64748b;';
+    b2.style.cssText = scope === 'all'
+      ? 'margin:0;flex:1;padding:8px;border-radius:9px;font-size:12.5px;font-weight:700;background:#ffffff;color:#0f172a;box-shadow:0 2px 6px rgba(15,23,42,.1);'
+      : 'margin:0;flex:1;padding:8px;border-radius:9px;font-size:12.5px;font-weight:600;background:transparent;color:#64748b;';
+  }
   saveInvState();
   renderInvList();
+}
+
+function changeInvScope() {
+  setInvScopeTab(document.getElementById('inv-scope')?.value || 'stock');
 }
 
 function setInvFilter(f) {
@@ -907,9 +928,9 @@ function renderInvList() {
   const okCount = target.filter(t => invChecked.has(t.id)).length;
   document.getElementById('inv-counter').textContent = `Учтено: ${okCount} из ${target.length}`;
 
-  ['all', 'miss', 'ok'].forEach(f => {
+    ['all', 'miss', 'ok'].forEach(f => {
     const b = document.getElementById('if-' + f);
-    if (b) b.style.opacity = invFilter === f ? '1' : '0.6';
+    if (b) b.className = 'filter-pill' + (invFilter === f ? ' active' : '');
   });
 
   const shown = target.filter(t => {

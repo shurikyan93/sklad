@@ -209,11 +209,11 @@
             <div class="hub-grid">
       <button id="hub-tools-btn" onclick="openModule('tools')" class="hub-btn">
         <span style="color:#2563eb;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
-        <strong>Инструмент и расходники</strong>
+        <strong>Склад</strong>
       </button>
       <button id="hub-proj-btn" onclick="openModule('projects')" class="hub-btn btn-green">
         <span style="color:#059669;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M8 10h.01M16 10h.01M8 14h.01M16 14h.01"/></svg></span>
-        <strong>Объекты и этапы</strong>
+        <strong>Объекты</strong>
       </button>
       <button id="hub-salary-btn" onclick="openModule('salary')" class="hub-btn btn-amber">
         <span style="color:#d97706;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
@@ -284,36 +284,34 @@
         </div>
       </div>
 
-      <div id="scan-inv-box" class="hidden">
+            <div id="scan-inv-box" class="hidden">
         <div class="card" style="padding:12px;">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-            <h3 style="font-size:15px;">📋 Ревизия</h3>
-            <select id="inv-scope" onchange="changeInvScope()" style="width:auto;margin:0;padding:6px 8px;font-size:12px;">
-              <option value="stock">Только склад</option>
-              <option value="all">Весь инструмент</option>
-            </select>
+          <input type="hidden" id="inv-scope" value="stock">
+          <div style="background:#e2e8f0;padding:4px;border-radius:12px;display:flex;gap:4px;margin-bottom:8px;">
+            <button type="button" id="inv-sc-stock" onclick="setInvScopeTab('stock')" style="margin:0;flex:1;padding:8px;border-radius:9px;font-size:12.5px;font-weight:700;background:#ffffff;color:#0f172a;box-shadow:0 2px 6px rgba(15,23,42,.1);">Только склад</button>
+            <button type="button" id="inv-sc-all" onclick="setInvScopeTab('all')" style="margin:0;flex:1;padding:8px;border-radius:9px;font-size:12.5px;font-weight:600;background:transparent;color:#64748b;">Весь инструмент</button>
           </div>
-          <div class="row">
-            <button id="btn-inv-cam" onclick="toggleInvCam()" class="btn-green" style="flex:2;margin:0;">📷 Сканировать подряд</button>
-            <button type="button" onclick="resetInv()" class="btn-sm btn-red" style="width:auto;margin:0;padding:8px 12px;display:inline-flex;align-items:center;gap:5px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg> Сброс</button>
+          <div class="row" style="gap:6px;">
+            <button id="btn-inv-cam" onclick="toggleInvCam()" class="btn-green" style="flex:1;margin:0;">📷 Сканировать подряд</button>
+            <button type="button" onclick="resetInv()" class="btn-sm btn-red btn-icon" title="Сбросить отметки" style="width:42px;height:42px;min-height:42px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
           </div>
           <video id="inv-video" class="hidden" style="width:100%;border-radius:10px;margin-top:6px;"></video>
-          <div id="inv-toast" style="font-size:13px;font-weight:bold;text-align:center;margin-top:6px;min-height:20px;"></div>
+          <div id="inv-toast" style="font-size:13px;font-weight:bold;text-align:center;margin-top:6px;min-height:18px;"></div>
           <div id="inv-guest-box" class="hidden" style="background:#fef3c7;padding:8px;border-radius:10px;margin-top:6px;font-size:12px;color:#92400e;"></div>
         </div>
 
         <div class="card" style="padding:10px;">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-            <strong id="inv-counter" style="font-size:13px;">Учтено: 0 из 0</strong>
-            <div class="row" style="gap:4px;">
-              <button onclick="exportInvExcel()" class="btn-sm btn-amber">📥 Excel</button>
-              <button onclick="finishInv()" class="btn-sm btn-green">✅ Завершить</button>
+          <div class="row" style="justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+            <strong id="inv-counter" style="font-size:13.5px;color:#0f172a;">Учтено: 0 из 0</strong>
+            <div class="row" style="gap:5px;flex-shrink:0;">
+              <button type="button" onclick="exportInvExcel()" class="btn-sm btn-amber" style="margin:0;padding:7px 10px;">📥 Excel</button>
+              <button type="button" onclick="finishInv()" class="btn-sm btn-green" style="margin:0;padding:7px 10px;">✅ Завершить</button>
             </div>
           </div>
-          <div class="row" style="margin-bottom:6px;gap:4px;">
-            <button id="if-all" onclick="setInvFilter('all')" class="btn-sm" style="flex:1;padding:6px 2px;font-size:11px;">Все</button>
-            <button id="if-miss" onclick="setInvFilter('miss')" class="btn-sm btn-red" style="flex:1;padding:6px 2px;font-size:11px;">❌ Нет</button>
-            <button id="if-ok" onclick="setInvFilter('ok')" class="btn-sm btn-green" style="flex:1;padding:6px 2px;font-size:11px;">✅ Есть</button>
+          <div class="row" style="margin-bottom:8px;gap:5px;">
+            <button type="button" id="if-all" onclick="setInvFilter('all')" class="filter-pill">Все</button>
+            <button type="button" id="if-miss" onclick="setInvFilter('miss')" class="filter-pill">Нет</button>
+            <button type="button" id="if-ok" onclick="setInvFilter('ok')" class="filter-pill">Есть</button>
           </div>
           <div id="inv-list" style="max-height:360px;overflow-y:auto;"></div>
         </div>
@@ -458,7 +456,7 @@
 
     <div id="ref-sec-price" class="card hidden">
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h3 style="margin:0;">Прайс-лист</h3>
+        <h3 style="margin:0;">📑 Прайс-лист</h3>
         <button type="button" onclick="openPriceSettingsModal()" class="btn-sm btn-dark btn-icon" style="margin:0;" title="Настройки и Excel">⚙️</button>
       </div>
       <button type="button" onclick="openAddWorkTypeModal()" class="btn-green" style="width:100%;margin:0 0 8px;">+ Добавить позицию</button>

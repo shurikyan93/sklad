@@ -1764,11 +1764,10 @@ function renderWorkerSheet() {
       ? (cnt > 0 ? `Добавлено позиций в отчёт этапа: <strong>${cnt}</strong>` : '')
       : `Выбрано позиций: <strong>${cnt}</strong> · На сумму: <strong style="color:#059669;">${total.toLocaleString('ru-RU')} ₽</strong>`;
   }
-  if (btn) {
-    btn.textContent = isShift
-      ? 'Отправить смену на проверку'
-      : (cnt > 0 ? `✅ Отправить наряд (${cnt} поз.)` : 'Отправить на проверку');
+    if (btn) {
+    btn.textContent = (!isShift && cnt > 0) ? `Отправить (${cnt} поз.)` : 'Отправить';
   }
+
 }
 
 function updateWorkerSheetSummary() {
@@ -2221,7 +2220,7 @@ function renderStaffWorkJournal() {
       const rejReasonHtml = isRej && first.comment ? `<div style="color:#e11d48;font-size:11px;font-weight:bold;margin-top:2px;">Причина: ${first.comment}</div>` : '';
 
       const canManage = isStaff || (isWorker && (isPend || isRej));
-      const editFn = en.isShift ? `editShiftModal(${first.id})` : `editOrderBatchModal('${en.key}', ${isRej})`;
+      const editFn = en.isShift ? `editShiftModal(${first.id}, '${d}')` : `editOrderBatchModal('${en.key}', ${isRej})`;
       const delFn = en.isShift ? `delWorkLog(${first.id})` : `delOrderBatch('${en.key}')`;
       const btnsHtml = canManage
         ? `<div class="row" style="gap:4px;"><button onclick="${editFn}" class="btn-sm btn-icon" title="Редактировать">✏️</button><button onclick="${delFn}" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button></div>`
@@ -2414,20 +2413,24 @@ function openQwEmpPickerModal() {
 function renderQwEmpPickerList() {
   const box = document.getElementById('qw-emp-picker-list');
   if (!box) return;
+  const isShift = (document.getElementById('qw-mode')?.value || 'shift') === 'shift';
   const fieldEmps = emps.filter(e => e.role !== 'office');
   box.innerHTML = fieldEmps.map(e => {
     const eid = Number(e.id);
     const chk = qwSelEmpIds.has(eid);
     const rate = qwEmpRates[eid] !== undefined ? qwEmpRates[eid] : (e.salary_type === 'day' ? Number(e.base_salary || 0) : 0);
+    const rateInpHtml = isShift
+      ? `<div class="row" style="gap:4px;flex-shrink:0;">
+          <input type="number" step="any" value="${rate || ''}" placeholder="0" oninput="qwEmpRates[${eid}]=Number(this.value)||0;qwSelEmpIds.add(${eid});" style="width:80px;height:36px;min-height:36px;margin:0;padding:4px 6px;font-size:13px;text-align:right;font-weight:600;">
+          <small style="color:#64748b;font-size:11px;">₽</small>
+        </div>`
+      : '';
     return `<div class="list-row" style="gap:8px;padding:8px 2px;">
       <label style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer;margin:0;">
         <input type="checkbox" ${chk ? 'checked' : ''} onchange="if(this.checked){qwSelEmpIds.add(${eid});if(qwEmpRates[${eid}]===undefined)qwEmpRates[${eid}]=${rate};}else{qwSelEmpIds.delete(${eid});}" style="width:18px;height:18px;margin:0;accent-color:#059669;flex-shrink:0;">
         <span style="flex:1;min-width:0;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${e.name}</span>
       </label>
-      <div class="row" style="gap:4px;flex-shrink:0;">
-        <input type="number" step="any" value="${rate || ''}" placeholder="0" oninput="qwEmpRates[${eid}]=Number(this.value)||0;qwSelEmpIds.add(${eid});" style="width:80px;height:36px;min-height:36px;margin:0;padding:4px 6px;font-size:13px;text-align:right;font-weight:600;">
-        <small style="color:#64748b;font-size:11px;">₽</small>
-      </div>
+      ${rateInpHtml}
     </div>`;
   }).join('');
 }
@@ -2546,23 +2549,27 @@ function toggleQuickWorkMode() {
   const m = document.getElementById('qw-mode')?.value || 'shift';
   const isShift = m === 'shift';
   document.getElementById('qw-shift-box')?.classList.toggle('hidden', !isShift);
-  document.getElementById('qw-multi-emp-box')?.classList.toggle('hidden', !isShift);
   document.getElementById('qw-piece-box')?.classList.toggle('hidden', isShift);
-  document.getElementById('qw-emp')?.classList.toggle('hidden', isShift);
   document.getElementById('qw-sheet-summary')?.classList.toggle('hidden', isShift);
+  updateQwSummaryBar();
 }
 
 function updateQwSummaryBar() {
   const empBtnLbl = document.getElementById('qw-emp-btn-lbl');
   const datesBtnLbl = document.getElementById('qw-dates-btn-lbl');
   const info = document.getElementById('qw-shift-info');
+  const isShift = (document.getElementById('qw-mode')?.value || 'shift') === 'shift';
 
   const cntEmps = qwSelEmpIds.size;
   const perDayTotal = Array.from(qwSelEmpIds).reduce((s, eid) => s + (Number(qwEmpRates[eid]) || 0), 0);
   if (empBtnLbl) {
-    empBtnLbl.textContent = cntEmps
-      ? `👷 Выбрано: ${cntEmps} чел. (${perDayTotal.toLocaleString('ru-RU')} ₽/день)`
-      : '👷 Выбрать сотрудников и ставки...';
+    if (!cntEmps) {
+      empBtnLbl.textContent = isShift ? '👷 Выбрать сотрудников и ставки...' : '👷 Выбрать сотрудников...';
+    } else if (isShift) {
+      empBtnLbl.textContent = `👷 Выбрано: ${cntEmps} чел. (${perDayTotal.toLocaleString('ru-RU')} ₽/день)`;
+    } else {
+      empBtnLbl.textContent = cntEmps > 1 ? `👷 Бригада: ${cntEmps} чел. (делим поровну)` : `👷 Выбран: 1 сотрудник`;
+    }
   }
 
   const daysList = Array.from(qwShiftDates).sort();
@@ -2640,9 +2647,10 @@ async function saveQuickWork() {
         });
       }
     }
-  } else {
-    const eid = Number(document.getElementById('qw-emp')?.value || 0);
-    if (!eid || !oid || !sid) return alert('Выберите сотрудника, объект и этап');
+    } else {
+    const empIds = Array.from(qwSelEmpIds);
+    if (!empIds.length) return alert('Выберите хотя бы одного сотрудника');
+    if (!oid || !sid) return alert('Выберите объект и этап');
     const items = [];
     Object.entries(quickQtyMap).forEach(([id, q]) => {
       const qty = Number(q) || 0;
@@ -2656,12 +2664,22 @@ async function saveQuickWork() {
 
     const btn = document.getElementById('btn-qw-save');
     if (btn) { btn.disabled = true; btn.textContent = 'Сохранение...'; }
-    const batchId = 'ORD-' + Date.now();
+    const shareCnt = empIds.length;
+    const shareNote = shareCnt > 1 ? `Бригадный наряд (1/${shareCnt})` : '';
+
+    for (const eid of empIds) {
+      const batchId = 'ORD-' + Date.now() + '-' + eid;
+      for (const it of items) {
+        const empTotal = Math.round(((it.qty * it.rate) / shareCnt) * 100) / 100;
+        const empRate = shareCnt === 1 ? it.rate : Math.round((it.rate / shareCnt) * 100) / 100;
+        await api('work_logs', 'POST', { employee_id: eid, object_id: oid, stage_id: sid, work_name: it.name, unit: it.unit, qty: it.qty, rate: empRate, total: empTotal, comment: shareNote, status: 'approved', batch_id: batchId });
+      }
+    }
     for (const it of items) {
-      await api('work_logs', 'POST', { employee_id: eid, object_id: oid, stage_id: sid, work_name: it.name, unit: it.unit, qty: it.qty, rate: it.rate, total: it.qty * it.rate, comment: '', status: 'approved', batch_id: batchId });
       await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: 'work', name: it.name, unit: it.unit, qty: it.qty, cost_price: it.rate, client_price: it.cRate });
     }
   }
+
   quickQtyMap = {};
   quickCustomItems = [];
   closeModal();
@@ -3020,7 +3038,7 @@ function exportEmpStatementExcel(empId) {
   XLSX.writeFile(wb, `Табель_ЗП_${emp ? emp.name : empId}_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
-let editShiftDates = new Set(), editShiftCalY = new Date().getFullYear(), editShiftCalM = new Date().getMonth();
+let editShiftDates = new Set(), editShiftOrigDate = '', editShiftCalY = new Date().getFullYear(), editShiftCalM = new Date().getMonth();
 
 function renderEditShiftCal() {
   const box = document.getElementById('es-cal-box');
@@ -3037,8 +3055,8 @@ function renderEditShiftCal() {
     grid += `<button type="button" onclick="toggleEditShiftDate('${iso}')" style="margin:0;padding:6px 0;font-size:12px;border-radius:8px;background:${sel ? '#059669' : '#fff'};color:${sel ? '#fff' : '#1e293b'};border:1px solid ${sel ? '#059669' : '#cbd5e1'};">${d}</button>`;
   }
   box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><button type="button" onclick="shiftEditCalMonth(-1)" class="btn-sm btn-dark" style="padding:4px 10px;">◀</button><strong style="font-size:13px;">${months[editShiftCalM]} ${editShiftCalY}</strong><button type="button" onclick="shiftEditCalMonth(1)" class="btn-sm btn-dark" style="padding:4px 10px;">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${grid}</div>`;
-  const list = Array.from(editShiftDates).sort();
-  if (info) info.textContent = list.length ? `Выбрано дней: ${list.length} (${list.join(', ')})` : 'Выберите хотя бы одну дату';
+  const picked = Array.from(editShiftDates)[0] || '';
+  if (info) info.textContent = picked ? `Дата смены: ${fmtDate(picked)}` : 'Выберите дату смены';
 }
 
 function shiftEditCalMonth(d) {
@@ -3049,7 +3067,7 @@ function shiftEditCalMonth(d) {
 }
 
 function toggleEditShiftDate(iso) {
-  if (editShiftDates.has(iso)) editShiftDates.delete(iso); else editShiftDates.add(iso);
+  editShiftDates = new Set([iso]);
   renderEditShiftCal();
 }
 
@@ -3063,26 +3081,28 @@ function onEditShiftObjChange(preselectStageId) {
     : '<option value="">Нет этапов у объекта</option>';
 }
 
-function editShiftModal(id) {
+function editShiftModal(id, targetDate = '') {
   const w = wLogs.find(x => Number(x.id) === Number(id));
   if (!w) return;
   const isStaff = user.role === 'admin' || user.role === 'foreman';
   const matchDates = w.comment ? w.comment.match(/\d{4}-\d{2}-\d{2}/g) : null;
-  const initDates = (matchDates && matchDates.length) ? matchDates : [w.created_at ? String(w.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)];
-  editShiftDates = new Set(initDates);
-  const d0 = new Date(initDates.at(0) + 'T12:00:00');
+  const fallbackDate = (matchDates && matchDates.length) ? matchDates[0] : (w.created_at ? String(w.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10));
+  const singleDate = targetDate || fallbackDate;
+  editShiftOrigDate = singleDate;
+  editShiftDates = new Set([singleDate]);
+  const d0 = new Date(singleDate + 'T12:00:00');
   if (!isNaN(d0)) { editShiftCalY = d0.getFullYear(); editShiftCalM = d0.getMonth(); }
   const cleanNote = (w.comment || '').replace(/Даты:\s*[\d\-,\s]+(·\s*)?/g, '').trim();
   const allObjs = objs.filter(o => o.id !== 1);
 
-  openModal(`<h3>📅 Редактировать смены</h3>
-    <label style="font-size:11px;color:#64748b;">Объект:</label>
-    <select id="es-obj" onchange="onEditShiftObjChange()" style="margin-bottom:6px;">${allObjs.map(o => `<option value="${o.id}" ${Number(o.id) === Number(w.object_id) ? 'selected' : ''}>${o.name}</option>`).join('')}</select>
-    <label style="font-size:11px;color:#64748b;">Этап:</label>
-    <select id="es-stage" style="margin-bottom:8px;"></select>
+  openModal(`<h3>📅 Редактировать смену</h3>
+    <div class="row" style="gap:6px;margin-bottom:6px;">
+      <div style="flex:1;min-width:0;"><small style="font-size:11px;color:#64748b;display:block;margin-bottom:2px;">Объект:</small><select id="es-obj" onchange="onEditShiftObjChange()" style="margin:0;">${allObjs.map(o => `<option value="${o.id}" ${Number(o.id) === Number(w.object_id) ? 'selected' : ''}>${o.name}</option>`).join('')}</select></div>
+      <div style="flex:1;min-width:0;"><small style="font-size:11px;color:#64748b;display:block;margin-bottom:2px;">Этап:</small><select id="es-stage" style="margin:0;"></select></div>
+    </div>
     <div id="es-cal-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:6px;background:#f8fafc;"></div>
     <div id="es-cal-info" style="font-size:12px;font-weight:bold;color:#059669;margin-bottom:8px;"></div>
-    ${isStaff ? `<label style="font-size:12px;color:#64748b;">Ставка за 1 смену, ₽:</label><input id="es-rate" type="number" step="any" value="${Number(w.rate || 0)}">` : ''}
+    ${isStaff ? `<label style="font-size:12px;color:#64748b;">Ставка за смену, ₽:</label><input id="es-rate" type="number" step="any" value="${Number(w.rate || 0)}">` : ''}
     <input id="es-note" value="${cleanNote.replace(/"/g, '&quot;')}" placeholder="Комментарий">
     <div class="row"><button type="button" onclick="saveShiftEdit(${id})" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   onEditShiftObjChange(w.stage_id);
@@ -3092,8 +3112,8 @@ function editShiftModal(id) {
 async function saveShiftEdit(id) {
   const w = wLogs.find(x => Number(x.id) === Number(id));
   if (!w) return;
-  const days = Array.from(editShiftDates).sort();
-  if (!days.length) return alert('Выберите хотя бы одну дату');
+  const pickedDate = Array.from(editShiftDates)[0];
+  if (!pickedDate) return alert('Выберите дату смены');
   const oid = Number(document.getElementById('es-obj')?.value || w.object_id || 0);
   const sid = Number(document.getElementById('es-stage')?.value || 0);
   if (!oid || !sid) return alert('Выберите объект и этап');
@@ -3101,18 +3121,33 @@ async function saveShiftEdit(id) {
   const isStaff = user.role === 'admin' || user.role === 'foreman';
   const rate = isStaff ? (Number(document.getElementById('es-rate')?.value) || 0) : Number(w.rate || 0);
   const note = document.getElementById('es-note')?.value.trim() || '';
-  const comment = ['Даты: ' + days.join(', '), note].filter(Boolean).join(' · ');
-  const upd = {
-    object_id: oid,
-    stage_id: sid,
-    qty: days.length,
-    rate,
-    total: days.length * rate,
-    comment,
-    created_at: days.at(0) + 'T12:00:00'
-  };
-  if (!isStaff && w.status === 'rejected') upd.status = 'pending';
-  await api('work_logs?id=eq.' + id, 'PATCH', upd);
+  const comment = ['Даты: ' + pickedDate, note].filter(Boolean).join(' · ');
+  const nextStatus = (!isStaff && w.status === 'rejected') ? 'pending' : w.status;
+
+  const oldDates = w.comment ? (w.comment.match(/\d{4}-\d{2}-\d{2}/g) || []) : [];
+  if (oldDates.length > 1) {
+    const restDates = oldDates.filter(d => d !== editShiftOrigDate);
+    if (restDates.length === 0) restDates.push(...oldDates.slice(1));
+    const oldRate = Number(w.rate || 0) || (Number(w.total || 0) / oldDates.length);
+    const oldCleanNote = (w.comment || '').replace(/Даты:\s*[\d\-,\s]+(·\s*)?/g, '').trim();
+    await api('work_logs?id=eq.' + id, 'PATCH', {
+      qty: restDates.length,
+      total: restDates.length * oldRate,
+      comment: ['Даты: ' + restDates.join(', '), oldCleanNote].filter(Boolean).join(' · '),
+      created_at: restDates[0] + 'T12:00:00'
+    });
+    await api('work_logs', 'POST', {
+      employee_id: w.employee_id, object_id: oid, stage_id: sid,
+      work_name: w.work_name || 'Смена (оклад за день)', unit: 'смена',
+      qty: 1, rate, total: rate, comment, status: nextStatus,
+      batch_id: w.batch_id || ('SHF-' + Date.now()), created_at: pickedDate + 'T12:00:00'
+    });
+  } else {
+    await api('work_logs?id=eq.' + id, 'PATCH', {
+      object_id: oid, stage_id: sid, qty: 1, rate, total: rate,
+      comment, status: nextStatus, created_at: pickedDate + 'T12:00:00'
+    });
+  }
   closeModal();
   await refresh();
 }
@@ -3168,21 +3203,28 @@ function editOrderBatchModal(key, isResubmit = false) {
   if (!items.length) return;
   const first = items.at(0);
   const isStaff = user.role === 'admin' || user.role === 'foreman';
+  const isShiftBatch = items.every(x => x.unit === 'смена');
   const curDate = first.created_at ? String(first.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10);
   const sortedWt = typeof sortWorkTypes === 'function' ? sortWorkTypes(wTypes) : wTypes;
 
-  const rowsHtml = items.map(w => `
-    <div id="ob-row-${w.id}" style="border-bottom:1px solid #e2e8f0;padding:8px 0;">
-      <div class="row" style="justify-content:space-between;margin-bottom:4px;">
-        <strong style="font-size:13px;">${w.work_name} <small style="color:#64748b;">(${w.unit || 'шт'})</small></strong>
-        <button type="button" onclick="deleteBatchLine(${w.id}, '${key}', ${isResubmit})" class="btn-sm btn-red" style="padding:2px 7px;">✕</button>
+  const rowsHtml = items.map(w => {
+    const mDate = w.comment ? (w.comment.match(/\d{4}-\d{2}-\d{2}/) || [])[0] : '';
+    const dStr = mDate || (w.created_at ? String(w.created_at).slice(0, 10) : '');
+    const rowTitle = w.unit === 'смена'
+      ? `📅 Смена${dStr ? ' · ' + fmtDate(dStr) : ''}`
+      : `${w.work_name} <small style="color:#64748b;">(${w.unit || 'шт'})</small>`;
+    return `<div id="ob-row-${w.id}" style="border-bottom:1px solid #e2e8f0;padding:8px 0;">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+        <strong style="font-size:13px;flex:1;min-width:0;">${rowTitle}</strong>
+        <button type="button" onclick="deleteBatchLine(${w.id}, '${key}', ${isResubmit})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>
       </div>
       <div class="row" style="align-items:center;gap:6px;">
-        <div style="flex:1;"><small style="color:#64748b;">Кол-во:</small><input id="ob-qty-${w.id}" type="number" step="any" value="${Number(w.qty || 0)}" oninput="recalcBatchLine(${w.id})" style="margin:0;padding:6px;"></div>
-        <div style="flex:1;"><small style="color:#64748b;">Цена, ₽:</small><input id="ob-rate-${w.id}" type="number" step="any" value="${Number(w.rate || 0)}" ${!isStaff ? 'readonly style="margin:0;padding:6px;background:#f1f5f9;"' : 'oninput="recalcBatchLine(' + w.id + ')" style="margin:0;padding:6px;"'}></div>
-        <div style="flex:1;text-align:right;"><small style="color:#64748b;">Сумма:</small><div id="ob-sum-${w.id}" style="font-weight:bold;color:#059669;padding-top:6px;">${Number(w.total || 0).toLocaleString('ru-RU')} ₽</div></div>
+        <div style="width:76px;flex-shrink:0;"><small style="color:#64748b;font-size:11px;display:block;margin-bottom:2px;">Кол-во:</small><input id="ob-qty-${w.id}" type="number" step="any" value="${Number(w.qty || 0)}" oninput="recalcBatchLine(${w.id})" style="margin:0;padding:6px;text-align:center;"></div>
+        <div style="width:94px;flex-shrink:0;"><small style="color:#64748b;font-size:11px;display:block;margin-bottom:2px;">Цена, ₽:</small><input id="ob-rate-${w.id}" type="number" step="any" value="${Number(w.rate || 0)}" ${!isStaff ? 'readonly style="margin:0;padding:6px;background:#f1f5f9;text-align:right;"' : 'oninput="recalcBatchLine(' + w.id + ')" style="margin:0;padding:6px;text-align:right;"'}></div>
+        <div style="flex:1;min-width:0;text-align:right;padding-right:2px;"><small style="color:#64748b;font-size:11px;display:block;margin-bottom:2px;">Сумма:</small><div id="ob-sum-${w.id}" style="font-weight:700;color:#059669;padding-top:8px;font-size:13.5px;white-space:nowrap;">${Number(w.total || 0).toLocaleString('ru-RU')} ₽</div></div>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 
   const addBoxHtml = first.unit !== 'смена' ? `<details style="margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:6px 8px;background:#f8fafc;">
     <summary style="font-size:12px;font-weight:bold;color:#2563eb;cursor:pointer;">➕ Добавить позицию в наряд</summary>
@@ -3198,16 +3240,18 @@ function editOrderBatchModal(key, isResubmit = false) {
     </div>
   </details>` : '';
 
-  openModal(`<h3>${isResubmit ? '✏️ Исправить и отправить повторно' : '✏️ Редактирование наряда'}</h3>
-    <div class="row" style="align-items:center;margin-bottom:8px;">
-      <small style="color:#64748b;white-space:nowrap;">Дата выполнения:</small>
-      <input id="ob-date" type="date" value="${curDate}" style="margin:0;padding:6px;">
-    </div>
-    <div style="max-height:42vh;overflow-y:auto;">${rowsHtml}</div>
+  const dateRowHtml = !isShiftBatch ? `<div class="row" style="align-items:center;margin-bottom:8px;">
+    <small style="color:#64748b;white-space:nowrap;">Дата выполнения:</small>
+    <input id="ob-date" type="date" value="${curDate}" style="margin:0;padding:6px;">
+  </div>` : '';
+
+  openModal(`<h3>${isResubmit ? '✏️ Исправить и отправить' : '✏️ Редактирование наряда'}</h3>
+    ${dateRowHtml}
+    <div style="flex:1;min-height:140px;overflow-y:auto;overflow-x:hidden;">${rowsHtml}</div>
     ${addBoxHtml}
-    <div class="row" style="margin-top:10px;">
-      <button onclick="saveOrderBatch('${key}', ${isResubmit})" class="btn-green">${isResubmit ? '✅ Отправить повторно' : '💾 Сохранить изменения'}</button>
-      <button onclick="closeModal()" class="btn-red">Отмена</button>
+    <div class="row" style="margin-top:10px;gap:8px;">
+      <button type="button" onclick="saveOrderBatch('${key}', ${isResubmit})" class="btn-green" style="flex:1.3;margin:0;">${isResubmit ? 'Отправить повторно' : 'Сохранить'}</button>
+      <button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;">Отмена</button>
     </div>`);
 }
 
@@ -3238,7 +3282,7 @@ async function saveOrderBatch(key, isResubmit) {
     const rate = Number(document.getElementById('ob-rate-' + w.id)?.value || 0);
     if (qty <= 0) continue;
     const upd = { qty, rate, total: qty * rate };
-    if (newDate) upd.created_at = newDate + 'T12:00:00';
+    if (newDate && w.unit !== 'смена') upd.created_at = newDate + 'T12:00:00';
     if (isResubmit) { upd.status = 'pending'; upd.comment = ''; }
     await api('work_logs?id=eq.' + w.id, 'PATCH', upd);
     if (w.unit !== 'смена' && w.stage_id) {
@@ -3540,16 +3584,17 @@ function getOverheadCats() {
   let hidden = [];
   try { hidden = JSON.parse(localStorage.getItem('portal_hidden_oh_cats') || '[]'); } catch (e) {}
   const fromData = (overheads || []).map(o => o.category).filter(Boolean);
-  return Array.from(new Set([...base, ...custom, ...fromData])).filter(c => !hidden.includes(c) || fromData.includes(c));
+  const res = Array.from(new Set([...base, ...custom, ...fromData])).filter(c => !hidden.includes(c) || fromData.includes(c));
+  return res.length ? res : ['Без категории'];
 }
 
 function openOhCatsModal(returnSelId = '') {
   const cats = getOverheadCats();
   const rows = cats.map((c, i) => `<div class="list-row" style="padding:5px 0;">
     <strong style="font-size:13px;">${c}</strong>
-    <div class="row">
-      <button type="button" onclick="renameOhCat(${i}, '${returnSelId}')" class="btn-sm">✏️</button>
-      ${c !== 'Прочее' ? `<button type="button" onclick="delOhCat(${i}, '${returnSelId}')" class="btn-sm btn-red">✕</button>` : ''}
+    <div class="row" style="gap:4px;">
+      <button type="button" onclick="renameOhCat(${i}, '${returnSelId}')" class="btn-sm btn-edit btn-icon" title="Переименовать">${EDIT_SVG}</button>
+      ${cats.length > 1 ? `<button type="button" onclick="delOhCat(${i}, '${returnSelId}')" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>` : ''}
     </div>
   </div>`).join('');
 
@@ -3568,7 +3613,11 @@ function addOhCatFromModal(returnSelId) {
   let custom = [];
   try { custom = JSON.parse(localStorage.getItem('portal_custom_oh_cats') || '[]'); } catch (e) {}
   if (!custom.includes(clean)) { custom.push(clean); localStorage.setItem('portal_custom_oh_cats', JSON.stringify(custom)); }
+  let hidden = [];
+  try { hidden = JSON.parse(localStorage.getItem('portal_hidden_oh_cats') || '[]'); } catch (e) {}
+  if (hidden.includes(clean)) { localStorage.setItem('portal_hidden_oh_cats', JSON.stringify(hidden.filter(x => x !== clean))); }
   openOhCatsModal(returnSelId);
+  renderOverheads();
 }
 
 async function renameOhCat(idx, returnSelId) {
@@ -3595,7 +3644,8 @@ async function renameOhCat(idx, returnSelId) {
 async function delOhCat(idx, returnSelId) {
   const cats = getOverheadCats();
   const name = cats.at(idx);
-  if (!name || name === 'Прочее') return;
+  if (!name || cats.length <= 1) return;
+  const fallbackCat = cats.find(c => c !== name) || 'Без категории';
   if (!confirm(`Удалить категорию «${name}»?`)) return;
   let custom = [];
   try { custom = JSON.parse(localStorage.getItem('portal_custom_oh_cats') || '[]'); } catch (e) {}
@@ -3604,7 +3654,7 @@ async function delOhCat(idx, returnSelId) {
   try { hidden = JSON.parse(localStorage.getItem('portal_hidden_oh_cats') || '[]'); } catch (e) {}
   if (!hidden.includes(name)) { hidden.push(name); localStorage.setItem('portal_hidden_oh_cats', JSON.stringify(hidden)); }
   for (const o of overheads.filter(x => x.category === name)) {
-    await api('overhead_expenses?id=eq.' + o.id, 'PATCH', { category: 'Прочее' });
+    await api('overhead_expenses?id=eq.' + o.id, 'PATCH', { category: fallbackCat });
   }
   await refresh();
   openOhCatsModal(returnSelId);

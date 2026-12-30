@@ -549,6 +549,87 @@ function buildPdfCompanyHeader() {
   </div>`;
 }
 
+function downloadUnifiedExcelTemplate() {
+  if (typeof XLSX === 'undefined') return alert('Excel библиотека не загружена');
+  const wb = XLSX.utils.book_new();
+  const wsPrice = XLSX.utils.aoa_to_sheet([
+    ['Категория', 'Наименование', 'Ед. изм.', 'ЗП работнику', 'Цена клиенту'],
+    ['Монтаж', 'Прокладка кабеля ВВГнг 3х2.5', 'м', 60, 120]
+  ]);
+  const wsStock = XLSX.utils.aoa_to_sheet([
+    ['Наименование', 'Ед. изм.', 'Количество', 'Цена за 1 ед.'],
+    ['Кабель ВВГнг-LS 3х2.5 (ГОСТ)', 'м', 200, 95]
+  ]);
+  const wsEmps = XLSX.utils.aoa_to_sheet([
+    ['ФИО', 'Должность', 'Оклад или ставка за смену', 'Тип оплаты (месяц / смена)'],
+    ['Иванов Иван', 'Монтажник', 4500, 'смена']
+  ]);
+  XLSX.utils.book_append_sheet(wb, wsPrice, 'Прайс');
+  XLSX.utils.book_append_sheet(wb, wsStock, 'Склад');
+  XLSX.utils.book_append_sheet(wb, wsEmps, 'Сотрудники');
+  XLSX.writeFile(wb, 'Шаблон_импорта_Портал_бригады.xlsx');
+}
+
+async function importUnifiedExcel(inp) {
+  const file = inp?.files?.[0];
+  if (!file || typeof XLSX === 'undefined') return;
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const parseNum = v => Number(String(v || '0').replace(/\s+/g, '').replace(',', '.').replace(/[^\d.]/g, '')) || 0;
+    let cntPrice = 0, cntStock = 0, cntEmps = 0;
+
+    for (const sName of wb.SheetNames) {
+      const low = sName.toLowerCase();
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sName], { header: 1 });
+      if (rows.length <= 1) continue;
+
+      if (low.includes('прайс') || low.includes('работ') || wb.SheetNames.length === 1) {
+        const toAdd = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i]; if (!r || !r.length) continue;
+          const cat = String(r[0] || 'Общие работы').trim() || 'Общие работы';
+          const name = String(r[1] || '').trim();
+          if (!name || name.toLowerCase().includes('итого')) continue;
+          if (wTypes.some(w => w.name.trim().toLowerCase() === name.toLowerCase())) continue;
+          toAdd.push({ category: cat, name, unit: String(r[2] || 'шт').trim() || 'шт', rate: parseNum(r[3]), client_rate: parseNum(r[4]) || parseNum(r[3]) });
+        }
+        if (toAdd.length) { await api('work_types', 'POST', toAdd); cntPrice += toAdd.length; }
+      } else if (low.includes('склад') || low.includes('матер') || low.includes('расход')) {
+        const toAdd = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i]; if (!r || !r.length) continue;
+          const name = String(r[0] || '').trim();
+          if (!name || name.toLowerCase().includes('итого')) continue;
+          const unit = String(r[1] || 'шт').trim() || 'шт';
+          const qty = parseNum(r[2]), price = parseNum(r[3]);
+          const ex = cons.find(c => c.name.trim().toLowerCase() === name.toLowerCase());
+          if (ex) { await api('consumables?id=eq.' + ex.id, 'PATCH', { qty: Number(ex.qty || 0) + qty, price: price || ex.price }); cntStock++; }
+          else toAdd.push({ name, unit, qty, price });
+        }
+        if (toAdd.length) { await api('consumables', 'POST', toAdd); cntStock += toAdd.length; }
+      } else if (low.includes('сотруд') || low.includes('бригад')) {
+        const toAdd = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i]; if (!r || !r.length) continue;
+          const name = String(r[0] || '').trim();
+          if (!name || emps.some(e => e.name.trim().toLowerCase() === name.toLowerCase())) continue;
+          const job = String(r[1] || 'Монтажник').trim() || 'Монтажник';
+          const sal = parseNum(r[2]);
+          const tRaw = String(r[3] || '').toLowerCase();
+          const sType = tRaw.includes('мес') ? 'month' : (tRaw.includes('смен') || tRaw.includes('дн') ? 'day' : (sal > 15000 ? 'month' : 'day'));
+          toAdd.push({ name, role: job.toLowerCase().includes('прораб') ? 'foreman' : 'worker', job_title: job, pin: '1111', salary_type: sType, base_salary: sal });
+        }
+        if (toAdd.length) { await api('employees', 'POST', toAdd); cntEmps += toAdd.length; }
+      }
+    }
+    inp.value = '';
+    closeModal();
+    await refresh();
+    alert(`✅ Импорт завершён!\nПрайс: +${cntPrice} поз.\nСклад: +${cntStock} поз.\nСотрудники: +${cntEmps} чел.`);
+  } catch (e) { alert('Ошибка чтения Excel: ' + e.message); }
+}
+
 function openFeaturesModal() {
   const f = getFeatures();
   const c = getCompanyProfile();
@@ -571,11 +652,10 @@ function openFeaturesModal() {
     </div>
 
     <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:10px;margin-bottom:10px;">
-      <strong style="font-size:13px;color:#0f172a;display:block;margin-bottom:6px;">📥 Перенос данных из Excel (101group и др.)</strong>
-      <div class="row" style="gap:6px;flex-wrap:wrap;">
-        <label class="btn-sm btn-blue" style="flex:1;margin:0;text-align:center;cursor:pointer;">Прайс-лист<input type="file" accept=".xlsx,.xls,.csv" onchange="importPriceExcel(this)" class="hidden"></label>
-        <label class="btn-sm btn-green" style="flex:1;margin:0;text-align:center;cursor:pointer;">Склад<input type="file" accept=".xlsx,.xls,.csv" onchange="importConsExcel(this)" class="hidden"></label>
-        <label class="btn-sm btn-dark" style="flex:1;margin:0;text-align:center;cursor:pointer;">Сотрудники<input type="file" accept=".xlsx,.xls,.csv" onchange="importEmpsExcel(this)" class="hidden"></label>
+      <strong style="font-size:13px;color:#0f172a;display:block;margin-bottom:6px;">📥 Перенос данных из Excel (единый шаблон)</strong>
+      <div class="row" style="gap:6px;">
+        <button type="button" onclick="downloadUnifiedExcelTemplate()" class="btn-sm btn-amber" style="flex:1;margin:0;">📥 Скачать шаблон</button>
+        <label class="btn-sm btn-green" style="flex:1;margin:0;text-align:center;cursor:pointer;">📤 Загрузить Excel<input type="file" accept=".xlsx,.xls" onchange="importUnifiedExcel(this)" class="hidden"></label>
       </div>
     </div>
 
@@ -584,7 +664,6 @@ function openFeaturesModal() {
         <strong style="font-size:13px;color:#0f172a;">🏢 Шапка компании в PDF (КП и Отчёты)</strong>
         <input type="checkbox" id="cmp-pdf-en" ${c.enabled ? 'checked' : ''} onchange="saveCompanyProfileData()" style="width:18px;height:18px;margin:0;accent-color:#059669;">
       </div>
-
       <input id="cmp-name" value="${String(c.name || '').replace(/"/g, '&quot;')}" oninput="saveCompanyProfileData()" placeholder="Название компании или ИП" style="margin:4px 0;">
       <div class="row" style="gap:6px;margin:4px 0;">
         <input id="cmp-phone" value="${String(c.phone || '').replace(/"/g, '&quot;')}" oninput="saveCompanyProfileData()" placeholder="Телефон" style="margin:0;flex:1;">
@@ -600,15 +679,25 @@ function openFeaturesModal() {
     <button type="button" onclick="saveCompanyProfileData();closeModal()" class="btn-dark">Готово</button>`);
 }
 
-async function editHubPlanModal() {
+function editHubPlanModal() {
   const sysCfg = getSysConfigObj();
   const curPlan = Number(sysCfg.month_plan || localStorage.getItem('portal_month_plan') || 500000);
-  const val = prompt('План чистой прибыли на месяц, ₽:', String(curPlan));
-  if (val === null) return;
-  const num = Math.max(0, Number(val) || 0);
+  openModal(`<h3>🎯 План чистой прибыли</h3>
+    <label style="font-size:12px;color:#64748b;display:block;margin-bottom:4px;">Целевая сумма на один месяц, ₽ (годовой план считается автоматически):</label>
+    <input id="hub-plan-inp" type="number" step="any" value="${curPlan}" placeholder="Напр. 500000" style="font-size:16px;font-weight:700;">
+    <div class="row" style="margin-top:8px;">
+      <button type="button" onclick="saveHubPlanFromModal()" class="btn-green">Сохранить</button>
+      <button type="button" onclick="closeModal()" class="btn-red">Отмена</button>
+    </div>`);
+  setTimeout(() => document.getElementById('hub-plan-inp')?.select(), 50);
+}
+
+async function saveHubPlanFromModal() {
+  const num = Math.max(0, Number(document.getElementById('hub-plan-inp')?.value) || 0);
   try { localStorage.setItem('portal_month_plan', String(num)); } catch (e) {}
   const cfg = getFeatures();
   cfg.month_plan = num;
+  closeModal();
   await saveFeatures(cfg);
 }
 
@@ -757,9 +846,10 @@ if (isDemoMode()) {
     const monthPlan = Number(sysCfg.month_plan || localStorage.getItem('portal_month_plan') || 500000);
     const monthsPassed = now.getMonth() + 1;
     const targetPlan = hubPeriod === 'month' ? monthPlan : monthPlan * monthsPassed;
-        const planLabel = hubPeriod === 'month' ? 'План месяца (прибыль)' : `План за ${monthsPassed} мес. (прибыль)`;
-    const pct = targetPlan > 0 ? Math.min(100, Math.max(0, Math.round((pProfit / targetPlan) * 100))) : 0;
+           const pct = targetPlan > 0 ? Math.max(0, Math.round((pProfit / targetPlan) * 100)) : 0;
+    const barPct = Math.min(100, pct);
     const barColor = pProfit >= targetPlan ? '#10b981' : '#f59e0b';
+    const profitRounded = Math.round(pProfit);
 
     const pendCount = wLogs.filter(w => w.status === 'pending').length;
     const doneObjIds = new Set(objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) === 'done' : x.status === 'done')).map(x => Number(x.id)));
@@ -772,34 +862,34 @@ if (isDemoMode()) {
     const alertHtml = alerts.length ? `<div style="grid-column:1/-1;background:rgba(225,29,72,.18);border:1px solid rgba(251,113,133,.4);padding:8px 10px;border-radius:10px;font-size:12px;color:#ffe4e6;"><div style="font-weight:bold;color:#fda4af;margin-bottom:2px;display:flex;align-items:center;gap:6px;">${svgBox(UI_SVG_PATHS['⚠️'], 14)} <span>Требует внимания</span></div>${alerts.join('')}</div>` : '';
 
     statsEl.innerHTML = `${alertHtml}
-      <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг клиентов ➔</small><strong style="font-size:14px;color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${clientDebt.toLocaleString('ru-RU')} ₽</strong></div>
+      <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг клиентов ➔</small><strong style="font-size:14px;color:${clientDebt > 0 ? '#fbbf24' : '#34d399'};">${Math.round(clientDebt).toLocaleString('ru-RU')} ₽</strong></div>
       ${(() => {
         const recDebt = feat.receipts ? (tLogs || []).filter(l => l.action === 'Подотчётный чек' && !/^\[ВОЗМЕЩЕНО\]/.test(String(l.comment || ''))).reduce((s, l) => s + (Number((String(l.comment || '').match(/SUM:([0-9.]+)/) || [])[1]) || 0), 0) : 0;
-        const subRec = recDebt > 0 ? `<div style="font-size:10px;color:#fbbf24;margin-top:1px;">+ чеки: ${recDebt.toLocaleString('ru-RU')} ₽</div>` : '';
-        return `<div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг по ЗП ➔</small><strong style="font-size:14px;color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${staffDebt.toLocaleString('ru-RU')} ₽</strong>${subRec}</div>`;
+        const subRec = recDebt > 0 ? `<div style="font-size:10px;color:#fbbf24;margin-top:1px;">+ чеки: ${Math.round(recDebt).toLocaleString('ru-RU')} ₽</div>` : '';
+        return `<div class="stat-box" onclick="openModule('salary')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Долг по ЗП ➔</small><strong style="font-size:14px;color:${staffDebt > 0 ? '#fb7185' : '#34d399'};">${Math.round(staffDebt).toLocaleString('ru-RU')} ₽</strong>${subRec}</div>`;
       })()}
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">В работе ➔</small><strong style="font-size:14px;">${activeObjsList.length} об.</strong></div>
-      <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад ➔</small><strong style="font-size:14px;">${stockTotal.toLocaleString('ru-RU')} ₽</strong></div>
+      <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад ➔</small><strong style="font-size:14px;">${Math.round(stockTotal).toLocaleString('ru-RU')} ₽</strong></div>
       <div style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:10px;border-radius:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
-          <span style="font-size:11.5px;color:#cbd5e1;font-weight:700;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">${svgBox(UI_SVG_PATHS['📅'], 13)} ${periodTitle}</span>
-          <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:12px;color:#cbd5e1;font-weight:700;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">${svgBox(UI_SVG_PATHS['🎯'], 14)} Прибыль</span>
+          <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
             <div style="background:rgba(15,23,42,.55);padding:2px;border-radius:8px;display:inline-flex;gap:2px;border:1px solid rgba(255,255,255,.12);">
-              <button type="button" onclick="setHubPeriod('month')" style="margin:0;padding:4px 8px;font-size:10.5px;font-weight:700;border-radius:6px;width:auto;min-height:auto;border:none;background:${hubPeriod === 'month' ? '#059669' : 'transparent'};color:${hubPeriod === 'month' ? '#fff' : '#cbd5e1'};">Месяц</button>
-              <button type="button" onclick="setHubPeriod('year')" style="margin:0;padding:4px 8px;font-size:10.5px;font-weight:700;border-radius:6px;width:auto;min-height:auto;border:none;background:${hubPeriod === 'year' ? '#059669' : 'transparent'};color:${hubPeriod === 'year' ? '#fff' : '#cbd5e1'};">С начала года</button>
+              <button type="button" onclick="setHubPeriod('month')" style="margin:0;padding:4px 8px;font-size:10.5px;font-weight:700;border-radius:6px;width:auto;min-height:auto;border:none;white-space:nowrap;background:${hubPeriod === 'month' ? '#059669' : 'transparent'};color:${hubPeriod === 'month' ? '#fff' : '#cbd5e1'};">Месяц</button>
+              <button type="button" onclick="setHubPeriod('year')" style="margin:0;padding:4px 8px;font-size:10.5px;font-weight:700;border-radius:6px;width:auto;min-height:auto;border:none;white-space:nowrap;background:${hubPeriod === 'year' ? '#059669' : 'transparent'};color:${hubPeriod === 'year' ? '#fff' : '#cbd5e1'};">С начала года</button>
             </div>
-            <button type="button" onclick="editHubPlanModal()" title="Изменить цель" style="margin:0;width:26px;height:26px;min-height:26px;padding:0;border-radius:7px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);color:#fff;display:inline-flex;align-items:center;justify-content:center;">${svgBox(UI_SVG_PATHS['✏️'], 12)}</button>
+            <button type="button" onclick="editHubPlanModal()" title="Изменить цель" style="margin:0;width:26px;height:26px;min-height:26px;padding:0;border-radius:7px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${svgBox(UI_SVG_PATHS['✏️'], 12)}</button>
           </div>
         </div>
-        <div style="font-size:11.5px;color:#cbd5e1;margin-bottom:3px;">${planLabel}:</div>
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;gap:8px;">
-          <div style="font-size:13.5px;color:#e2e8f0;white-space:nowrap;"><strong style="color:${pProfit >= 0 ? '#34d399' : '#fb7185'};font-size:15px;">${pProfit.toLocaleString('ru-RU')} ₽</strong> <span style="opacity:.75;">/ ${targetPlan.toLocaleString('ru-RU')} ₽</span></div>
-          <strong style="font-size:13.5px;color:${pProfit >= targetPlan ? '#34d399' : '#fbbf24'};white-space:nowrap;">${pct}%</strong>
+          <div style="font-size:13.5px;color:#e2e8f0;white-space:nowrap;"><strong style="color:${profitRounded >= 0 ? '#34d399' : '#fb7185'};font-size:15px;">${profitRounded.toLocaleString('ru-RU')} ₽</strong> <span style="opacity:.75;">/ ${Math.round(targetPlan).toLocaleString('ru-RU')} ₽</span></div>
+          <strong style="font-size:14px;color:${profitRounded >= targetPlan ? '#34d399' : '#fbbf24'};white-space:nowrap;">${pct}%</strong>
         </div>
         <div style="height:9px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden;">
-          <div style="height:100%;width:${pct}%;background:${barColor};border-radius:999px;transition:width .3s;"></div>
+          <div style="height:100%;width:${barPct}%;background:${barColor};border-radius:999px;transition:width .3s;"></div>
         </div>
       </div>`;
+
   } else if (isForeman) {
     statsEl.classList.remove('hidden');
     const pend = wLogs.filter(w => w.status === 'pending').length;
@@ -950,8 +1040,8 @@ function openModule(mod) {
   document.getElementById('hub-screen').classList.add('hidden');
   document.querySelectorAll('[id^="mod-"], nav').forEach(el => el.classList.add('hidden'));
   document.getElementById('mod-' + mod).classList.remove('hidden');
-  if (mod === 'tools') { document.getElementById('t-hdr').innerHTML = makeHdr('🧰 Инструмент и расходники'); document.getElementById('nav-tools').classList.remove('hidden'); if (typeof showToolTab === 'function') showToolTab('tools'); }
-  else if (mod === 'projects') { document.getElementById('p-hdr').innerHTML = makeHdr('🏗️ Объекты, этапы и смета'); if (typeof backToObjList === 'function') backToObjList(); }
+   if (mod === 'tools') { document.getElementById('t-hdr').innerHTML = makeHdr('🧰 Склад'); document.getElementById('nav-tools').classList.remove('hidden'); if (typeof showToolTab === 'function') showToolTab('tools'); }
+  else if (mod === 'projects') { document.getElementById('p-hdr').innerHTML = makeHdr('🏗️ Объекты'); if (typeof backToObjList === 'function') backToObjList(); }
   else if (mod === 'salary') { document.getElementById('s-hdr').innerHTML = makeHdr('💰 Зарплата и работы'); if (typeof showSalTab === 'function') showSalTab('journal'); else if (typeof renderSalaryMod === 'function') renderSalaryMod(); }
   else if (mod === 'overhead') { document.getElementById('oh-hdr').innerHTML = makeHdr('🧾 Накладные расходы'); if (typeof renderOverheads === 'function') renderOverheads(); }
   else if (mod === 'reports') { document.getElementById('r-hdr').innerHTML = makeHdr('📊 Отчёты'); if (typeof initReports === 'function') initReports(); }
@@ -1071,6 +1161,39 @@ function closeModal() {
   document.getElementById('modal-body').innerHTML = '';
   document.querySelectorAll('[id^="fab-"]').forEach(b => b.style.visibility = '');
 }
+function showUiDialog({ title = '', message = '', inputVal = null, okText = 'OK', okClass = 'btn-green', cancelText = '' }) {
+  return new Promise(resolve => {
+    let ov = document.getElementById('ui-dialog-ov');
+    if (ov) ov.remove();
+    ov = document.createElement('div');
+    ov.id = 'ui-dialog-ov';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(3px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    const hasInp = inputVal !== null;
+    ov.innerHTML = `<div class="card" style="width:100%;max-width:360px;margin:0;padding:18px 16px;border-radius:18px;box-shadow:0 16px 40px rgba(15,23,42,.25);">
+      ${title ? `<h3 style="margin:0 0 8px;font-size:16px;color:#0f172a;">${title}</h3>` : ''}
+      <div style="font-size:13.5px;color:#334155;line-height:1.45;white-space:pre-line;margin-bottom:${hasInp ? '10px' : '14px'};">${String(message || '')}</div>
+      ${hasInp ? `<input id="ui-dlg-inp" value="${String(inputVal).replace(/"/g, '&quot;')}" style="margin:0 0 12px;font-size:14px;">` : ''}
+      <div class="row" style="gap:8px;margin:0;">
+        <button type="button" id="ui-dlg-ok" class="${okClass}" style="flex:1.2;margin:0;height:40px;">${okText}</button>
+        ${cancelText ? `<button type="button" id="ui-dlg-cancel" class="btn-dark" style="flex:1;margin:0;height:40px;">${cancelText}</button>` : ''}
+      </div>
+    </div>`;
+    document.body.appendChild(ov);
+    const done = val => { ov.remove(); resolve(val); };
+    ov.querySelector('#ui-dlg-ok').onclick = () => done(hasInp ? (ov.querySelector('#ui-dlg-inp')?.value ?? '') : true);
+    if (cancelText) ov.querySelector('#ui-dlg-cancel').onclick = () => done(hasInp ? null : false);
+    if (hasInp) setTimeout(() => ov.querySelector('#ui-dlg-inp')?.select(), 40);
+  });
+}
+
+window.alert = msg => {
+  showUiDialog({ title: 'ℹ️ Уведомление', message: msg, okText: 'Понятно', okClass: 'btn-green' });
+};
+window.uiConfirm = (msg, okText = 'Подтвердить', okClass = 'btn-red') =>
+  showUiDialog({ title: 'Подтверждение', message: msg, okText, okClass, cancelText: 'Отмена' });
+window.uiPrompt = (msg, defVal = '') =>
+  showUiDialog({ title: 'Ввод данных', message: msg, inputVal: defVal, okText: 'Сохранить', okClass: 'btn-green', cancelText: 'Отмена' });
+
 function showRefTab(t) {
   ['emps', 'price'].forEach(x => {
     document.getElementById('ref-sec-' + x)?.classList.toggle('hidden', x !== t);

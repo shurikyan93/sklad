@@ -164,6 +164,8 @@
   <script src="jsQR.js"></script>
   <script src="xlsx.js"></script>
   <script src="html2pdf.js"></script>
+  <script src="jspdf.umd.min.js"></script>
+  <script src="jspdf.plugin.autotable.min.js"></script>
 </head>
 <body>
 <div id="app" class="box">
@@ -215,9 +217,13 @@
         <span style="color:#059669;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M8 10h.01M16 10h.01M8 14h.01M16 14h.01"/></svg></span>
         <strong>Объекты</strong>
       </button>
+            <button id="hub-journal-btn" onclick="openModule('journal')" class="hub-btn btn-green">
+        <span style="color:#059669;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+        <strong id="hub-journal-lbl">Табель и наряды</strong>
+      </button>
       <button id="hub-salary-btn" onclick="openModule('salary')" class="hub-btn btn-amber">
         <span style="color:#d97706;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
-        <strong>Работы и зарплаты</strong>
+        <strong>Зарплаты</strong>
       </button>
       <button id="hub-overhead-btn" onclick="openModule('overhead')" class="hub-btn btn-purple">
         <span style="color:#7c3aed;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg></span>
@@ -227,9 +233,13 @@
         <span style="color:#e11d48;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
         <strong>Отчёты</strong>
       </button>
-      <button id="hub-ref-btn" onclick="openModule('references')" class="hub-btn btn-dark">
-        <span style="color:#334155;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
-        <strong>Справочники</strong>
+            <button id="hub-emps-btn" onclick="openModule('emps')" class="hub-btn btn-dark">
+        <span style="color:#334155;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+        <strong>Сотрудники</strong>
+      </button>
+      <button id="hub-price-btn" onclick="openModule('price')" class="hub-btn btn-green">
+        <span style="color:#059669;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>
+        <strong>Прайс-лист</strong>
       </button>
     </div>
   </div>
@@ -444,22 +454,23 @@
     <div id="rep-summary" class="card"></div>
   </div>
 
-  <!-- МОДУЛЬ 6: СПРАВОЧНИКИ -->
-  <div id="mod-references" class="hidden">
-    <div id="ref-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
-
-    <div id="ref-sec-emps" class="card">
-      <h3 style="margin:0 0 10px;">👷 Сотрудники и оклады</h3>
-      <button type="button" onclick="openAddEmpModal()" class="btn-green" style="width:100%;margin:0 0 8px;">+ Добавить сотрудника</button>
+    <!-- МОДУЛЬ 6А: СОТРУДНИКИ -->
+  <div id="mod-emps" class="hidden">
+    <div id="emps-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
+    <div class="card">
+      <button type="button" onclick="openAddEmpModal()" class="btn-green" style="width:100%;margin:0 0 10px;">+ Добавить сотрудника</button>
       <div id="ref-emp-list"></div>
     </div>
+  </div>
 
-    <div id="ref-sec-price" class="card hidden">
-      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h3 style="margin:0;">📑 Прайс-лист</h3>
-        <button type="button" onclick="openPriceSettingsModal()" class="btn-sm btn-dark btn-icon" style="margin:0;" title="Настройки и Excel">⚙️</button>
+  <!-- МОДУЛЬ 6Б: ПРАЙС-ЛИСТ -->
+  <div id="mod-price" class="hidden">
+    <div id="price-hdr" class="card" style="background:#1e293b;color:#fff;"></div>
+    <div class="card">
+      <div class="row" style="gap:6px;margin-bottom:8px;">
+        <button type="button" onclick="openAddWorkTypeModal()" class="btn-green" style="flex:1;margin:0;">+ Добавить позицию</button>
+        <button type="button" onclick="openPriceSettingsModal()" class="btn-sm btn-dark btn-icon" style="width:42px;height:42px;margin:0;" title="Настройки и Excel">⚙️</button>
       </div>
-      <button type="button" onclick="openAddWorkTypeModal()" class="btn-green" style="width:100%;margin:0 0 8px;">+ Добавить позицию</button>
       <button type="button" onclick="openClientPricePdfModal()" class="btn-sm btn-blue" style="width:100%;margin:0 0 10px;padding:9px;display:inline-flex;align-items:center;justify-content:center;gap:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>Прайс для заказчика (PDF с выбором разделов)</span></button>
       <input id="ref-wt-search" placeholder="Поиск по прайсу..." oninput="renderRefPriceList()" style="margin-bottom:6px;">
       <div id="ref-wt-list"></div>
@@ -473,12 +484,6 @@
   <button id="nt-cons" onclick="showToolTab('cons')" class="nb-blue"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>Склад</button>
   <button id="nt-logs" onclick="showToolTab('logs')" class="nb-purple"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>Журнал</button>
   <button id="nt-scan" onclick="showToolTab('scan')" class="nb-amber"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M20 14v3h-3"/><path d="M14 20h7"/></svg></span>QR-сканер</button>
-</nav>
-
-<!-- НИЖНЯЯ ПАНЕЛЬ СПРАВОЧНИКОВ -->
-<nav id="nav-references" class="hidden">
-  <button id="nr-emps" onclick="showRefTab('emps')" class="nb-blue active"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Сотрудники</button>
-  <button id="nr-price" onclick="showRefTab('price')" class="nb-green"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>Прайс-лист</button>
 </nav>
 
 <!-- НИЖНЯЯ ПАНЕЛЬ ЗАРПЛАТЫ -->

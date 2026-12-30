@@ -306,39 +306,147 @@ function exportObjActPDF(oid) {
     </div>`);
 }
 
+async function sendJsPdfDoc(doc, cleanName, title, text, shareMode) {
+  if (shareMode && navigator.share && navigator.canShare) {
+    try {
+      const pdfBlob = doc.output('blob');
+      const pdfFile = new File([pdfBlob], cleanName, { type: 'application/pdf' });
+      if (navigator.canShare({ files: [pdfFile] })) {
+        await navigator.share({ files: [pdfFile], title, text });
+        return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  doc.save(cleanName);
+}
+
+function drawJsPdfCompanyHeader(doc) {
+  const cmp = typeof getCompanyProfile === 'function' ? getCompanyProfile() : {};
+  let curY = 14;
+  if (cmp.enabled && (cmp.name || cmp.phone || cmp.address || cmp.logo)) {
+    if (cmp.logo) {
+      try { doc.addImage(cmp.logo, 'PNG', 14, curY - 2, 26, 12, undefined, 'FAST'); } catch (e) {}
+    }
+    const textX = cmp.logo ? 196 : 14;
+    const align = cmp.logo ? 'right' : 'left';
+    doc.setFont('Roboto', 'bold'); doc.setFontSize(11); doc.setTextColor(15, 23, 42);
+    if (cmp.name) { doc.text(cmp.name, textX, curY + 2, { align }); curY += 5; }
+    doc.setFont('Roboto', 'normal'); doc.setFontSize(8.5); doc.setTextColor(71, 85, 105);
+    const subLine = [cmp.phone ? `Тел.: ${cmp.phone}` : '', cmp.address || ''].filter(Boolean).join(' · ');
+    if (subLine) { doc.text(subLine, textX, curY + 2, { align }); curY += 5; }
+    curY = Math.max(curY + 2, cmp.logo ? 28 : curY + 2);
+    doc.setDrawColor(15, 23, 42); doc.setLineWidth(0.5);
+    doc.line(14, curY, 196, curY);
+    curY += 7;
+  }
+  return curY;
+}
+
+function addJsPdfPageNumbers(doc) {
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    doc.setFont('Roboto', 'normal'); doc.setFontSize(8); doc.setTextColor(148, 163, 184);
+    doc.text(`Стр. ${p} из ${totalPages}`, 196, 290, { align: 'right' });
+  }
+}
+
 async function runSelectedStagesReportPDF(oid, shareMode = false) {
-  if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');
+  const JsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+  if (!JsPDFCtor || typeof JsPDFCtor.API?.autoTable !== 'function') return alert('Модуль таблиц PDF ещё загружается');
   const o = objs.find(x => Number(x.id) === Number(oid));
   if (!o) return;
   const selIds = Array.from(document.querySelectorAll('.rep-st-chk:checked')).map(c => Number(c.value));
   if (!selIds.length) return alert('Выберите хотя бы один этап');
 
-  const selStages = stages.filter(s => selIds.includes(Number(s.id)));
+  closeModal();
+  const doc = new JsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  try { await ensureRuPdfFont(doc); } catch (e) { return alert('Ошибка загрузки шрифта PDF: ' + e.message); }
+
   const cleanTag = str => String(str || '').replace(/\s*\[(cash|no_vat|vat)\]/gi, '').trim();
   const objName = cleanTag(o.name);
   const objAddr = typeof cleanObjAddress === 'function' ? cleanObjAddress(o.address) : cleanTag(o.address);
-  const companyHdr = typeof buildPdfCompanyHeader === 'function' ? buildPdfCompanyHeader() : '';
-  const tableHead = '<tr style="background:#e2e8f0;"><th style="border:1px solid #94a3b8;padding:5px;width:30px;">№</th><th style="border:1px solid #94a3b8;padding:5px;text-align:left;">Наименование</th><th style="border:1px solid #94a3b8;padding:5px;width:55px;">Кол-во</th><th style="border:1px solid #94a3b8;padding:5px;width:45px;">Ед.</th><th style="border:1px solid #94a3b8;padding:5px;width:75px;">Цена, ₽</th><th style="border:1px solid #94a3b8;padding:5px;width:85px;">Сумма, ₽</th></tr>';
-  const makeRows = list => list.map((it, idx) => {
-    const sum = Number(it.qty || 0) * Number(it.client_price || 0);
-    return `<tr><td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${idx + 1}</td><td style="border:1px solid #94a3b8;padding:5px;">${it.name}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;">${Number(it.qty)}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${it.unit || 'шт'}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;">${Number(it.client_price || 0).toLocaleString('ru-RU')}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;"><strong>${sum.toLocaleString('ru-RU')}</strong></td></tr>`;
-  }).join('');
+  let curY = drawJsPdfCompanyHeader(doc);
 
+  doc.setFont('Roboto', 'bold'); doc.setFontSize(14); doc.setTextColor(15, 23, 42);
+  doc.text('ОТЧЁТ О ВЫПОЛНЕННЫХ РАБОТАХ', 14, curY);
+  curY += 5.5;
+  doc.setFont('Roboto', 'normal'); doc.setFontSize(9); doc.setTextColor(51, 65, 85);
+  doc.text(`Объект: ${objName}${objAddr ? ' (' + objAddr + ')' : ''} · Дата: ${new Date().toLocaleDateString('ru-RU')}`, 14, curY);
+  curY += 7;
+
+  const selStages = stages.filter(s => selIds.includes(Number(s.id)));
   let grandTotal = 0;
-  const stagesBlocksHtml = selStages.map(s => {
+
+  const renderSubTable = (title, list, subTotal) => {
+    if (curY > 258) { doc.addPage(); curY = 14; }
+    doc.setFont('Roboto', 'bold'); doc.setFontSize(9.5); doc.setTextColor(30, 41, 59);
+    doc.text(title, 14, curY + 4);
+    curY += 5.5;
+
+    const bodyRows = list.map((it, idx) => {
+      const qty = Number(it.qty || 0);
+      const pr = Number(it.client_price || 0);
+      const sum = qty * pr;
+      return [
+        String(idx + 1),
+        it.name,
+        String(qty),
+        String(it.unit || 'шт').replace(/\.$/, ''),
+        pr.toLocaleString('ru-RU'),
+        sum.toLocaleString('ru-RU')
+      ];
+    });
+        bodyRows.push([{ content: `Итого по разделу: ${subTotal.toLocaleString('ru-RU')} руб.`, colSpan: 6, styles: { halign: 'right', fontStyle: 'bold', fillColor: 248 } }]);
+
+    doc.autoTable({
+      startY: curY,
+      margin: { left: 14, right: 14, top: 14, bottom: 14 },
+      head: [['№', 'Наименование', 'Кол-во', 'Ед.', 'Цена, руб.', 'Сумма, руб.']],
+      body: bodyRows,
+      theme: 'grid',
+      styles: { font: 'Roboto', fontSize: 8.5, cellPadding: 2.1, lineColor: 203, lineWidth: 0.2, textColor: 15, valign: 'middle' },
+      headStyles: { fillColor: 226, textColor: 15, fontStyle: 'bold' },
+      columnStyles: {
+        0: { cellWidth: 10, halign: 'center' },
+        1: { cellWidth: 'auto' },
+        2: { cellWidth: 16, halign: 'right' },
+        3: { cellWidth: 14, halign: 'center' },
+        4: { cellWidth: 22, halign: 'right' },
+        5: { cellWidth: 25, halign: 'right', fontStyle: 'bold' }
+      },
+      didParseCell(data) {
+        if (data.section === 'head') {
+          if (data.column.index === 0 || data.column.index === 3) data.cell.styles.halign = 'center';
+          if (data.column.index === 2 || data.column.index === 4 || data.column.index === 5) data.cell.styles.halign = 'right';
+        }
+      }
+    });
+    curY = doc.lastAutoTable.finalY + 4;
+  };
+
+  for (const s of selStages) {
     const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === 'fact');
     const works = items.filter(i => i.item_kind === 'work'), mats = items.filter(i => i.item_kind === 'mat');
     const wSum = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
     const mSum = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
     const stSum = wSum + mSum;
     grandTotal += stSum;
-    const wBlock = works.length ? `<div style="font-size:11.5px;font-weight:bold;padding:5px 8px;background:#f8fafc;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;">1. Выполненные работы</div><table style="width:100%;border-collapse:collapse;font-size:11px;">${tableHead}${makeRows(works)}</table><div style="text-align:right;font-size:11.5px;padding:4px 8px;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;border-bottom:1px solid #94a3b8;background:#f8fafc;">Итого работы: <strong>${wSum.toLocaleString('ru-RU')} ₽</strong></div>` : '';
-    const mBlock = mats.length ? `<div style="font-size:11.5px;font-weight:bold;padding:5px 8px;background:#f8fafc;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;">${works.length ? '2. ' : '1. '}Материалы и комплектующие</div><table style="width:100%;border-collapse:collapse;font-size:11px;">${tableHead}${makeRows(mats)}</table><div style="text-align:right;font-size:11.5px;padding:4px 8px;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;border-bottom:1px solid #94a3b8;background:#f8fafc;">Итого материалы: <strong>${mSum.toLocaleString('ru-RU')} ₽</strong></div>` : '';
-    return `<div style="margin-bottom:12px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;background:#e2e8f0;padding:6px 8px;border:1px solid #94a3b8;border-left:4px solid #0f172a;font-size:12.5px;"><strong>Этап: ${s.name}</strong><span>Итого по этапу: <strong>${stSum.toLocaleString('ru-RU')} ₽</strong></span></div>
-      ${(wBlock || mBlock) ? (wBlock + mBlock) : '<div style="border:1px solid #94a3b8;border-top:none;padding:6px;text-align:center;font-size:11px;color:#64748b;">Позиций нет</div>'}
-    </div>`;
-  }).join('');
+
+    if (curY > 252) { doc.addPage(); curY = 14; }
+    doc.setFillColor(241, 245, 249);
+    doc.rect(14, curY, 182, 8, 'F');
+    doc.setFillColor(15, 23, 42);
+    doc.rect(14, curY, 1.5, 8, 'F');
+    doc.setFont('Roboto', 'bold'); doc.setFontSize(10); doc.setTextColor(15, 23, 42);
+    doc.text(`Этап: ${s.name}`, 18, curY + 5.4);
+    doc.text(`Итого по этапу: ${stSum.toLocaleString('ru-RU')} руб.`, 193, curY + 5.4, { align: 'right' });
+    curY += 9;
+
+    if (works.length) renderSubTable('1. Выполненные работы', works, wSum);
+    if (mats.length) renderSubTable(`${works.length ? '2. ' : '1. '}Материалы и комплектующие`, mats, mSum);
+    curY += 2;
+  }
 
   const selSet = new Set(selIds);
   const allObjStagesCount = stages.filter(s => Number(s.object_id) === Number(oid)).length;
@@ -346,18 +454,27 @@ async function runSelectedStagesReportPDF(oid, shareMode = false) {
   const totalPaid = pays.reduce((a, b) => a + Number(b.amount || 0), 0);
   const diff = grandTotal - totalPaid;
 
-  const summaryHtml = `<div style="margin-top:12px;padding:10px 12px;background:#f8fafc;border:1px solid #94a3b8;font-size:13.5px;line-height:1.6;page-break-inside:avoid;break-inside:avoid;">
-    <div style="display:flex;justify-content:space-between;"><span>Итого по объекту:</span><strong>${grandTotal.toLocaleString('ru-RU')} ₽</strong></div>
-    <div style="display:flex;justify-content:space-between;"><span>Оплачено заказчиком:</span><strong style="color:#059669;">${totalPaid.toLocaleString('ru-RU')} ₽</strong></div>
-    <div style="display:flex;justify-content:space-between;margin-top:5px;padding-top:5px;border-top:1px solid #cbd5e1;font-size:14.5px;color:${diff > 0 ? '#b91c1c' : '#059669'};"><strong>${diff > 0 ? 'Остаток к оплате:' : 'Баланс расчётов:'}</strong><strong>${diff > 0 ? diff.toLocaleString('ru-RU') + ' ₽' : 'Оплачено полностью'}</strong></div>
-  </div>`;
+  if (curY > 256) { doc.addPage(); curY = 14; }
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(148, 163, 184);
+  doc.rect(14, curY, 182, 23, 'FD');
+  doc.setFont('Roboto', 'normal'); doc.setFontSize(9.5); doc.setTextColor(15, 23, 42);
+  doc.text('Итого по объекту:', 18, curY + 6);
+  doc.setFont('Roboto', 'bold');
+  doc.text(`${grandTotal.toLocaleString('ru-RU')} руб.`, 192, curY + 6, { align: 'right' });
 
-  const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">${companyHdr}<h2 style="margin:0 0 6px;font-size:17px;">ОТЧЁТ О ВЫПОЛНЕННЫХ РАБОТАХ</h2><p style="font-size:12px;color:#334155;margin:0 0 12px;">Объект: <strong>${objName}</strong>${objAddr ? ` (${objAddr})` : ''} · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>${stagesBlocksHtml}${summaryHtml}</div>`;
+  doc.setFont('Roboto', 'normal');
+  doc.text('Оплачено заказчиком:', 18, curY + 12.5);
+  doc.setFont('Roboto', 'bold'); doc.setTextColor(5, 150, 105);
+  doc.text(`${totalPaid.toLocaleString('ru-RU')} руб.`, 192, curY + 12.5, { align: 'right' });
 
-  closeModal();
+  doc.setTextColor(diff > 0 ? 185 : 5, diff > 0 ? 28 : 150, diff > 0 ? 28 : 105);
+  doc.text(diff > 0 ? 'Остаток к оплате:' : 'Баланс расчётов:', 18, curY + 19);
+  doc.text(diff > 0 ? `${diff.toLocaleString('ru-RU')} руб.` : 'Оплачено полностью', 192, curY + 19, { align: 'right' });
+
+  addJsPdfPageNumbers(doc);
   const cleanName = `Отчет_${objName}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
-  const worker = html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } });
-  await sendOrSavePdfWorker(worker, cleanName, `Отчёт — ${objName}`, `Отчёт о выполненных работах: ${objName}`, shareMode);
+  await sendJsPdfDoc(doc, cleanName, `Отчёт — ${objName}`, `Отчёт о выполненных работах: ${objName}`, shareMode);
 }
 
 async function delObjDoc(id) {
@@ -722,33 +839,81 @@ function openStage(sid) {
 function setEstTab(t) { if (user.role === 'worker') t = 'fact'; curEstType = t; renderStageDetail(); }
 
 async function exportStagePDF(type, shareMode = false) {
-  if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');
+  const JsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+  if (!JsPDFCtor || typeof JsPDFCtor.API?.autoTable !== 'function') return alert('Модуль таблиц PDF ещё загружается');
   const s = stages.find(x => Number(x.id) === Number(curStageId)), o = objs.find(x => Number(x.id) === Number(curObjId));
   if (!s || !o) return;
+  const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === type);
+  if (!items.length) return alert('В смете пока нет позиций');
+
+  const doc = new JsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  try { await ensureRuPdfFont(doc); } catch (e) { return alert('Ошибка загрузки шрифта PDF: ' + e.message); }
+
   const cleanTag = str => String(str || '').replace(/\s*\[(cash|no_vat|vat)\]/gi, '').trim();
   const objName = cleanTag(o.name);
   const objAddr = typeof cleanObjAddress === 'function' ? cleanObjAddress(o.address) : cleanTag(o.address);
-  const items = stageItems.filter(i => Number(i.stage_id) === Number(s.id) && i.estimate_type === type);
+  let curY = drawJsPdfCompanyHeader(doc);
+
+  const isPrelim = type === 'prelim';
+  const title = isPrelim ? 'КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ (ПРЕДВАРИТЕЛЬНАЯ СМЕТА)' : 'АКТ / ОТЧЁТ ПО ЭТАПУ';
+  doc.setFont('Roboto', 'bold'); doc.setFontSize(13); doc.setTextColor(15, 23, 42);
+  doc.text(title, 14, curY);
+  curY += 5.5;
+  doc.setFont('Roboto', 'normal'); doc.setFontSize(9); doc.setTextColor(51, 65, 85);
+  doc.text(`Объект: ${objName}${objAddr ? ' (' + objAddr + ')' : ''} · Этап: ${s.name} · Дата: ${new Date().toLocaleDateString('ru-RU')}`, 14, curY);
+  curY += 7;
+
   const works = items.filter(i => i.item_kind === 'work'), mats = items.filter(i => i.item_kind === 'mat');
-  const title = type === 'fact' ? 'ОТЧЁТ О ВЫПОЛНЕННЫХ РАБОТАХ' : 'КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ (ПРЕДВАРИТЕЛЬНАЯ СМЕТА)';
-  const prefix = type === 'fact' ? 'Отчет' : 'КП';
-  const companyHdr = typeof buildPdfCompanyHeader === 'function' ? buildPdfCompanyHeader() : '';
-  const tableHead = '<tr style="background:#e2e8f0;"><th style="border:1px solid #94a3b8;padding:5px;width:30px;">№</th><th style="border:1px solid #94a3b8;padding:5px;text-align:left;">Наименование</th><th style="border:1px solid #94a3b8;padding:5px;width:55px;">Кол-во</th><th style="border:1px solid #94a3b8;padding:5px;width:45px;">Ед.</th><th style="border:1px solid #94a3b8;padding:5px;width:75px;">Цена, ₽</th><th style="border:1px solid #94a3b8;padding:5px;width:85px;">Сумма, ₽</th></tr>';
-  const makeRows = list => list.map((it, idx) => {
-    const sum = Number(it.qty || 0) * Number(it.client_price || 0);
-    return `<tr><td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${idx + 1}</td><td style="border:1px solid #94a3b8;padding:5px;">${it.name}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;">${Number(it.qty)}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:center;">${it.unit || 'шт'}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;">${Number(it.client_price || 0).toLocaleString('ru-RU')}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;"><strong>${sum.toLocaleString('ru-RU')}</strong></td></tr>`;
-  }).join('');
   const wSum = works.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
   const mSum = mats.reduce((a, b) => a + Number(b.qty || 0) * Number(b.client_price || 0), 0);
-  const totalsSummaryHtml = `<div style="margin-top:12px;padding:10px 12px;background:#f8fafc;border:1px solid #94a3b8;font-size:13px;line-height:1.6;page-break-inside:avoid;break-inside:avoid;">
-    <div style="display:flex;justify-content:space-between;"><span>Итого по работам:</span><strong>${wSum.toLocaleString('ru-RU')} ₽</strong></div>
-    <div style="display:flex;justify-content:space-between;"><span>Итого по материалам:</span><strong>${mSum.toLocaleString('ru-RU')} ₽</strong></div>
-    <div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid #cbd5e1;font-size:15px;"><strong>ОБЩИЙ ИТОГ:</strong><strong>${(wSum + mSum).toLocaleString('ru-RU')} ₽</strong></div>
-  </div>`;
-  const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:4mm;box-sizing:border-box;">${companyHdr}<h2 style="margin:0 0 6px;font-size:17px;">${title}</h2><p style="font-size:12px;color:#334155;margin:0 0 12px;">Объект: <strong>${objName}</strong>${objAddr ? ` (${objAddr})` : ''} · Этап: <strong>${s.name}</strong> · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>${works.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">1. Работы</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(works)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по работам: <strong>${wSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}${mats.length ? `<h4 style="margin:8px 0 4px;font-size:13px;">2. Материалы и комплектующие</h4><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px;">${tableHead}${makeRows(mats)}</table><p style="text-align:right;font-size:12px;margin:0 0 10px;">Итого по материалам: <strong>${mSum.toLocaleString('ru-RU')} ₽</strong></p>` : ''}${totalsSummaryHtml}</div>`;
+  const total = wSum + mSum;
+
+  const renderSection = (secTitle, list, secTotal) => {
+    if (curY > 258) { doc.addPage(); curY = 14; }
+    doc.setFont('Roboto', 'bold'); doc.setFontSize(9.5); doc.setTextColor(30, 41, 59);
+    doc.text(secTitle, 14, curY + 4);
+    curY += 5.5;
+    const bodyRows = list.map((it, idx) => {
+      const qty = Number(it.qty || 0), pr = Number(it.client_price || 0);
+      return [String(idx + 1), it.name, String(qty), String(it.unit || 'шт').replace(/\.$/, ''), pr.toLocaleString('ru-RU'), (qty * pr).toLocaleString('ru-RU')];
+    });
+    bodyRows.push([{ content: `Итого: ${secTotal.toLocaleString('ru-RU')} руб.`, colSpan: 6, styles: { halign: 'right', fontStyle: 'bold', fillColor: 248 } }]);
+
+    doc.autoTable({
+      startY: curY,
+      margin: { left: 14, right: 14, top: 14, bottom: 14 },
+      head: [['№', 'Наименование', 'Кол-во', 'Ед.', 'Цена, руб.', 'Сумма, руб.']],
+      body: bodyRows,
+      theme: 'grid',
+      styles: { font: 'Roboto', fontSize: 8.5, cellPadding: 2.1, lineColor: 203, lineWidth: 0.2, textColor: 15, valign: 'middle' },
+      headStyles: { fillColor: 226, textColor: 15, fontStyle: 'bold' },
+      columnStyles: {
+        0: { cellWidth: 10, halign: 'center' },
+        1: { cellWidth: 'auto' },
+        2: { cellWidth: 16, halign: 'right' },
+        3: { cellWidth: 14, halign: 'center' },
+        4: { cellWidth: 22, halign: 'right' },
+        5: { cellWidth: 25, halign: 'right', fontStyle: 'bold' }
+      }
+    });
+    curY = doc.lastAutoTable.finalY + 5;
+  };
+
+  if (works.length) renderSection('1. Работы', works, wSum);
+  if (mats.length) renderSection(`${works.length ? '2. ' : '1. '}Материалы и комплектующие`, mats, mSum);
+
+  if (curY > 268) { doc.addPage(); curY = 14; }
+  doc.setFillColor(241, 245, 249);
+  doc.setDrawColor(148, 163, 184);
+  doc.rect(14, curY, 182, 10, 'FD');
+  doc.setFont('Roboto', 'bold'); doc.setFontSize(11); doc.setTextColor(15, 23, 42);
+  doc.text('ИТОГО ПО СМЕТЕ:', 18, curY + 6.7);
+  doc.text(`${total.toLocaleString('ru-RU')} руб.`, 192, curY + 6.7, { align: 'right' });
+
+  addJsPdfPageNumbers(doc);
+  const prefix = isPrelim ? 'КП' : 'Отчет';
   const cleanName = `${prefix}_${objName}_${s.name}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
-      const worker = html2pdf().from(pdfHtml).set({ margin: 8, filename: cleanName, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } });
-  await sendOrSavePdfWorker(worker, cleanName, `${prefix} — ${objName}`, `${title}: ${objName}`, shareMode);
+  await sendJsPdfDoc(doc, cleanName, `${prefix} — ${objName}`, `${title}: ${objName} (${s.name})`, shareMode);
 }
 
 function exportObjectActPDF(oid) {
@@ -2091,8 +2256,13 @@ function renderSjCal() {
 
 function showSalTab(t) {
   curSalTab = t;
-  document.getElementById('nav-salary')?.classList.remove('hidden');
+  const isWorker = user && user.role === 'worker';
+  const navSal = document.getElementById('nav-salary');
   const hasRec = typeof getFeatures === 'function' ? !!getFeatures().receipts : false;
+  if (navSal) {
+    navSal.classList.toggle('hidden', !isWorker && (activeMod === 'journal' || !hasRec));
+  }
+  document.getElementById('ns-journal')?.classList.toggle('hidden', !isWorker);
   document.getElementById('ns-receipts')?.classList.toggle('hidden', !hasRec);
   ['pays', 'journal', 'receipts'].forEach(x => {
     document.getElementById('s-sec-' + x)?.classList.toggle('hidden', x !== t);
@@ -4415,8 +4585,27 @@ function openClientPricePdfModal() {
   `);
 }
 
+let _ruPdfFontB64 = null;
+async function ensureRuPdfFont(doc) {
+  if (!_ruPdfFontB64) {
+    const res = await fetch('./Roboto-Regular.ttf');
+    const buf = await res.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    _ruPdfFontB64 = btoa(bin);
+  }
+  doc.addFileToVFS('Roboto.ttf', _ruPdfFontB64);
+  doc.addFont('Roboto.ttf', 'Roboto', 'normal');
+  doc.addFont('Roboto.ttf', 'Roboto', 'bold');
+  doc.setFont('Roboto', 'normal');
+}
+
 async function exportClientPricePDF(shareMode = false) {
-  if (typeof html2pdf === 'undefined') return alert('Библиотека PDF не загружена');
+  const JsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+  if (!JsPDFCtor || typeof JsPDFCtor.API?.autoTable !== 'function') {
+    return alert('Модуль таблиц PDF ещё загружается, обновите страницу и попробуйте снова');
+  }
   const selectedCats = new Set(Array.from(document.querySelectorAll('.pdf-price-cat-chk:checked')).map(c => c.value));
   if (!selectedCats.size) return alert('Выберите хотя бы один раздел прайс-листа');
 
@@ -4428,100 +4617,118 @@ async function exportClientPricePDF(shareMode = false) {
     .filter(x => selectedCats.has(x.cat));
   if (!parsed.length) return alert('В выбранных разделах нет позиций');
 
-  const companyHdr = typeof buildPdfCompanyHeader === 'function' ? buildPdfCompanyHeader() : '';
-  const catsOrdered = Array.from(selectedCats);
+  closeModal();
+  const doc = new JsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  try { await ensureRuPdfFont(doc); } catch (e) { return alert('Не удалось загрузить шрифт для PDF: ' + e.message); }
+
+  const cmp = typeof getCompanyProfile === 'function' ? getCompanyProfile() : {};
+  let curY = 14;
+
+  if (cmp.enabled && (cmp.name || cmp.phone || cmp.address || cmp.logo)) {
+    if (cmp.logo) {
+      try { doc.addImage(cmp.logo, 'PNG', 14, curY - 2, 26, 12, undefined, 'FAST'); } catch (e) {}
+    }
+    const textX = cmp.logo ? 196 : 14;
+    const align = cmp.logo ? 'right' : 'left';
+    doc.setFont('Roboto', 'bold'); doc.setFontSize(11); doc.setTextColor(15, 23, 42);
+    if (cmp.name) { doc.text(cmp.name, textX, curY + 2, { align }); curY += 5; }
+    doc.setFont('Roboto', 'normal'); doc.setFontSize(8.5); doc.setTextColor(71, 85, 105);
+    const subLine = [cmp.phone ? `Тел.: ${cmp.phone}` : '', cmp.address || ''].filter(Boolean).join(' · ');
+    if (subLine) { doc.text(subLine, textX, curY + 2, { align }); curY += 5; }
+    curY = Math.max(curY + 2, cmp.logo ? 28 : curY + 2);
+    doc.setDrawColor(15, 23, 42); doc.setLineWidth(0.5);
+    doc.line(14, curY, 196, curY);
+    curY += 7;
+  }
+
+  doc.setFont('Roboto', 'bold'); doc.setFontSize(15); doc.setTextColor(15, 23, 42);
+  doc.text(docTitle, 14, curY);
+  curY += 5.5;
+  doc.setFont('Roboto', 'normal'); doc.setFontSize(8.5); doc.setTextColor(100, 116, 139);
+  doc.text(`Актуален на ${new Date().toLocaleDateString('ru-RU')} · Указаны базовые расценки на работы без учёта стоимости материалов`, 14, curY);
+  curY += 6;
 
   let rowNum = 1;
-  const pageLimitMm = 256;
-  let usedMm = companyHdr ? 38 : 18;
-
-  const estRowMm = name => {
-    const lines = Math.max(1, Math.ceil(String(name || '').length / 56));
-    return 6.8 + (lines - 1) * 3.8;
-  };
-
-  const makeDivRow = it => {
-    const pr = Number(it.client_rate ?? it.client_price ?? it.rate_client ?? it.price ?? 0);
-    return `<div style="display:flex;align-items:stretch;border-left:1px solid #94a3b8;border-right:1px solid #94a3b8;border-bottom:1px solid #94a3b8;font-size:11px;box-sizing:border-box;background:#fff;">
-      <div style="width:34px;padding:5px;text-align:center;border-right:1px solid #94a3b8;flex-shrink:0;">${rowNum++}</div>
-      <div style="flex:1;padding:5px 7px;border-right:1px solid #94a3b8;word-break:break-word;">${it.name}</div>
-      <div style="width:58px;padding:5px;text-align:center;border-right:1px solid #94a3b8;flex-shrink:0;">${it.unit || 'шт'}</div>
-      <div style="width:88px;padding:5px 7px;text-align:right;font-weight:bold;flex-shrink:0;">${pr > 0 ? pr.toLocaleString('ru-RU') : 'по договор.'}</div>
-    </div>`;
-  };
-
-  const sectionsHtml = catsOrdered.map(cat => {
+  for (const cat of Array.from(selectedCats)) {
     const items = parsed.filter(x => x.cat === cat);
-    if (!items.length) return '';
+    if (!items.length) continue;
 
-    const hdrHeightMm = 16.5;
-    const firstRowMm = estRowMm(items[0].name);
-    let pageBreakBefore = '';
+    if (curY > 262) { doc.addPage(); curY = 14; }
 
-    if (usedMm + hdrHeightMm + firstRowMm > pageLimitMm) {
-      pageBreakBefore = '<div class="html2pdf__page-break"></div>';
-      usedMm = 0;
-    }
-    usedMm += hdrHeightMm;
+    doc.setFillColor(241, 245, 249);
+    doc.rect(14, curY, 182, 7.5, 'F');
+    doc.setFillColor(15, 23, 42);
+    doc.rect(14, curY, 1.4, 7.5, 'F');
+    doc.setFont('Roboto', 'bold'); doc.setFontSize(10); doc.setTextColor(15, 23, 42);
+    doc.text(cat, 18, curY + 5.2);
+    curY += 7.5;
 
-    const rowsHtml = items.map(it => {
-      const h = estRowMm(it.name);
-      let brk = '';
-      if (usedMm + h > pageLimitMm) {
-        brk = '<div class="html2pdf__page-break" style="border-top:1px solid #94a3b8;"></div>';
-        usedMm = 0;
+    const bodyRows = items.map(it => {
+      const pr = Number(it.client_rate ?? it.client_price ?? it.rate_client ?? it.price ?? 0);
+      const unitClean = String(it.unit || 'шт').replace(/\.$/, '');
+      return [
+        String(rowNum++),
+        it.name,
+        unitClean,
+        pr > 0 ? pr.toLocaleString('ru-RU') : 'по договор.'
+      ];
+    });
+
+    doc.autoTable({
+      startY: curY,
+      margin: { left: 14, right: 14, top: 14, bottom: 14 },
+      head: [['№', 'Наименование работ', 'Ед. изм.', 'Цена, руб']],
+      body: bodyRows,
+      theme: 'grid',
+      styles: {
+        font: 'Roboto',
+        fontSize: 8.8,
+        cellPadding: 2.3,
+        lineColor: 203,
+        lineWidth: 0.2,
+        textColor: 15,
+        valign: 'middle'
+      },
+      headStyles: {
+        fillColor: 226,
+        textColor: 15,
+        fontStyle: 'bold',
+        halign: 'left'
+      },
+      alternateRowStyles: { fillColor: 250 },
+      columnStyles: {
+        0: { cellWidth: 11, halign: 'center' },
+        1: { cellWidth: 'auto' },
+        2: { cellWidth: 20, halign: 'center' },
+        3: { cellWidth: 26, halign: 'right', fontStyle: 'bold' }
+      },
+      didParseCell(data) {
+        if (data.section === 'head' && (data.column.index === 0 || data.column.index === 2)) data.cell.styles.halign = 'center';
+        if (data.section === 'head' && data.column.index === 3) data.cell.styles.halign = 'right';
       }
-      usedMm += h;
-      return brk + makeDivRow(it);
-    }).join('');
+    });
 
-    usedMm += 4;
+    curY = doc.lastAutoTable.finalY + 5;
+  }
 
-    return `${pageBreakBefore}<div style="margin-bottom:10px;">
-      <div style="font-size:13px;font-weight:bold;background:#f1f5f9;padding:6px 8px;border:1px solid #94a3b8;border-bottom:none;border-left:4px solid #0f172a;box-sizing:border-box;">${cat}</div>
-      <div style="display:flex;align-items:stretch;background:#e2e8f0;border:1px solid #94a3b8;font-size:11px;font-weight:bold;box-sizing:border-box;">
-        <div style="width:34px;padding:5px;text-align:center;border-right:1px solid #94a3b8;flex-shrink:0;">№</div>
-        <div style="flex:1;padding:5px 7px;border-right:1px solid #94a3b8;">Наименование работ</div>
-        <div style="width:58px;padding:5px;text-align:center;border-right:1px solid #94a3b8;flex-shrink:0;">Ед. изм.</div>
-        <div style="width:88px;padding:5px 7px;text-align:right;flex-shrink:0;">Цена, ₽</div>
-      </div>
-      ${rowsHtml}
-    </div>`;
-  }).join('');
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    doc.setFont('Roboto', 'normal'); doc.setFontSize(8); doc.setTextColor(148, 163, 184);
+    doc.text(`Стр. ${p} из ${totalPages}`, 196, 290, { align: 'right' });
+  }
 
-  const pdfHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;width:190mm;padding:2mm 4mm;box-sizing:border-box;">
-    ${companyHdr}
-    <h2 style="margin:0 0 4px;font-size:17px;">${docTitle}</h2>
-    <p style="font-size:11px;color:#475569;margin:0 0 10px;">Актуален на ${new Date().toLocaleDateString('ru-RU')} · Указаны базовые расценки на работы без учёта стоимости материалов</p>
-    ${sectionsHtml}
-  </div>`;
-
-  closeModal();
   const cleanName = `Прайс_лист_${new Date().toISOString().slice(0, 10)}.pdf`;
-  const worker = html2pdf().from(pdfHtml).set({
-    margin: 8,
-    filename: cleanName,
-    pagebreak: { mode: ['css', 'legacy'] },
-    html2canvas: { scale: 2 },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-  });
-
   if (shareMode && navigator.share && navigator.canShare) {
     try {
-      const pdfBlob = await worker.outputPdf('blob');
+      const pdfBlob = doc.output('blob');
       const pdfFile = new File([pdfBlob], cleanName, { type: 'application/pdf' });
       if (navigator.canShare({ files: [pdfFile] })) {
-        await navigator.share({
-          files: [pdfFile],
-          title: docTitle,
-          text: 'Актуальный прайс-лист на электромонтажные работы'
-        });
+        await navigator.share({ files: [pdfFile], title: docTitle, text: 'Актуальный прайс-лист на работы' });
         return;
       }
-    } catch (e) {
-      if (e && e.name === 'AbortError') return;
-    }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
   }
-  worker.save();
+  doc.save(cleanName);
 }
 

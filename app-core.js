@@ -337,11 +337,13 @@ function updateAppBadges() {
   const pendReceipts = canApprove ? (tLogs || []).filter(l => l.action === 'Подотчётный чек' && String(l.comment || '').startsWith('[ОЖИДАЕТ]')).length : 0;
   const rejWorks = isWorker ? (wLogs || []).filter(w => Number(w.employee_id) === Number(user.id) && w.status === 'rejected').length : 0;
 
-  const salBadgeCnt = pendWorks + pendReceipts + rejWorks;
+  const jourBadgeCnt = pendWorks + rejWorks;
+  const salBadgeCnt = isWorker ? 0 : pendReceipts;
+  const totalBadgeCnt = jourBadgeCnt + salBadgeCnt;
 
   try {
     if ('setAppBadge' in navigator) {
-      if (salBadgeCnt > 0) navigator.setAppBadge(salBadgeCnt).catch(() => {});
+      if (totalBadgeCnt > 0) navigator.setAppBadge(totalBadgeCnt).catch(() => {});
       else navigator.clearAppBadge().catch(() => {});
     }
   } catch (e) {}
@@ -364,6 +366,7 @@ function updateAppBadges() {
     }
   };
 
+  applyHubBadge('hub-journal-btn', jourBadgeCnt);
   applyHubBadge('hub-salary-btn', salBadgeCnt);
   applyHubBadge('hub-tools-btn', 0);
 }
@@ -771,10 +774,14 @@ if (isDemoMode()) {
   }
 
   document.getElementById('hub-proj-btn')?.classList.toggle('hidden', isWorker);
-  document.getElementById('hub-salary-btn')?.classList.toggle('hidden', !feat.salary);
+  document.getElementById('hub-journal-btn')?.classList.toggle('hidden', !feat.salary);
+  const jLbl = document.getElementById('hub-journal-lbl');
+  if (jLbl) jLbl.textContent = isWorker ? 'Мои смены и ЗП' : 'Табель и наряды';
+  document.getElementById('hub-salary-btn')?.classList.toggle('hidden', !feat.salary || !isAdmin);
   document.getElementById('hub-overhead-btn')?.classList.toggle('hidden', !isAdmin || !feat.overhead);
   document.getElementById('hub-reports-btn')?.classList.toggle('hidden', !isAdmin || !feat.reports);
-  document.getElementById('hub-ref-btn')?.classList.toggle('hidden', !isAdmin || (!feat.salary && !feat.price));
+  document.getElementById('hub-emps-btn')?.classList.toggle('hidden', !isAdmin || !feat.salary);
+  document.getElementById('hub-price-btn')?.classList.toggle('hidden', !isAdmin || !feat.price);
 
   const realObjsCount = objs.filter(x => Number(x.id) !== 1).length;
   let onbBox = document.getElementById('hub-onboarding-card');
@@ -788,8 +795,8 @@ if (isDemoMode()) {
     const step2Done = emps.length > 1;
     onbBox.innerHTML = `<div class="card" style="background:#eff6ff;border:1px solid #bfdbfe;">
       <strong style="font-size:14px;color:#1e3a8a;display:block;margin-bottom:6px;">🚀 Быстрый старт за 3 шага</strong>
-      <div onclick="openModule('references');showRefTab('price')" style="cursor:pointer;padding:6px 0;font-size:13px;color:${step1Done ? '#059669' : '#1e293b'};">${step1Done ? '✅' : '1️⃣'} Заполнить прайс-лист работ (${wTypes.length} поз.) ➔</div>
-      <div onclick="openModule('references');showRefTab('emps')" style="cursor:pointer;padding:6px 0;font-size:13px;color:${step2Done ? '#059669' : '#1e293b'};">${step2Done ? '✅' : '2️⃣'} Добавить сотрудников и оклады (${emps.length} чел.) ➔</div>
+      <div onclick="openModule('price')" style="cursor:pointer;padding:6px 0;font-size:13px;color:${step1Done ? '#059669' : '#1e293b'};">${step1Done ? '✅' : '1️⃣'} Заполнить прайс-лист работ (${wTypes.length} поз.) ➔</div>
+      <div onclick="openModule('emps')" style="cursor:pointer;padding:6px 0;font-size:13px;color:${step2Done ? '#059669' : '#1e293b'};">${step2Done ? '✅' : '2️⃣'} Добавить сотрудников и оклады (${emps.length} чел.) ➔</div>
       <div onclick="openModule('projects');openAddObjModal()" style="cursor:pointer;padding:6px 0;font-size:13px;font-weight:700;color:#2563eb;">3️⃣ Создать первый объект ➔</div>
     </div>`;
   } else if (onbBox) {
@@ -1042,10 +1049,19 @@ function openModule(mod) {
   document.getElementById('mod-' + mod).classList.remove('hidden');
    if (mod === 'tools') { document.getElementById('t-hdr').innerHTML = makeHdr('🧰 Склад'); document.getElementById('nav-tools').classList.remove('hidden'); if (typeof showToolTab === 'function') showToolTab('tools'); }
   else if (mod === 'projects') { document.getElementById('p-hdr').innerHTML = makeHdr('🏗️ Объекты'); if (typeof backToObjList === 'function') backToObjList(); }
-  else if (mod === 'salary') { document.getElementById('s-hdr').innerHTML = makeHdr('💰 Зарплата и работы'); if (typeof showSalTab === 'function') showSalTab('journal'); else if (typeof renderSalaryMod === 'function') renderSalaryMod(); }
+    else if (mod === 'journal') {
+    document.getElementById('mod-salary').classList.remove('hidden');
+    document.getElementById('s-hdr').innerHTML = makeHdr(user.role === 'worker' ? '🛠️ Мои смены и ЗП' : '🛠️ Табель и наряды');
+    if (typeof showSalTab === 'function') showSalTab('journal');
+  }
+  else if (mod === 'salary') {
+    document.getElementById('s-hdr').innerHTML = makeHdr('💳 Зарплаты и расчёты');
+    if (typeof showSalTab === 'function') showSalTab('pays');
+  }
   else if (mod === 'overhead') { document.getElementById('oh-hdr').innerHTML = makeHdr('🧾 Накладные расходы'); if (typeof renderOverheads === 'function') renderOverheads(); }
   else if (mod === 'reports') { document.getElementById('r-hdr').innerHTML = makeHdr('📊 Отчёты'); if (typeof initReports === 'function') initReports(); }
-  else if (mod === 'references') { document.getElementById('ref-hdr').innerHTML = makeHdr('📚 Справочники'); document.getElementById('nav-references')?.classList.remove('hidden'); document.getElementById('nav-salary')?.classList.add('hidden'); showRefTab('emps'); }
+  else if (mod === 'emps') { document.getElementById('emps-hdr').innerHTML = makeHdr('👷 Сотрудники'); renderRefs(); }
+  else if (mod === 'price') { document.getElementById('price-hdr').innerHTML = makeHdr('📑 Прайс-лист'); renderRefPriceList(); }
 }
 
 if (typeof window !== 'undefined' && !window._portalGesturesInstalled) {
@@ -1115,10 +1131,11 @@ function renderActiveView() {
   if (!user || !activeMod) return;
   if (activeMod === 'tools' && typeof renderToolsMod === 'function') renderToolsMod();
   if (activeMod === 'projects' && typeof renderProjectsMod === 'function') renderProjectsMod();
-  if (activeMod === 'salary' && typeof renderSalaryMod === 'function') renderSalaryMod();
+  if ((activeMod === 'salary' || activeMod === 'journal') && typeof renderSalaryMod === 'function') renderSalaryMod();
   if (activeMod === 'overhead' && typeof renderOverheads === 'function') renderOverheads();
   if (activeMod === 'reports' && typeof renderReports === 'function') renderReports();
-  if (activeMod === 'references') renderRefs();
+  if (activeMod === 'emps') renderRefs();
+  if (activeMod === 'price') renderRefPriceList();
 }
 
 function openModal(html) {

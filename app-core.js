@@ -1046,7 +1046,8 @@ function openModule(mod) {
   try { history.pushState({ portalNav: mod }, ''); } catch (e) {}
   document.getElementById('hub-screen').classList.add('hidden');
   document.querySelectorAll('[id^="mod-"], nav').forEach(el => el.classList.add('hidden'));
-  document.getElementById('mod-' + mod).classList.remove('hidden');
+  const targetModEl = document.getElementById('mod-' + mod);
+  if (targetModEl) targetModEl.classList.remove('hidden');
    if (mod === 'tools') { document.getElementById('t-hdr').innerHTML = makeHdr('🧰 Склад'); document.getElementById('nav-tools').classList.remove('hidden'); if (typeof showToolTab === 'function') showToolTab('tools'); }
   else if (mod === 'projects') { document.getElementById('p-hdr').innerHTML = makeHdr('🏗️ Объекты'); if (typeof backToObjList === 'function') backToObjList(); }
     else if (mod === 'journal') {

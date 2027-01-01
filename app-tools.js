@@ -482,7 +482,7 @@ async function toolRepair(id) {
 async function toolWriteOff(id) {
   const t = tools.find(x => Number(x.id) === Number(id));
   if (!t) return;
-  const reason = prompt(`Причина списания «${t.name}» (например: неремонтопригоден, утерян, износ):`, 'Неремонтопригоден');
+  const reason = await uiPrompt(`Причина списания «${t.name}» (например: неремонтопригоден, утерян, износ):`, 'Неремонтопригоден');
   if (reason === null) return;
   if (!reason.trim()) return alert('Укажите причину списания');
   const code = t.inv_number ? `#${t.inv_number} ` : '';
@@ -500,7 +500,7 @@ async function toolWriteOff(id) {
 }
 
 async function delTool(id) {
-  if (!confirm('Удалить инструмент?')) return;
+  if (!(await uiConfirm('Удалить инструмент?'))) return;
   await api('logs?tool_id=eq.' + id, 'DELETE');
   await api('tools?id=eq.' + id, 'DELETE');
   closeModal(); await refresh();
@@ -697,7 +697,7 @@ async function consAddQty(id) {
 }
 
 async function consDel(id) {
-  if (!confirm('Удалить позицию?')) return;
+  if (!(await uiConfirm('Удалить позицию?'))) return;
   await api('consumables?id=eq.' + id, 'DELETE');
   closeModal(); await refresh();
 }
@@ -1051,8 +1051,8 @@ async function returnGuestToStock(id) {
   renderInvList();
 }
 
-function resetInv() {
-  if (!confirm('Сбросить все отметки текущей инвентаризации?')) return;
+async function resetInv() {
+  if (!(await uiConfirm('Сбросить все отметки текущей инвентаризации?'))) return;
   invChecked.clear();
   saveInvState();
   document.getElementById('inv-toast').textContent = '';
@@ -1090,7 +1090,7 @@ async function finishInv() {
     ? 'Не найдено: ' + missing.map(t => `${t.inv_number || 'TOOL-' + t.id} (${t.name})`).join(', ')
     : 'Недостачи нет';
 
-  if (!confirm(`Завершить ревизию (${scopeLbl})?\nНайдено: ${okCount} из ${target.length}.\n${missText}\n\nИтог будет записан в Журнал.`)) return;
+  if (!(await uiConfirm(`Завершить ревизию (${scopeLbl})?\nНайдено: ${okCount} из ${target.length}.\n${missText}\n\nИтог будет записан в Журнал.`))) return;
 
   await api('logs', 'POST', {
     employee_id: user.id,
@@ -1360,7 +1360,7 @@ async function confirmBulkToolAssign() {
 async function bulkToolReturnToStock() {
   const set = window._toolSelectedIds || new Set();
   if (!set.size) return;
-  if (!confirm(`Вернуть выбранный инструмент (${set.size} шт.) на склад?`)) return;
+  if (!(await uiConfirm(`Вернуть выбранный инструмент (${set.size} шт.) на склад?`))) return;
   const nowIso = new Date().toISOString();
   for (const tid of Array.from(set)) {
     await api('tools?id=eq.' + tid, 'PATCH', { status: 'stock', holder_id: null, object_id: 1 });
@@ -1398,7 +1398,7 @@ async function deleteSelectedConsToTrash() {
   if (!set.size) return;
   const selectedItems = cons.filter(c => set.has(Number(c.id)) && Number(c.qty || 0) > 0);
   if (!selectedItems.length) return;
-  if (!confirm(`Перенести выбранные материалы (${selectedItems.length} поз.) в корзину на 24 часа?`)) return;
+  if (!(await uiConfirm(`Перенести выбранные материалы (${selectedItems.length} поз.) в корзину на 24 часа?`))) return;
 
   const prev = typeof getConsTrash === 'function' ? getConsTrash() : [];
   const now = Date.now();
@@ -1505,12 +1505,13 @@ async function saveAdvanceGive() {
 }
 
 async function delAdvanceLog(id) {
-  if (!confirm('Удалить запись о выдаче в подотчёт?')) return;
+  if (!(await uiConfirm('Удалить запись о выдаче в подотчёт?'))) return;
   await api(`logs?id=eq.${id}`, 'DELETE');
   await refresh();
 }
 
 (function installAdvanceSubledger() {
+  return;
   let busy = false;
   const renderAdvanceCard = () => {
     if (busy) return;

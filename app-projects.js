@@ -92,8 +92,10 @@ function renderProjList() {
         ${trashCnt > 0 ? `<button type="button" onclick="openItemsTrashModal()" class="btn-sm btn-amber" style="width:auto;margin:0;padding:10px 12px;white-space:nowrap;">${TRASH_SVG} <span>Корзина (${trashCnt})</span></button>` : ''}
       </div>`
     : '';
+  const topActsSlot = document.getElementById('p-top-actions');
+  if (topActsSlot) topActsSlot.innerHTML = topBarBtns;
 
-  document.getElementById('p-list').innerHTML = topBarBtns + (list.map(o => {
+  document.getElementById('p-list').innerHTML = (list.map(o => {
     const st = getObjStatus(o.id);
     const oStages = stages.filter(s => Number(s.object_id) === Number(o.id));
     const stIds = new Set(oStages.map(s => Number(s.id)));
@@ -478,7 +480,7 @@ async function runSelectedStagesReportPDF(oid, shareMode = false) {
 }
 
 async function delObjDoc(id) {
-  if (!confirm('Удалить документ?')) return;
+  if (!(await uiConfirm('Удалить документ?'))) return;
   await api('object_docs?id=eq.' + id, 'DELETE');
   await refresh();
 }
@@ -1758,7 +1760,7 @@ function openCopyStageModal(sid) {
 async function copyPrelimToFact(sid) {
   const src = stageItems.filter(i => Number(i.stage_id) === Number(sid) && i.estimate_type === 'prelim');
   if (!src.length) return alert('В КП нет позиций');
-  if (!confirm(`Перенести ${src.length} поз. из КП в Отчёт (факт)?`)) return;
+  if (!(await uiConfirm(`Перенести ${src.length} поз. из КП в Отчёт (факт)?`))) return;
   for (const it of src) {
     await api('stage_items', 'POST', { stage_id: sid, estimate_type: 'fact', item_kind: it.item_kind, name: it.name, unit: it.unit || 'шт', qty: it.qty, cost_price: it.cost_price, client_price: it.client_price });
   }
@@ -2257,12 +2259,16 @@ function renderSjCal() {
 function showSalTab(t) {
   curSalTab = t;
   const isWorker = user && user.role === 'worker';
+  const isForeman = user && user.role === 'foreman';
   const navSal = document.getElementById('nav-salary');
   const hasRec = typeof getFeatures === 'function' ? !!getFeatures().receipts : false;
+  if (isForeman && activeMod === 'salary') t = 'receipts';
+  curSalTab = t;
   if (navSal) {
-    navSal.classList.toggle('hidden', !isWorker && (activeMod === 'journal' || !hasRec));
+    navSal.classList.toggle('hidden', (!isWorker && activeMod === 'journal') || isForeman || !hasRec);
   }
   document.getElementById('ns-journal')?.classList.toggle('hidden', !isWorker);
+  document.getElementById('ns-pays')?.classList.toggle('hidden', isForeman);
   document.getElementById('ns-receipts')?.classList.toggle('hidden', !hasRec);
   ['pays', 'journal', 'receipts'].forEach(x => {
     document.getElementById('s-sec-' + x)?.classList.toggle('hidden', x !== t);
@@ -2426,7 +2432,7 @@ function renderStaffWorkJournal() {
 }
 
 async function delWorkLog(id) {
-  if (!confirm('Удалить запись о смене?')) return;
+  if (!(await uiConfirm('Удалить запись о смене?'))) return;
   await api('work_logs?id=eq.' + id, 'DELETE');
   await refresh();
 }
@@ -2904,18 +2910,26 @@ async function processAutoOfficeSalaries() { return; }
     }).join('');
   }
 
-    if (isAdmin) {
+        if (isAdmin) {
     let totalDebt = 0;
     document.getElementById('s-debt-list').innerHTML = emps.map(e => {
+      const advBal = getEmpAdvanceBalance(e.id);
+      const recDebt = getEmpUnpaidReceiptsSum(e.id);
+      const subParts = [];
+
       if (isFixedSalEmpGlobal(e)) {
         const baseSal = Number(e.base_salary || 0);
         const payDay = getEmpPayDay(e);
-        const debt = calcFixedEmpDebt(e);
+        const salDebt = calcFixedEmpDebt(e);
+        const debt = salDebt + recDebt;
         if (debt > 0) totalDebt += debt;
+        subParts.push(`Оклад: ${baseSal.toLocaleString('ru-RU')} ₽/мес · ${payDay}-е число`);
+        if (recDebt > 0) subParts.push(`🧾 Чеки: +${recDebt.toLocaleString('ru-RU')} ₽`);
+        if (advBal > 0) subParts.push(`💵 В подотчёте: ${advBal.toLocaleString('ru-RU')} ₽`);
         return `<div class="list-row" style="gap:8px;padding:10px 0;">
           <div onclick="openPayModal(${e.id})" style="flex:1;min-width:0;cursor:pointer;">
             <strong style="font-size:14px;color:#0f172a;">${e.name}</strong>
-            <br><small style="color:#64748b;">Оклад: ${baseSal.toLocaleString('ru-RU')} ₽/мес · число: ${payDay}</small>
+            <br><small style="color:#64748b;">${subParts.join(' · ')}</small>
           </div>
           <div class="row" style="gap:8px;flex-shrink:0;">
             <strong onclick="openPayModal(${e.id})" style="cursor:pointer;white-space:nowrap;font-size:14px;color:${debt > 0 ? '#e11d48' : '#059669'};">${debt.toLocaleString('ru-RU')} ₽</strong>
@@ -2926,9 +2940,21 @@ async function processAutoOfficeSalaries() { return; }
 
       const earned = wLogs.filter(w => Number(w.employee_id) === Number(e.id) && w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
       const paid = salPays.filter(p => Number(p.employee_id) === Number(e.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
-      const debt = earned - paid;
+      const salDebt = Math.max(0, earned - paid);
+      const debt = salDebt + recDebt;
       if (debt > 0) totalDebt += debt;
-      return `<div class="list-row" style="gap:8px;padding:10px 0;"><div onclick="openPayModal(${e.id})" style="flex:1;min-width:0;cursor:pointer;"><strong style="font-size:14px;color:#0f172a;">${e.name}</strong></div><div class="row" style="gap:8px;flex-shrink:0;"><strong onclick="openPayModal(${e.id})" style="cursor:pointer;white-space:nowrap;font-size:14px;color:${debt > 0 ? '#e11d48' : '#059669'};">${debt.toLocaleString('ru-RU')} ₽</strong><button type="button" onclick="openEmpStatementModal(${e.id})" class="btn-sm btn-dark btn-icon" title="Выписка движений за период">📄</button></div></div>`;
+      if (recDebt > 0) subParts.push(`ЗП: ${salDebt.toLocaleString('ru-RU')} ₽ · 🧾 Чеки: +${recDebt.toLocaleString('ru-RU')} ₽`);
+      if (advBal > 0) subParts.push(`💵 В подотчёте: ${advBal.toLocaleString('ru-RU')} ₽`);
+      const subLine = subParts.length ? `<br><small style="color:#64748b;">${subParts.join(' · ')}</small>` : '';
+      return `<div class="list-row" style="gap:8px;padding:10px 0;">
+        <div onclick="openPayModal(${e.id})" style="flex:1;min-width:0;cursor:pointer;">
+          <strong style="font-size:14px;color:#0f172a;">${e.name}</strong>${subLine}
+        </div>
+        <div class="row" style="gap:8px;flex-shrink:0;">
+          <strong onclick="openPayModal(${e.id})" style="cursor:pointer;white-space:nowrap;font-size:14px;color:${debt > 0 ? '#e11d48' : '#059669'};">${debt.toLocaleString('ru-RU')} ₽</strong>
+          <button type="button" onclick="openEmpStatementModal(${e.id})" class="btn-sm btn-dark btn-icon" title="Выписка движений за период">📄</button>
+        </div>
+      </div>`;
     }).join('');
     document.getElementById('s-total-debt').textContent = `${totalDebt.toLocaleString('ru-RU')} ₽`;
   }
@@ -3038,22 +3064,33 @@ function calcFixedEmpDebt(emp) {
 
 let paySelMonths = new Set(), payCalYear = new Date().getFullYear(), payCurEmpId = null;
 
+function onPayTypeChange() {
+  const isAdv = document.getElementById('pm-type')?.value === 'Подотчёт';
+  document.getElementById('pm-months-box')?.classList.toggle('hidden', isAdv);
+  const amtInp = document.getElementById('pm-amt');
+  if (amtInp && isAdv && amtInp.dataset.autoDebt) amtInp.value = '';
+}
+
 function openPayModal(empId) {
   const e = emps.find(x => Number(x.id) === Number(empId));
   if (!e) return;
   const isFixed = isFixedSalEmpGlobal(e);
+  const advBal = typeof getEmpAdvanceBalance === 'function' ? getEmpAdvanceBalance(e.id) : 0;
+  const advBadge = advBal > 0 ? `<div style="font-size:12px;color:#b45309;margin-bottom:6px;">💵 Сейчас в подотчёте на руках: <strong>${advBal.toLocaleString('ru-RU')} ₽</strong></div>` : '';
 
   if (!isFixed) {
     const earned = wLogs.filter(w => Number(w.employee_id) === Number(e.id) && w.status === 'approved').reduce((s, w) => s + Number(w.total || 0), 0);
     const paid = salPays.filter(p => Number(p.employee_id) === Number(e.id)).reduce((s, p) => s + Number(p.amount || 0), 0);
-    const debt = Math.max(0, earned - paid);
+    const recDebt = typeof getEmpUnpaidReceiptsSum === 'function' ? getEmpUnpaidReceiptsSum(e.id) : 0;
+    const debt = Math.max(0, earned - paid + recDebt);
     openModal(`<h3>Выплата: ${e.name}</h3>
-      <p style="font-size:13px;color:#64748b;margin-bottom:8px;">Текущий долг по табелю: <strong style="color:#e11d48;">${debt.toLocaleString('ru-RU')} ₽</strong></p>
-      <select id="pm-type"><option value="ЗП">ЗП</option><option value="Аванс">Аванс</option><option value="Премия">Премия</option></select>
-      <input id="pm-amt" type="number" value="${debt || ''}" placeholder="Сумма выплаты, ₽">
+      <p style="font-size:13px;color:#64748b;margin-bottom:4px;">К выплате (ЗП + чеки): <strong style="color:#e11d48;">${debt.toLocaleString('ru-RU')} ₽</strong></p>
+      ${advBadge}
+      <select id="pm-type" onchange="onPayTypeChange()"><option value="ЗП">ЗП</option><option value="Аванс">Аванс</option><option value="Премия">Премия</option><option value="Подотчёт">💵 Подотчёт (на закупки)</option></select>
+      <input id="pm-amt" type="number" step="any" data-auto-debt="1" value="${debt || ''}" placeholder="Сумма, ₽">
       <input id="pm-date" type="date" value="${new Date().toISOString().slice(0, 10)}">
       <input id="pm-note" placeholder="Комментарий">
-      <div class="row"><button type="button" onclick="savePay(${e.id})" class="btn-green">Провести выплату</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+      <div class="row"><button type="button" onclick="savePay(${e.id})" class="btn-green">Провести</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
     return;
   }
 
@@ -3067,13 +3104,14 @@ function openPayModal(empId) {
   if ((paidMap[curYm] || 0) < baseSal) paySelMonths.add(curYm);
 
   openModal(`<h3>Выплата: ${e.name}</h3>
-    <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Оклад: <strong>${baseSal.toLocaleString('ru-RU')} ₽/мес</strong> · День выплаты: <strong>${payDay}-е число</strong></p>
+    <p style="font-size:12px;color:#64748b;margin-bottom:4px;">Оклад: <strong>${baseSal.toLocaleString('ru-RU')} ₽/мес</strong> · День выплаты: <strong>${payDay}-е число</strong></p>
+    ${advBadge}
+    <select id="pm-type" onchange="onPayTypeChange()"><option value="ЗП">ЗП</option><option value="Аванс">Аванс</option><option value="Премия">Премия</option><option value="Подотчёт">💵 Подотчёт (на закупки)</option></select>
     <div id="pm-months-box" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc;"></div>
-    <select id="pm-type"><option value="ЗП">ЗП</option><option value="Аванс">Аванс</option><option value="Премия">Премия</option></select>
-    <input id="pm-amt" type="number" step="any" placeholder="Сумма выплаты, ₽">
+    <input id="pm-amt" type="number" step="any" placeholder="Сумма, ₽">
     <input id="pm-date" type="date" value="${new Date().toISOString().slice(0, 10)}">
     <input id="pm-note" placeholder="Комментарий">
-    <div class="row"><button type="button" onclick="savePay(${e.id})" class="btn-green">Провести выплату</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
+    <div class="row"><button type="button" onclick="savePay(${e.id})" class="btn-green">Провести</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
   renderPayMonthsGrid();
 }
 
@@ -3434,7 +3472,7 @@ function recalcBatchLine(id) {
 
 async function deleteBatchLine(id, key, isResubmit) {
   const w = wLogs.find(x => Number(x.id) === Number(id));
-  if (!confirm('Удалить эту позицию из наряда?')) return;
+  if (!(await uiConfirm('Удалить эту позицию из наряда?'))) return;
   await api('work_logs?id=eq.' + id, 'DELETE');
   if (w && w.unit !== 'смена' && w.stage_id) {
     const stItem = stageItems.find(i => Number(i.stage_id) === Number(w.stage_id) && i.estimate_type === 'fact' && i.item_kind === 'work' && i.name === w.work_name && Number(i.qty) === Number(w.qty));
@@ -3527,7 +3565,7 @@ async function compressAndSaveStagePhoto(oid, sid, fileInputId) {
 }
 
 async function delStagePhoto(docId, oid, sid) {
-  if (!confirm('Удалить фото из отчёта?')) return;
+  if (!(await uiConfirm('Удалить фото из отчёта?'))) return;
   await api('object_docs?id=eq.' + docId, 'DELETE');
   await refresh();
   openStagePhotoModal(oid, sid);
@@ -3629,15 +3667,32 @@ function renderPayMonthsGrid() {
 async function savePay(empId) {
   const emp = emps.find(x => Number(x.id) === Number(empId));
   const amt = Number(document.getElementById('pm-amt').value) || 0;
-  const pay_date = document.getElementById('pm-date').value;
-  const tp = document.getElementById('pm-type')?.value || '';
+  const pay_date = document.getElementById('pm-date').value || new Date().toISOString().slice(0, 10);
+  const tp = document.getElementById('pm-type')?.value || 'ЗП';
   const note = document.getElementById('pm-note').value.trim();
   if (amt <= 0) return alert('Введите сумму');
+
+  if (tp === 'Подотчёт') {
+    await api('logs', 'POST', {
+      tool_id: null,
+      employee_id: empId,
+      object_id: 1,
+      action: 'Подотчёт аванс',
+      comment: `SUM:${amt} | DATE:${pay_date} | ${emp ? emp.name : ''}${note ? ' · ' + note : ''}`
+    });
+    closeModal();
+    await refresh();
+    return;
+  }
 
   const monthsList = isFixedSalEmpGlobal(emp) ? Array.from(paySelMonths).sort() : [];
   const mTag = monthsList.length ? `[МЕС: ${monthsList.join(', ')}]` : '';
   const comment = [tp, note, mTag].filter(Boolean).join(' · ');
   await api('salary_payments', 'POST', { employee_id: empId, amount: amt, pay_date, comment });
+
+  if (typeof settleEmpReceiptsOnPay === 'function') {
+    await settleEmpReceiptsOnPay(empId);
+  }
   closeModal();
   await refresh();
 }
@@ -3655,7 +3710,7 @@ async function updatePay(id) {
 }
 
 async function delPay(id) {
-  if (!confirm('Удалить выплату?')) return;
+  if (!(await uiConfirm('Удалить выплату?'))) return;
   await api('salary_payments?id=eq.' + id, 'DELETE');
   await refresh();
 }
@@ -3794,7 +3849,7 @@ async function renameOhCat(idx, returnSelId) {
   const cats = getOverheadCats();
   const oldName = cats.at(idx);
   if (!oldName) return;
-  const newName = prompt('Новое название категории:', oldName)?.trim();
+  const newName = (await uiPrompt('Новое название категории:', oldName))?.trim();
   if (!newName || newName === oldName) return;
   let custom = [];
   try { custom = JSON.parse(localStorage.getItem('portal_custom_oh_cats') || '[]'); } catch (e) {}
@@ -3816,7 +3871,7 @@ async function delOhCat(idx, returnSelId) {
   const name = cats.at(idx);
   if (!name || cats.length <= 1) return;
   const fallbackCat = cats.find(c => c !== name) || 'Без категории';
-  if (!confirm(`Удалить категорию «${name}»?`)) return;
+  if (!(await uiConfirm(`Удалить категорию «${name}»?`))) return;
   let custom = [];
   try { custom = JSON.parse(localStorage.getItem('portal_custom_oh_cats') || '[]'); } catch (e) {}
   localStorage.setItem('portal_custom_oh_cats', JSON.stringify(custom.filter(x => x !== name)));
@@ -3849,7 +3904,7 @@ function renderOverheads() {
   const chartEl = document.getElementById('oh-chart');
   if (!listEl) return;
 
-  const topCard = chartEl?.closest('.card');
+    const topCard = chartEl?.closest('.card');
   if (topCard && !topCard.dataset.rearranged) {
     topCard.dataset.rearranged = '1';
     const addBtn = topCard.querySelector('button[onclick*="openAddOverheadModal"]');
@@ -3857,32 +3912,28 @@ function renderOverheads() {
     const perBtn = topCard.querySelector('button[onclick*="toggleOhCal"]') || document.getElementById('oh-date-lbl')?.closest('button') || document.getElementById('oh-date-lbl');
     const h3El = topCard.querySelector('h3, h4');
     if (h3El) h3El.style.display = 'none';
-    if (addBtn) {
-      addBtn.style.cssText = 'width:100%;margin:0 0 8px;';
-      topCard.insertBefore(addBtn, topCard.firstChild);
-    }
-    if (catBtn && perBtn) {
-      const btnBar = document.createElement('div');
-      btnBar.className = 'row';
-      btnBar.style.cssText = 'gap:6px;margin-bottom:8px;';
-      catBtn.style.cssText = 'flex:1;margin:0;padding:8px;font-size:12.5px;height:38px;min-height:38px;';
-      perBtn.style.cssText = 'flex:1.35;margin:0;padding:8px;font-size:12px;height:38px;min-height:38px;white-space:nowrap;';
-      btnBar.appendChild(catBtn);
-      btnBar.appendChild(perBtn);
+    if (addBtn && catBtn && perBtn) {
+      const topRow = document.createElement('div');
+      topRow.className = 'row';
+      topRow.style.cssText = 'gap:6px;margin-bottom:8px;';
+      addBtn.style.cssText = 'flex:1;margin:0;';
+      catBtn.innerHTML = svgBox(UI_SVG_PATHS['⚙️'], 17);
+      catBtn.title = 'Категории расходов';
+      catBtn.style.cssText = 'width:42px;height:42px;min-height:42px;padding:0;margin:0;flex-shrink:0;';
+      topRow.appendChild(addBtn);
+      topRow.appendChild(catBtn);
 
       const totBar = document.createElement('div');
       totBar.id = 'oh-inline-total';
-      totBar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:13.5px;font-weight:700;color:#0f172a;margin-bottom:8px;';
+      totBar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:13px;font-weight:700;color:#0f172a;margin-bottom:8px;gap:6px;';
+      perBtn.style.cssText = 'width:auto;min-height:auto;margin:0;padding:5px 9px;font-size:12px;white-space:nowrap;flex-shrink:0;';
 
-      if (addBtn && addBtn.nextSibling) {
-        topCard.insertBefore(btnBar, addBtn.nextSibling);
-        topCard.insertBefore(totBar, btnBar.nextSibling);
-      } else {
-        topCard.insertBefore(totBar, topCard.firstChild);
-        topCard.insertBefore(btnBar, totBar);
-      }
+      topCard.insertBefore(topRow, topCard.firstChild);
+      topCard.insertBefore(totBar, topRow.nextSibling);
+      window._ohPerBtnRef = perBtn;
     }
   }
+}
 
   const q = String(document.getElementById('oh-search')?.value || '').trim().toLowerCase();
   const curMonth = new Date().toISOString().slice(0, 7);
@@ -3923,8 +3974,12 @@ function renderOverheads() {
   const inlineTot = document.getElementById('oh-inline-total');
   if (inlineTot) {
     const labelTxt = ohCatFilter === 'all' ? 'Итого за период:' : `Итого (${ohCatFilter}):`;
-    inlineTot.innerHTML = `<span style="color:#64748b;font-weight:600;">${labelTxt}</span><span style="color:#0f172a;font-size:14.5px;white-space:nowrap;">${totalSum.toLocaleString('ru-RU')} ₽</span>`;
+      if (inlineTot) {
+    const labelTxt = ohCatFilter === 'all' ? 'Итого:' : `${ohCatFilter}:`;
+    inlineTot.innerHTML = `<div style="min-width:0;"><span style="color:#64748b;font-weight:600;">${labelTxt}</span> <span style="color:#0f172a;font-size:14px;white-space:nowrap;">${totalSum.toLocaleString('ru-RU')} ₽</span></div>`;
+    if (window._ohPerBtnRef) inlineTot.appendChild(window._ohPerBtnRef);
   }
+
 
   if (!filtered.length) { listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;">Список расходов пуст</div>'; return; }
 
@@ -4241,7 +4296,7 @@ function pushToItemsTrash(itemsList) {
 }
 
 async function delStageItem(id) {
-  if (!confirm('Удалить позицию из сметы?')) return;
+  if (!(await uiConfirm('Удалить позицию из сметы?'))) return;
   await api('stage_items?id=eq.' + id, 'DELETE');
   await refresh();
 }
@@ -4271,7 +4326,7 @@ async function purgeTrashItem(idx) {
   const trash = getDeletedItemsTrash();
   const entry = trash[idx];
   if (!entry) return;
-  if (!confirm('Удалить окончательно? Материалы из фактической сметы вернутся на склад.')) return;
+  if (!(await uiConfirm('Удалить окончательно? Материалы из фактической сметы вернутся на склад.'))) return;
 
   const rawItems = entry.items ? entry.items : (entry.item ? [entry.item] : []);
   const factMats = rawItems.filter(it => it.estimate_type === 'fact' && it.item_kind === 'mat' && Number(it.qty || 0) > 0);
@@ -4351,15 +4406,45 @@ async function addStagePay() {
   document.getElementById('st-pay-note').value = '';
   await refresh();
 }
-async function delStagePay(id) { if (!confirm('Удалить запись об оплате?')) return; await api('stage_payments?id=eq.' + id, 'DELETE'); await refresh(); }
+async function delStagePay(id) { if (!(await uiConfirm('Удалить запись об оплате?'))) return; await api('stage_payments?id=eq.' + id, 'DELETE'); await refresh(); }
 // === ПОДОТЧЁТ И ВОЗМЕЩЕНИЕ ЧЕКОВ СОТРУДНИКОВ ===
 function parseRecLog(l) {
   const raw = String(l.comment || '');
-  const isDone = raw.startsWith('[ВОЗМЕЩЕНО]');
+  const stMatch = raw.match(/^\[([^\]]+)\]/);
+  const stRaw = stMatch ? stMatch[1] : 'ОЖИДАЕТ';
+  const isDone = stRaw === 'ВОЗМЕЩЕНО' || stRaw === 'СПИСАНО_ПОДОТЧЁТ';
+  const isApprovedByForeman = stRaw === 'К_ВОЗМЕЩЕНИЮ';
+  const isRejected = stRaw === 'ВОЗВРАТ';
   const sum = Number((raw.match(/SUM:([0-9.]+)/) || [])[1]) || 0;
-  const docId = Number((raw.match(/DOC:(\d+)/) || [])[1]) || 0;
+  const docIdsStr = (raw.match(/DOC:([0-9,]+)/) || [])[1] || '';
+  const docIds = docIdsStr ? docIdsStr.split(',').map(Number).filter(Boolean) : [];
   const desc = raw.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*\|\s*(SUM|QTY|UNIT|TGT|SID|DOC):[^\s|]+/g, '').trim();
-  return { id: l.id, empId: l.employee_id, date: String(l.created_at || '').slice(0, 10), isDone, sum, docId, desc };
+  return { id: l.id, empId: l.employee_id, date: String(l.created_at || '').slice(0, 10), stRaw, isDone, isApprovedByForeman, isRejected, sum, docId: docIds[0] || 0, docIds, desc };
+}
+
+function getEmpAdvanceBalance(empId) {
+  const logs = Array.isArray(tLogs) ? tLogs : [];
+  const advGiven = logs.filter(l => l.action === 'Подотчёт аванс' && Number(l.employee_id) === Number(empId))
+    .reduce((s, l) => s + (Number((String(l.comment || '').match(/SUM:([0-9.]+)/) || [])[1]) || 0), 0);
+  const advSpent = logs.filter(l => l.action === 'Подотчётный чек' && Number(l.employee_id) === Number(empId) && String(l.comment || '').startsWith('[СПИСАНО_ПОДОТЧЁТ]'))
+    .reduce((s, l) => s + (Number((String(l.comment || '').match(/SUM:([0-9.]+)/) || [])[1]) || 0), 0);
+  return Math.max(0, Math.round((advGiven - advSpent) * 100) / 100);
+}
+
+function getEmpUnpaidReceiptsSum(empId) {
+  const logs = Array.isArray(tLogs) ? tLogs : [];
+  return logs.filter(l => l.action === 'Подотчётный чек' && Number(l.employee_id) === Number(empId) && String(l.comment || '').startsWith('[К_ВОЗМЕЩЕНИЮ]'))
+    .reduce((s, l) => s + (Number((String(l.comment || '').match(/SUM:([0-9.]+)/) || [])[1]) || 0), 0);
+}
+
+async function settleEmpReceiptsOnPay(empId) {
+  const logs = Array.isArray(tLogs) ? tLogs : [];
+  const unpaid = logs.filter(l => l.action === 'Подотчётный чек' && Number(l.employee_id) === Number(empId) && String(l.comment || '').startsWith('[К_ВОЗМЕЩЕНИЮ]'));
+  for (const rawLog of unpaid) {
+    const r = parseRecLog(rawLog);
+    const docsTag = r.docIds.length ? ` | DOC:${r.docIds.join(',')}` : '';
+    await api('logs?id=eq.' + r.id, 'PATCH', { comment: `[ВОЗМЕЩЕНО] ${r.desc} | SUM:${r.sum}${docsTag}`.slice(0, 250) });
+  }
 }
 
 let openRecMonths = {};
@@ -4368,8 +4453,10 @@ function toggleRecMonth(ym) { openRecMonths[ym] = !openRecMonths[ym]; renderRece
 function renderReceiptsTab() {
   const box = document.getElementById('s-sec-receipts');
   if (!box) return;
-  const isStaff = user.role === 'admin' || user.role === 'foreman';
-  const all = (tLogs || []).filter(l => l.action === 'Подотчётный чек').map(parseRecLog);
+  const isAdmin = user.role === 'admin', isForeman = user.role === 'foreman';
+  const isStaff = isAdmin || isForeman;
+  const logs = Array.isArray(tLogs) ? tLogs : [];
+  const all = logs.filter(l => l.action === 'Подотчётный чек').map(parseRecLog);
   const myItems = isStaff ? all : all.filter(x => Number(x.empId) === Number(user.id));
 
   const curMonth = new Date().toISOString().slice(0, 7);
@@ -4377,9 +4464,14 @@ function renderReceiptsTab() {
   const mNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
   const fmtYm = ym => { const [y, m] = ym.split('-'); return `${mNames[Number(m) - 1] || m} ${y}`; };
 
-  const unpaidTotal = myItems.filter(x => !x.isDone).reduce((s, x) => s + x.sum, 0);
+  const myAdv = getEmpAdvanceBalance(user.id);
+  const myAdvBanner = (!isAdmin && myAdv > 0)
+    ? `<div style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;padding:8px 10px;border-radius:10px;margin-bottom:8px;font-size:13px;display:flex;justify-content:space-between;align-items:center;"><span>💵 У вас в подотчёте на руках:</span><strong>${myAdv.toLocaleString('ru-RU')} ₽</strong></div>`
+    : '';
+
+  const unpaidTotal = myItems.filter(x => x.isApprovedByForeman).reduce((s, x) => s + x.sum, 0);
   const summaryBanner = unpaidTotal > 0
-    ? `<div style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:8px 10px;border-radius:10px;margin-bottom:10px;font-size:13px;display:flex;justify-content:space-between;align-items:center;"><span>Всего к возмещению:</span><strong>${unpaidTotal.toLocaleString('ru-RU')} ₽</strong></div>`
+    ? `<div style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:8px 10px;border-radius:10px;margin-bottom:10px;font-size:13px;display:flex;justify-content:space-between;align-items:center;"><span>Принято чеков к выплате:</span><strong>${unpaidTotal.toLocaleString('ru-RU')} ₽</strong></div>`
     : '';
 
   let bodyHtml = '';
@@ -4397,12 +4489,23 @@ function renderReceiptsTab() {
       const isOpen = !!openRecMonths[ym];
       const rowsHtml = isOpen ? arr.map(r => {
         const emp = emps.find(e => Number(e.id) === Number(r.empId));
-        const badge = r.isDone ? '<span class="badge stock">Возмещено</span>' : '<span class="badge repair">К возмещению</span>';
-        const photoBtn = r.docId ? `<button type="button" onclick="viewDocPhoto(${r.docId})" class="btn-sm btn-dark btn-icon" title="Фото чека">${svgBox(UI_SVG_PATHS['🖼️'], 14)}</button>` : '';
+        let badge = '<span class="badge wait_pay">На проверке у прораба</span>';
+        if (r.stRaw === 'СПИСАНО_ПОДОТЧЁТ') badge = '<span class="badge stock">Списано с подотчёта</span>';
+        else if (r.stRaw === 'ВОЗМЕЩЕНО') badge = '<span class="badge stock">Выплачено</span>';
+        else if (r.isApprovedByForeman) badge = '<span class="badge prelim-tag">Проверен · В расчёт ЗП</span>';
+        else if (r.isRejected) badge = '<span class="badge repair">↩️ На исправление</span>';
+
+        const photoBtns = r.docIds.map((did, idx) => `<button type="button" onclick="viewDocPhoto(${did})" class="btn-sm btn-dark btn-icon" title="Фото чека ${r.docIds.length > 1 ? idx + 1 : ''}">${svgBox(UI_SVG_PATHS['🖼️'], 14)}</button>`).join('');
         const canEdit = isStaff || (!r.isDone && Number(r.empId) === Number(user.id));
         const editDelBtns = canEdit ? `<button type="button" onclick="editReceiptLog(${r.id})" class="btn-sm btn-edit btn-icon" title="Редактировать">${EDIT_SVG}</button><button type="button" onclick="forceDelReceiptLog(${r.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>` : '';
-        const payBtn = (isStaff && !r.isDone && !(user.role === 'foreman' && Number(r.empId) === Number(user.id)))
-          ? `<button type="button" onclick="compensateReceipt(${r.id})" class="btn-sm btn-green" style="margin:0;">💸 Возместить</button>` : '';
+
+        let actBtns = '';
+        if (r.stRaw === 'ОЖИДАЕТ' && isStaff && Number(r.empId) !== Number(user.id)) {
+          actBtns = `<button type="button" onclick="acceptReceiptAutopilot(${r.id})" class="btn-sm btn-green" style="flex:1;margin:0;">✅ Принять чек</button>
+            <button type="button" onclick="rejectReceiptModal(${r.id})" class="btn-sm btn-red" style="margin:0;">↩️ Вернуть</button>`;
+        } else if (r.stRaw === 'ОЖИДАЕТ' && isAdmin) {
+          actBtns = `<button type="button" onclick="acceptReceiptAutopilot(${r.id})" class="btn-sm btn-green" style="flex:1;margin:0;">✅ Провести чек</button>`;
+        }
 
         return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:5px;padding:9px 0;">
           <div class="row" style="justify-content:space-between;align-items:flex-start;">
@@ -4410,9 +4513,9 @@ function renderReceiptsTab() {
               <strong>${emp ? emp.name : 'Сотрудник'}</strong> · <strong style="color:#0f172a;white-space:nowrap;">${r.sum.toLocaleString('ru-RU')} ₽</strong> ${badge}
               <br><small style="color:#64748b;">${fmtDate(r.date)}${r.desc ? ' · ' + r.desc : ''}</small>
             </div>
-            <div class="row" style="gap:4px;flex-shrink:0;">${photoBtn}${editDelBtns}</div>
+            <div class="row" style="gap:4px;flex-shrink:0;">${photoBtns}${editDelBtns}</div>
           </div>
-          ${payBtn ? `<div class="row" style="margin-top:2px;">${payBtn}</div>` : ''}
+          ${actBtns ? `<div class="row" style="gap:6px;margin-top:2px;">${actBtns}</div>` : ''}
         </div>`;
       }).join('') : '';
 
@@ -4426,17 +4529,18 @@ function renderReceiptsTab() {
     }).join('');
   }
 
-      box.innerHTML = `<div class="card"><h3 style="margin:0 0 10px;">Реестр чеков (${myItems.length})</h3><button type="button" onclick="openSubmitReceiptModal()" class="btn-green" style="width:100%;margin:0 0 10px;">+ Добавить чек</button>${summaryBanner}${bodyHtml}</div>`;
+  box.innerHTML = `<div class="card"><h3 style="margin:0 0 10px;">🧾 Чеки (${myItems.length})</h3><button type="button" onclick="openSubmitReceiptModal()" class="btn-green" style="width:100%;margin:0 0 10px;">+ Добавить чек</button>${myAdvBanner}${summaryBanner}${bodyHtml}</div>`;
 }
+
 function openSubmitReceiptModal() {
-  const recSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>`;
-  openModal(`<h3 style="display:flex;align-items:center;gap:7px;">${recSvg} <span>Подать чек на возмещение</span></h3>
+  const recSvg = svgBox(UI_SVG_PATHS['🧾'], 18);
+  openModal(`<h3 style="display:flex;align-items:center;gap:7px;">${recSvg} <span>Подать чек</span></h3>
     <input id="rc-sum" type="number" step="any" placeholder="Общая сумма по чеку, ₽">
-    <input id="rc-name" placeholder="Комментарий (напр. Леруа, расходники / заправка)">
+    <input id="rc-name" placeholder="Объект и что куплено (напр. ЖК Морской, кабель)">
     <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-top:6px;">
       <div class="row" style="gap:6px;">
-        <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">${svgBox(UI_SVG_PATHS['📷'], 15)} <span>Сделать фото</span><input id="rc-photo" type="file" accept="image/*" capture="environment" class="hidden" onchange="document.getElementById('rc-ph-st').textContent='Фото чека прикреплено'"></label>
-        <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">${svgBox(UI_SVG_PATHS['🖼️'], 15)} <span>Из галереи</span><input id="rc-gal" type="file" accept="image/*" class="hidden" onchange="document.getElementById('rc-ph-st').textContent='Фото из галереи выбрано'"></label>
+        <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">${svgBox(UI_SVG_PATHS['📷'], 15)} <span>Камера</span><input id="rc-photo" type="file" accept="image/*" capture="environment" class="hidden" onchange="updateRecPhotosLabel()"></label>
+        <label class="filter-pill" style="cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px !important;">${svgBox(UI_SVG_PATHS['🖼️'], 15)} <span>Галерея (можно несколько)</span><input id="rc-gal" type="file" accept="image/*" multiple class="hidden" onchange="updateRecPhotosLabel()"></label>
       </div>
       <div id="rc-ph-st" style="font-size:11px;color:#059669;margin-top:4px;"></div>
     </div>
@@ -4444,6 +4548,30 @@ function openSubmitReceiptModal() {
       <button type="button" id="btn-rc-send" onclick="submitReceiptClaim()" class="btn-green" style="flex:1.4;margin:0;">Отправить</button>
       <button type="button" onclick="closeModal()" class="btn-red" style="flex:1;margin:0;">Отмена</button>
     </div>`);
+}
+
+function updateRecPhotosLabel() {
+  const f1 = document.getElementById('rc-photo')?.files?.length || 0;
+  const f2 = document.getElementById('rc-gal')?.files?.length || 0;
+  const total = f1 + f2;
+  const lbl = document.getElementById('rc-ph-st');
+  if (lbl) lbl.textContent = total > 0 ? `✅ Выбрано фото чеков: ${total} шт.` : '';
+}
+
+async function compressImageFile(file) {
+  return await new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 950 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', 0.74));
+    };
+    img.onerror = () => resolve(null);
+    img.src = URL.createObjectURL(file);
+  });
 }
 
 async function submitReceiptClaim() {
@@ -4454,38 +4582,66 @@ async function submitReceiptClaim() {
   const btn = document.getElementById('btn-rc-send');
   if (btn) { btn.disabled = true; btn.textContent = 'Отправка...'; }
 
-  let docId = 0;
-  if (typeof uploadToolPhoto === 'function') {
-    const photo = await uploadToolPhoto(['rc-photo', 'rc-gal']);
-    if (photo) {
-      const resD = await api('object_docs', 'POST', { object_id: 1, title: `Чек (${user.name}): ${desc || sum + ' ₽'}`, url: photo }).catch(() => []);
-      if (Array.isArray(resD) && resD[0]) docId = resD[0].id;
+  const files = [
+    ...Array.from(document.getElementById('rc-photo')?.files || []),
+    ...Array.from(document.getElementById('rc-gal')?.files || [])
+  ];
+  const docIds = [];
+  for (const f of files) {
+    const dataUrl = await compressImageFile(f);
+    if (dataUrl) {
+      const resD = await api('object_docs', 'POST', { object_id: 1, title: `Чек (${user.name}): ${desc || sum + ' ₽'}`, url: dataUrl }).catch(() => []);
+      if (Array.isArray(resD) && resD[0]) docIds.push(resD[0].id);
     }
   }
 
-  const comment = `[К_ВОЗМЕЩЕНИЮ] ${desc} | SUM:${sum}${docId ? ' | DOC:' + docId : ''}`;
+  const initStatus = user.role === 'admin' ? (getEmpAdvanceBalance(user.id) >= sum ? 'СПИСАНО_ПОДОТЧЁТ' : 'К_ВОЗМЕЩЕНИЮ') : 'ОЖИДАЕТ';
+  const comment = `[${initStatus}] ${desc} | SUM:${sum}${docIds.length ? ' | DOC:' + docIds.join(',') : ''}`;
   await api('logs', 'POST', { employee_id: user.id, object_id: 1, action: 'Подотчётный чек', comment: comment.slice(0, 250), created_at: new Date().toISOString() });
   closeModal();
   await refresh();
   renderReceiptsTab();
 }
 
-async function compensateReceipt(id) {
+async function acceptReceiptAutopilot(id) {
   const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));
   if (!rawLog) return;
   const r = parseRecLog(rawLog);
   const emp = emps.find(e => Number(e.id) === Number(r.empId));
+  const advBal = getEmpAdvanceBalance(r.empId);
+  const docsTag = r.docIds.length ? ` | DOC:${r.docIds.join(',')}` : '';
 
-  if (user.role === 'foreman' && Number(r.empId) !== Number(user.id)) {
-    const fromPocket = confirm(`Возместить ${r.sum.toLocaleString('ru-RU')} ₽ сотруднику (${emp ? emp.name : ''}) ИЗ СВОИХ ЛИЧНЫХ ДЕНЕГ?\n\n• ОК — Из своих (чек закроется, а долг перейдёт на вас для возврата от руководителя)\n• Отмена — Ничего не делать`);
-    if (!fromPocket) return;
-    await api('logs?id=eq.' + id, 'PATCH', { comment: `[ВОЗМЕЩЕНО] ${r.desc} | SUM:${r.sum}${r.docId ? ' | DOC:' + r.docId : ''}` });
-    const bossComment = `[К_ВОЗМЕЩЕНИЮ] Возмещение за ${emp ? emp.name : 'сотрудника'}${r.desc ? ' (' + r.desc + ')' : ''} | SUM:${r.sum}${r.docId ? ' | DOC:' + r.docId : ''}`;
-    await api('logs', 'POST', { employee_id: user.id, object_id: 1, action: 'Подотчётный чек', comment: bossComment.slice(0, 250), created_at: new Date().toISOString() });
+  if (advBal > 0) {
+    const ok = await uiConfirm(`У сотрудника (${emp ? emp.name : ''}) в подотчёте ${advBal.toLocaleString('ru-RU')} ₽.\n\nПринять чек на ${r.sum.toLocaleString('ru-RU')} ₽ и автоматически списать его с подотчёта?`, 'Принять и списать', 'btn-green');
+    if (!ok) return;
+    await api('logs?id=eq.' + id, 'PATCH', { comment: `[СПИСАНО_ПОДОТЧЁТ] ${r.desc} | SUM:${r.sum}${docsTag}`.slice(0, 250) });
   } else {
-    if (!confirm(`Отметить чек на ${r.sum.toLocaleString('ru-RU')} ₽ как возмещённый?`)) return;
-    await api('logs?id=eq.' + id, 'PATCH', { comment: `[ВОЗМЕЩЕНО] ${r.desc} | SUM:${r.sum}${r.docId ? ' | DOC:' + r.docId : ''}` });
+    const ok = await uiConfirm(`Принять чек от ${emp ? emp.name : 'сотрудника'} на ${r.sum.toLocaleString('ru-RU')} ₽?\n\nСумма автоматически добавится к его выплате в разделе «Финансы».`, 'Принять в выплату', 'btn-green');
+    if (!ok) return;
+    await api('logs?id=eq.' + id, 'PATCH', { comment: `[К_ВОЗМЕЩЕНИЮ] ${r.desc} | SUM:${r.sum}${docsTag}`.slice(0, 250) });
   }
+  await refresh();
+  renderReceiptsTab();
+}
+
+function rejectReceiptModal(id) {
+  openModal(`<h3>↩️ Вернуть чек на исправление</h3>
+    <input id="rec-rej-reason" placeholder="Причина (напр. не видно сумму или не тот объект)">
+    <div class="row">
+      <button type="button" onclick="confirmRejectReceipt(${id})" class="btn-green">Вернуть</button>
+      <button type="button" onclick="closeModal()" class="btn-red">Отмена</button>
+    </div>`);
+}
+
+async function confirmRejectReceipt(id) {
+  const rawLog = (tLogs || []).find(x => Number(x.id) === Number(id));
+  if (!rawLog) return;
+  const r = parseRecLog(rawLog);
+  const reason = (document.getElementById('rec-rej-reason')?.value || '').trim();
+  const nextDesc = reason ? `${r.desc} (Возврат: ${reason})` : r.desc;
+  const docsTag = r.docIds.length ? ` | DOC:${r.docIds.join(',')}` : '';
+  await api('logs?id=eq.' + id, 'PATCH', { comment: `[ВОЗВРАТ] ${nextDesc} | SUM:${r.sum}${docsTag}`.slice(0, 250) });
+  closeModal();
   await refresh();
   renderReceiptsTab();
 }
@@ -4495,12 +4651,20 @@ function editReceiptLog(id) {
   if (!rawLog) return;
   const r = parseRecLog(rawLog);
   const isStaff = user.role === 'admin' || user.role === 'foreman';
+  const stSelectHtml = isStaff
+    ? `<select id="edit-rec-st" style="margin:0;flex:1;">
+        <option value="ОЖИДАЕТ" ${r.stRaw === 'ОЖИДАЕТ' ? 'selected' : ''}>На проверке</option>
+        <option value="СПИСАНО_ПОДОТЧЁТ" ${r.stRaw === 'СПИСАНО_ПОДОТЧЁТ' ? 'selected' : ''}>Списано с подотчёта</option>
+        <option value="К_ВОЗМЕЩЕНИЮ" ${r.stRaw === 'К_ВОЗМЕЩЕНИЮ' ? 'selected' : ''}>В расчёт ЗП</option>
+        <option value="ВОЗМЕЩЕНО" ${r.stRaw === 'ВОЗМЕЩЕНО' ? 'selected' : ''}>Выплачено</option>
+      </select>`
+    : '';
   openModal(`<h3 style="display:flex;align-items:center;gap:6px;">${EDIT_SVG} <span>Редактировать чек</span></h3>
     <input id="edit-rec-sum" type="number" step="any" value="${r.sum}" placeholder="Сумма, ₽">
     <input id="edit-rec-desc" value="${String(r.desc || '').replace(/"/g, '&quot;')}" placeholder="Комментарий">
     <div class="row" style="gap:6px;margin-top:6px;">
       <input id="edit-rec-date" type="date" value="${r.date}" style="margin:0;flex:1;">
-      ${isStaff ? `<select id="edit-rec-st" style="margin:0;flex:1;"><option value="К_ВОЗМЕЩЕНИЮ" ${!r.isDone ? 'selected' : ''}>К возмещению</option><option value="ВОЗМЕЩЕНО" ${r.isDone ? 'selected' : ''}>Возмещено</option></select>` : ''}
+      ${stSelectHtml}
     </div>
     <div class="row" style="margin-top:10px;"><button type="button" onclick="saveEditedReceiptLog(${r.id})" class="btn-green">Сохранить</button><button type="button" onclick="closeModal()" class="btn-red">Отмена</button></div>`);
 }
@@ -4513,10 +4677,11 @@ async function saveEditedReceiptLog(id) {
   const desc = (document.getElementById('edit-rec-desc')?.value || '').trim();
   const dateVal = document.getElementById('edit-rec-date')?.value || r.date;
   const stEl = document.getElementById('edit-rec-st');
-  const st = stEl ? stEl.value : (r.isDone ? 'ВОЗМЕЩЕНО' : 'К_ВОЗМЕЩЕНИЮ');
+  const st = stEl ? stEl.value : (r.isRejected ? 'ОЖИДАЕТ' : r.stRaw);
   if (sum <= 0) return alert('Укажите корректную сумму чека');
 
-  const patchData = { comment: `[${st}] ${desc} | SUM:${sum}${r.docId ? ' | DOC:' + r.docId : ''}`.slice(0, 250) };
+  const docsTag = r.docIds.length ? ` | DOC:${r.docIds.join(',')}` : '';
+  const patchData = { comment: `[${st}] ${desc} | SUM:${sum}${docsTag}`.slice(0, 250) };
   if (/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) patchData.created_at = dateVal + 'T12:00:00';
   await api('logs?id=eq.' + id, 'PATCH', patchData);
   closeModal();
@@ -4525,7 +4690,7 @@ async function saveEditedReceiptLog(id) {
 }
 
 async function forceDelReceiptLog(id) {
-  if (!confirm('Удалить этот чек?')) return;
+  if (!(await uiConfirm('Удалить этот чек?', 'Удалить'))) return;
   await api('logs?id=eq.' + id, 'DELETE');
   await refresh();
   renderReceiptsTab();

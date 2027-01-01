@@ -197,7 +197,7 @@ async function resetDemoMode(emptyStart = true) {
   const msg = emptyStart
     ? 'Очистить все примеры и начать с абсолютно чистого листа?'
     : 'Загрузить стартовый пример с готовым объектом и сметой?';
-  if (!confirm(msg)) return;
+  if (!(await uiConfirm(msg))) return;
   localStorage.removeItem('portal_demo_db');
   const db = getDemoDb(emptyStart);
   saveSession(db.employees[0]);
@@ -682,12 +682,24 @@ function openFeaturesModal() {
     <button type="button" onclick="saveCompanyProfileData();closeModal()" class="btn-dark">Готово</button>`);
 }
 
-function editHubPlanModal() {
+function getHubGoalConfig() {
   const sysCfg = getSysConfigObj();
-  const curPlan = Number(sysCfg.month_plan || localStorage.getItem('portal_month_plan') || 500000);
-  openModal(`<h3>🎯 План чистой прибыли</h3>
-    <label style="font-size:12px;color:#64748b;display:block;margin-bottom:4px;">Целевая сумма на один месяц, ₽ (годовой план считается автоматически):</label>
-    <input id="hub-plan-inp" type="number" step="any" value="${curPlan}" placeholder="Напр. 500000" style="font-size:16px;font-weight:700;">
+  const y = new Date().getFullYear();
+  const amount = Number(sysCfg.goal_amount || sysCfg.month_plan || localStorage.getItem('portal_month_plan') || 500000);
+  const from = sysCfg.goal_from || localStorage.getItem('portal_goal_from') || `${y}-01-01`;
+  const to = sysCfg.goal_to || localStorage.getItem('portal_goal_to') || `${y}-12-31`;
+  return { amount, from, to };
+}
+
+function editHubPlanModal() {
+  const g = getHubGoalConfig();
+  openModal(`<h3>🎯 Цель чистой прибыли</h3>
+    <label style="font-size:12px;color:#64748b;display:block;margin-bottom:3px;">Целевая сумма прибыли за период, ₽:</label>
+    <input id="hub-plan-inp" type="number" step="any" value="${g.amount}" placeholder="Напр. 3000000" style="font-size:16px;font-weight:700;margin-bottom:8px;">
+    <div class="row" style="gap:6px;margin-bottom:8px;">
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;display:block;margin-bottom:2px;">Дата начала:</small><input id="hub-goal-from" type="date" value="${g.from}" style="margin:0;"></div>
+      <div style="flex:1;"><small style="color:#64748b;font-size:11px;display:block;margin-bottom:2px;">Дата окончания:</small><input id="hub-goal-to" type="date" value="${g.to}" style="margin:0;"></div>
+    </div>
     <div class="row" style="margin-top:8px;">
       <button type="button" onclick="saveHubPlanFromModal()" class="btn-green">Сохранить</button>
       <button type="button" onclick="closeModal()" class="btn-red">Отмена</button>
@@ -697,9 +709,17 @@ function editHubPlanModal() {
 
 async function saveHubPlanFromModal() {
   const num = Math.max(0, Number(document.getElementById('hub-plan-inp')?.value) || 0);
-  try { localStorage.setItem('portal_month_plan', String(num)); } catch (e) {}
+  const from = document.getElementById('hub-goal-from')?.value || `${new Date().getFullYear()}-01-01`;
+  const to = document.getElementById('hub-goal-to')?.value || `${new Date().getFullYear()}-12-31`;
+  try {
+    localStorage.setItem('portal_month_plan', String(num));
+    localStorage.setItem('portal_goal_from', from);
+    localStorage.setItem('portal_goal_to', to);
+  } catch (e) {}
   const cfg = getFeatures();
-  cfg.month_plan = num;
+  cfg.goal_amount = num;
+  cfg.goal_from = from;
+  cfg.goal_to = to;
   closeModal();
   await saveFeatures(cfg);
 }
@@ -776,8 +796,8 @@ if (isDemoMode()) {
   document.getElementById('hub-proj-btn')?.classList.toggle('hidden', isWorker);
   document.getElementById('hub-journal-btn')?.classList.toggle('hidden', !feat.salary);
   const jLbl = document.getElementById('hub-journal-lbl');
-  if (jLbl) jLbl.textContent = isWorker ? 'Мои смены и ЗП' : 'Табель и наряды';
-  document.getElementById('hub-salary-btn')?.classList.toggle('hidden', !feat.salary || !isAdmin);
+  if (jLbl) jLbl.textContent = isWorker ? 'Мои работы и ЗП' : 'Работы';
+  document.getElementById('hub-salary-btn')?.classList.toggle('hidden', !feat.salary || (!isAdmin && !isForeman));
   document.getElementById('hub-overhead-btn')?.classList.toggle('hidden', !isAdmin || !feat.overhead);
   document.getElementById('hub-reports-btn')?.classList.toggle('hidden', !isAdmin || !feat.reports);
   document.getElementById('hub-emps-btn')?.classList.toggle('hidden', !isAdmin || !feat.salary);
@@ -805,14 +825,7 @@ if (isDemoMode()) {
   const statsEl = document.getElementById('admin-hub-stats');
   if (isAdmin) {
     statsEl.classList.remove('hidden');
-    const now = new Date();
-    const curMonthPrefix = now.toISOString().slice(0, 7);
-    const curYearPrefix = String(now.getFullYear());
-    const periodPrefix = hubPeriod === 'month' ? curMonthPrefix : curYearPrefix;
-    const monthsNom = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-    const periodTitle = hubPeriod === 'month' ? `${monthsNom[now.getMonth()]} ${now.getFullYear()}` : `С начала ${now.getFullYear()} года`;
-
-    const activeObjsList = objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) !== 'done' : x.status !== 'done'));
+        const activeObjsList = objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) !== 'done' : x.status !== 'done'));
     const clientDebt = activeObjsList.reduce((sum, o) => {
       const oStIds = new Set(stages.filter(s => Number(s.object_id) === Number(o.id)).map(s => Number(s.id)));
       const oTotal = stageItems.filter(i => i.estimate_type === 'fact' && oStIds.has(Number(i.stage_id))).reduce((s, i) => s + Number(i.qty || 0) * Number(i.client_price || 0), 0);
@@ -838,7 +851,12 @@ if (isDemoMode()) {
       return sum + Math.max(0, earned - paid);
     }, 0);
 
-    const inPeriod = d => String(d || '').startsWith(periodPrefix);
+    const goal = getHubGoalConfig();
+    const inPeriod = d => {
+      const day = String(d || '').slice(0, 10);
+      if (!day) return false;
+      return (!goal.from || day >= goal.from) && (!goal.to || day <= goal.to);
+    };
     const pInc = stagePays.filter(p => inPeriod(p.pay_date || p.created_at)).reduce((s, p) => s + Number(p.amount || 0), 0);
     const pOh = overheads.filter(o => inPeriod(o.expense_date || o.created_at)).reduce((s, o) => s + Number(o.amount || 0), 0);
     const pWork = wLogs.filter(w => w.status === 'approved' && !isLegacySalHub(w) && inPeriod(w.created_at)).reduce((s, w) => s + Number(w.total || 0), 0);
@@ -849,14 +867,13 @@ if (isDemoMode()) {
     }).reduce((s, p) => s + Number(p.amount || 0), 0);
     const pProfit = pInc - pWork - pMat - pOh - pOffice;
 
-    const sysCfg = getSysConfigObj();
-    const monthPlan = Number(sysCfg.month_plan || localStorage.getItem('portal_month_plan') || 500000);
-    const monthsPassed = now.getMonth() + 1;
-    const targetPlan = hubPeriod === 'month' ? monthPlan : monthPlan * monthsPassed;
-           const pct = targetPlan > 0 ? Math.max(0, Math.round((pProfit / targetPlan) * 100)) : 0;
+    const targetPlan = goal.amount;
+    const pct = targetPlan > 0 ? Math.max(0, Math.round((pProfit / targetPlan) * 100)) : 0;
     const barPct = Math.min(100, pct);
     const barColor = pProfit >= targetPlan ? '#10b981' : '#f59e0b';
     const profitRounded = Math.round(pProfit);
+    const fmtShort = iso => { const p = String(iso || '').split('-'); return p.length === 3 ? `${p[2]}.${p[1]}.${p[0].slice(2)}` : iso; };
+    const goalPeriodLabel = `${fmtShort(goal.from)} — ${fmtShort(goal.to)}`;
 
     const pendCount = wLogs.filter(w => w.status === 'pending').length;
     const doneObjIds = new Set(objs.filter(x => x.id !== 1 && (typeof getObjStatus === 'function' ? getObjStatus(x.id) === 'done' : x.status === 'done')).map(x => Number(x.id)));
@@ -877,16 +894,10 @@ if (isDemoMode()) {
       })()}
       <div class="stat-box" onclick="openModule('projects')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">В работе ➔</small><strong style="font-size:14px;">${activeObjsList.length} об.</strong></div>
       <div class="stat-box" onclick="openModule('tools')" style="cursor:pointer;padding:6px 8px;"><small style="font-size:10px;">Склад ➔</small><strong style="font-size:14px;">${Math.round(stockTotal).toLocaleString('ru-RU')} ₽</strong></div>
-      <div style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:10px;border-radius:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
-          <span style="font-size:12px;color:#cbd5e1;font-weight:700;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">${svgBox(UI_SVG_PATHS['🎯'], 14)} Прибыль</span>
-          <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-            <div style="background:rgba(15,23,42,.55);padding:2px;border-radius:8px;display:inline-flex;gap:2px;border:1px solid rgba(255,255,255,.12);">
-              <button type="button" onclick="setHubPeriod('month')" style="margin:0;padding:4px 8px;font-size:10.5px;font-weight:700;border-radius:6px;width:auto;min-height:auto;border:none;white-space:nowrap;background:${hubPeriod === 'month' ? '#059669' : 'transparent'};color:${hubPeriod === 'month' ? '#fff' : '#cbd5e1'};">Месяц</button>
-              <button type="button" onclick="setHubPeriod('year')" style="margin:0;padding:4px 8px;font-size:10.5px;font-weight:700;border-radius:6px;width:auto;min-height:auto;border:none;white-space:nowrap;background:${hubPeriod === 'year' ? '#059669' : 'transparent'};color:${hubPeriod === 'year' ? '#fff' : '#cbd5e1'};">С начала года</button>
-            </div>
-            <button type="button" onclick="editHubPlanModal()" title="Изменить цель" style="margin:0;width:26px;height:26px;min-height:26px;padding:0;border-radius:7px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${svgBox(UI_SVG_PATHS['✏️'], 12)}</button>
-          </div>
+            <div style="grid-column:1/-1;background:rgba(255,255,255,.07);padding:10px;border-radius:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+          <span style="font-size:12px;color:#cbd5e1;font-weight:700;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">${svgBox(UI_SVG_PATHS['🎯'], 14)} Цель (${goalPeriodLabel})</span>
+          <button type="button" onclick="editHubPlanModal()" title="Изменить цель и период" style="margin:0;width:26px;height:26px;min-height:26px;padding:0;border-radius:7px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${svgBox(UI_SVG_PATHS['✏️'], 12)}</button>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;gap:8px;">
           <div style="font-size:13.5px;color:#e2e8f0;white-space:nowrap;"><strong style="color:${profitRounded >= 0 ? '#34d399' : '#fb7185'};font-size:15px;">${profitRounded.toLocaleString('ru-RU')} ₽</strong> <span style="opacity:.75;">/ ${Math.round(targetPlan).toLocaleString('ru-RU')} ₽</span></div>
@@ -1050,14 +1061,14 @@ function openModule(mod) {
   if (targetModEl) targetModEl.classList.remove('hidden');
    if (mod === 'tools') { document.getElementById('t-hdr').innerHTML = makeHdr('🧰 Склад'); document.getElementById('nav-tools').classList.remove('hidden'); if (typeof showToolTab === 'function') showToolTab('tools'); }
   else if (mod === 'projects') { document.getElementById('p-hdr').innerHTML = makeHdr('🏗️ Объекты'); if (typeof backToObjList === 'function') backToObjList(); }
-    else if (mod === 'journal') {
+      else if (mod === 'journal') {
     document.getElementById('mod-salary').classList.remove('hidden');
-    document.getElementById('s-hdr').innerHTML = makeHdr(user.role === 'worker' ? '🛠️ Мои смены и ЗП' : '🛠️ Табель и наряды');
+    document.getElementById('s-hdr').innerHTML = makeHdr(user.role === 'worker' ? '🛠️ Мои работы и ЗП' : '🛠️ Работы');
     if (typeof showSalTab === 'function') showSalTab('journal');
   }
   else if (mod === 'salary') {
-    document.getElementById('s-hdr').innerHTML = makeHdr('💳 Зарплаты и расчёты');
-    if (typeof showSalTab === 'function') showSalTab('pays');
+    document.getElementById('s-hdr').innerHTML = makeHdr('💳 Финансы');
+    if (typeof showSalTab === 'function') showSalTab(user.role === 'foreman' ? 'receipts' : 'pays');
   }
   else if (mod === 'overhead') { document.getElementById('oh-hdr').innerHTML = makeHdr('🧾 Накладные расходы'); if (typeof renderOverheads === 'function') renderOverheads(); }
   else if (mod === 'reports') { document.getElementById('r-hdr').innerHTML = makeHdr('📊 Отчёты'); if (typeof initReports === 'function') initReports(); }
@@ -1207,7 +1218,7 @@ function showUiDialog({ title = '', message = '', inputVal = null, okText = 'OK'
 window.alert = msg => {
   showUiDialog({ title: 'ℹ️ Уведомление', message: msg, okText: 'Понятно', okClass: 'btn-green' });
 };
-window.uiConfirm = (msg, okText = 'Подтвердить', okClass = 'btn-red') =>
+window.uiConfirm = (msg, okText = 'Подтвердить', okClass = 'btn-green') =>
   showUiDialog({ title: 'Подтверждение', message: msg, okText, okClass, cancelText: 'Отмена' });
 window.uiPrompt = (msg, defVal = '') =>
   showUiDialog({ title: 'Ввод данных', message: msg, inputVal: defVal, okText: 'Сохранить', okClass: 'btn-green', cancelText: 'Отмена' });
@@ -1227,7 +1238,7 @@ function renderRefs() {
     const subInfo = isOff
       ? `Без входа · Автоначисление: ${dayNum}-го числа · Оклад: ${Number(e.base_salary || 0).toLocaleString('ru-RU')} ₽/мес`
       : `ПИН: ${e.pin} · Оклад: ${Number(e.base_salary || 0).toLocaleString('ru-RU')} ${e.salary_type === 'day' ? '₽/день' : '₽/мес'}`;
-    return `<div class="list-row"><div><strong>${e.name}</strong> <span class="badge stock">${roleName(e.role)}</span><br><small style="color:#64748b;">${subInfo}</small></div><div class="row"><button onclick="editEmpModal(${e.id})" class="btn-sm">✏️</button><button onclick="delEmp(${e.id})" class="btn-sm btn-red">✕</button></div></div>`;
+    return `<div class="list-row"><div><strong>${e.name}</strong> <span class="badge stock">${roleName(e.role)}</span><br><small style="color:#64748b;">${subInfo}</small></div><div class="row" style="gap:4px;"><button type="button" onclick="editEmpModal(${e.id})" class="btn-sm btn-edit btn-icon" title="Редактировать">${EDIT_SVG}</button><button type="button" onclick="delEmp(${e.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button></div></div>`;
   }).join('');
   renderRefPriceList();
 }
@@ -1355,16 +1366,15 @@ function renderRefPriceList() {
     const items = groups[c];
     const isOpen = q.length > 0 || openRefCats.has(c);
     const safeCat = c.replace(/'/g, "\\'");
-    const body = isOpen ? items.map(w => `
-      <div class="list-row" style="padding:7px 4px;gap:8px;border-bottom:1px solid #f1f5f9;">
-        <div style="flex:1;min-width:0;font-size:13px;"><strong>${w.name}</strong> <small style="color:#94a3b8;">(${w.unit || 'шт'})</small></div>
-        <div style="text-align:right;line-height:1.25;font-size:12px;">
-          <div>Клиент: <strong>${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong></div>
-          <div style="color:#059669;font-size:11px;">ЗП: ${Number(w.rate || 0).toLocaleString('ru-RU')} ₽</div>
-        </div>
-        <div class="row" style="gap:4px;">
-          <button type="button" onclick="editWorkTypeModal(${w.id})" class="btn-sm" style="padding:4px 7px;">✏️</button>
-          <button type="button" onclick="delWorkType(${w.id})" class="btn-sm btn-red" style="padding:4px 7px;">✕</button>
+      const body = isOpen ? items.map(w => `
+      <div style="padding:8px 4px;border-bottom:1px solid #f1f5f9;">
+        <div style="font-size:13px;line-height:1.3;color:#0f172a;margin-bottom:5px;"><strong>${w.name}</strong> <small style="color:#64748b;">(${w.unit || 'шт'})</small></div>
+        <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
+          <div style="font-size:12px;color:#334155;">Клиент: <strong>${Number(w.client_rate || 0).toLocaleString('ru-RU')} ₽</strong> · <span style="color:#059669;">ЗП: <strong>${Number(w.rate || 0).toLocaleString('ru-RU')} ₽</strong></span></div>
+          <div class="row" style="gap:4px;flex-shrink:0;">
+            <button type="button" onclick="editWorkTypeModal(${w.id})" class="btn-sm btn-edit btn-icon" title="Редактировать">${EDIT_SVG}</button>
+            <button type="button" onclick="delWorkType(${w.id})" class="btn-sm btn-red btn-icon" title="Удалить">${TRASH_SVG}</button>
+          </div>
         </div>
       </div>`).join('') : '';
 
@@ -1498,7 +1508,7 @@ async function saveEmp(id) {
 }
 
 
-async function delEmp(id) { if (confirm('Удалить сотрудника?')) { await api('employees?id=eq.' + id, 'DELETE'); await refresh(); } }
+async function delEmp(id) { if (await uiConfirm('Удалить сотрудника?')) { await api('employees?id=eq.' + id, 'DELETE'); await refresh(); } }
 
 function openAddWorkTypeModal() {
   const cats = getWorkCategories();
@@ -1578,7 +1588,7 @@ async function saveWorkType(id) {
   await refresh();
 }
 
-async function delWorkType(id) { if (confirm('Удалить позицию из прайса?')) { await api('work_types?id=eq.' + id, 'DELETE'); await refresh(); } }
+async function delWorkType(id) { if (await uiConfirm('Удалить позицию из прайса?')) { await api('work_types?id=eq.' + id, 'DELETE'); await refresh(); } }
 
 function downloadPriceTemplate() {
   if (typeof XLSX === 'undefined') return alert('Excel библиотека не загружена');

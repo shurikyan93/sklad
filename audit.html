@@ -472,6 +472,19 @@ function copyRoomPrompt() {
   renderRooms();
   alert('Шаблон успешно скопирован!');
 }
+function openBulkRoomsModal() {
+  openModal(`<h3 style="margin-bottom:8px;">⚙️ Управление списком номеров</h3>
+    <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Сейчас в базе номеров: <strong>${Object.keys(auditState.rooms).length}</strong>.</p>
+    <button type="button" onclick="resetToHotel107Grid()" class="btn-green" style="width:100%;margin-bottom:10px;">🏨 Загрузить 107 номеров (2–5 этажи)</button>
+    <div class="row">
+      <input id="blk-from" type="number" placeholder="С номера">
+      <input id="blk-to" type="number" placeholder="По номер">
+    </div>
+    <div class="row">
+      <button type="button" onclick="addBulkRange()" class="btn-blue" style="flex:1.3;">Добавить диапазон</button>
+      <button type="button" onclick="closeModal()" class="btn-gray" style="flex:1;">Закрыть</button>
+    </div>`);
+}
 
 async function addBulkRange() {
   const a = Number(document.getElementById('blk-from')?.value), b = Number(document.getElementById('blk-to')?.value);
@@ -545,6 +558,17 @@ function delExtraWorkRow(idx) {
   saveAuditData();
 }
 
+function onSummaryPriceInput(key, val, qty) {
+  const pr = Number(val) || 0;
+  auditState.prices[key] = pr;
+  const rowSumEl = document.getElementById('wsum-' + key);
+  if (rowSumEl) rowSumEl.textContent = (pr * qty).toLocaleString('ru-RU') + ' ₽';
+  const { workList } = calcPurchaseAndWorkData();
+  const grand = workList.reduce((s, it) => s + (Number(auditState.prices[it.key] || 0) * it.qty), 0);
+  const grandEl = document.getElementById('wgrand-total');
+  if (grandEl) grandEl.textContent = grand.toLocaleString('ru-RU') + ' ₽';
+}
+
 function renderSummary() {
   const { purchaseList, workList } = calcPurchaseAndWorkData();
   const box = document.getElementById('summary-table');
@@ -556,8 +580,8 @@ function renderSummary() {
     grandWork += sum;
     return `<div class="list-row" style="gap:6px;">
       <div style="flex:1;min-width:0;font-size:12.5px;"><strong>${it.name}</strong><br><small style="color:#64748b;">Объём: ${it.qty} ${it.unit}</small></div>
-      <input type="number" value="${pr || ''}" placeholder="Расценка" oninput="auditState.prices['${it.key}']=Number(this.value)||0;renderSummary();" onblur="saveAuditData()" style="width:84px;margin:0;padding:6px;text-align:right;">
-      <strong style="width:86px;text-align:right;font-size:13px;color:#059669;">${sum.toLocaleString('ru-RU')} ₽</strong>
+      <input type="number" step="any" value="${pr || ''}" placeholder="Расценка" oninput="onSummaryPriceInput('${it.key}', this.value, ${it.qty})" onblur="saveAuditData()" style="width:84px;margin:0;padding:6px;text-align:right;">
+      <strong id="wsum-${it.key}" style="width:86px;text-align:right;font-size:13px;color:#059669;">${sum.toLocaleString('ru-RU')} ₽</strong>
     </div>`;
   }).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Отметьте номера и линии для расчёта работ</div>';
 
@@ -586,7 +610,7 @@ function renderSummary() {
       </div>
       <div style="margin-top:10px;padding-top:10px;border-top:2px solid #cbd5e1;display:flex;justify-content:space-between;font-size:15px;">
         <strong>Итого стоимость работ:</strong>
-        <strong style="color:#059669;">${grandWork.toLocaleString('ru-RU')} ₽</strong>
+        <strong id="wgrand-total" style="color:#059669;">${grandWork.toLocaleString('ru-RU')} ₽</strong>
       </div>
     </div>
 

@@ -122,22 +122,33 @@ async function api(path, method = 'GET', body = null) {
   return txt ? JSON.parse(txt) : null;
 }
 
-function defaultRoomObj(num) {
+function defaultRoomObj(num, floor = 2) {
   const equip = {};
   BASE_EQUIP.forEach(e => { equip[e.key] = { have: true, need: 0 }; });
-  return { num: String(num), status: 'none', inspector: auditState.lastInspector || '', clientRep: auditState.lastClientRep || '', equip, customEquip: [], lines: [], photos: [], note: '' };
+  return { num: String(num), floor: Number(floor) || 2, status: 'none', inspector: auditState.lastInspector || '', clientRep: auditState.lastClientRep || '', equip, customEquip: [], lines: [], photos: [], note: '' };
 }
 
 function generateInitial107() {
-  const floors = [
-    { f: 2, cnt: 27 }, { f: 3, cnt: 27 }, { f: 4, cnt: 27 }, { f: 5, cnt: 26 }
+  const spec = [
+    { f: 2, list: ['1А', ...Array.from({ length: 14 }, (_, i) => String(i + 1))] },
+    { f: 3, list: ['15А', ...Array.from({ length: 15 }, (_, i) => String(i + 15))] },
+    { f: 4, list: ['30А', ...Array.from({ length: 37 }, (_, i) => String(i + 30))] },
+    { f: 5, list: ['67А', ...Array.from({ length: 37 }, (_, i) => String(i + 67))] }
   ];
-  floors.forEach(({ f, cnt }) => {
-    for (let i = 1; i <= cnt; i++) {
-      const n = String(f * 100 + i);
-      if (!auditState.rooms[n]) auditState.rooms[n] = defaultRoomObj(n);
-    }
+  spec.forEach(({ f, list }) => {
+    list.forEach(n => {
+      if (!auditState.rooms[n]) auditState.rooms[n] = defaultRoomObj(n, f);
+    });
   });
+}
+
+async function resetToHotel107Grid() {
+  if (!confirm('Пересоздать список на 107 номеров (2 эт: 1А, 1–14; 3 эт: 15А, 15–29; 4 эт: 30А, 30–66; 5 эт: 67А, 67–103)? Текущие тестовые номера 201–526 будут заменены.')) return;
+  auditState.rooms = {};
+  generateInitial107();
+  closeModal();
+  renderRooms();
+  await saveAuditData();
 }
 
 async function loadAuditData() {
@@ -197,8 +208,25 @@ function setRoomFilter(f) {
   renderRooms();
 }
 
+function detectFloorByNum(r) {
+  if (r.floor) return Number(r.floor);
+  const n = parseInt(String(r.num), 10);
+  if (n >= 1 && n <= 14) return 2;
+  if (n >= 15 && n <= 29) return 3;
+  if (n >= 30 && n <= 66) return 4;
+  if (n >= 67 && n <= 103) return 5;
+  return 2;
+}
+
+function sortRoomNums(a, b) {
+  const sa = String(a.num), sb = String(b.num);
+  const na = parseInt(sa, 10) || 0, nb = parseInt(sb, 10) || 0;
+  if (na !== nb) return na - nb;
+  return sb.localeCompare(sa, 'ru');
+}
+
 function renderRooms() {
-  const allRooms = Object.values(auditState.rooms).sort((a, b) => String(a.num).localeCompare(String(b.num), 'ru', { numeric: true }));
+  const allRooms = Object.values(auditState.rooms).sort(sortRoomNums);
   const okCnt = allRooms.filter(r => r.status === 'ok').length;
   const warnCnt = allRooms.filter(r => r.status === 'warn').length;
   document.getElementById('top-stats').innerHTML = `
@@ -214,11 +242,11 @@ function renderRooms() {
 
   const byFloor = {};
   filtered.forEach(r => {
-    const fl = String(r.num).length >= 3 ? String(r.num).slice(0, -2) + ' этаж' : 'Номера';
+    const fl = detectFloorByNum(r) + ' этаж';
     (byFloor[fl] = byFloor[fl] || []).push(r);
   });
 
-  box.innerHTML = Object.entries(byFloor).map(([fl, list]) => `
+  box.innerHTML = Object.entries(byFloor).sort((a, b) => parseInt(a[0]) - parseInt(b[0])).map(([fl, list]) => `
     <div class="card" style="padding:10px;">
       <div style="font-size:12px;font-weight:700;color:#64748b;margin-bottom:8px;">${fl} (${list.length})</div>
       <div class="rooms-grid">${list.map(r => {
@@ -290,7 +318,7 @@ function openRoomModal(num) {
 
   openModal(`
     <div class="row" style="justify-content:space-between;margin-bottom:10px;">
-      <h3 style="margin:0;">🏨 Номер № ${r.num}</h3>
+      <h3 style="margin:0;display:flex;align-items:center;gap:6px;">🏨 Номер № ${r.num} <button type="button" onclick="renameAuditRoom()" class="btn-gray btn-sm" style="padding:3px 7px;" title="Изменить номер">✏️</button></h3>
       <div class="row" style="gap:6px;">
         <button type="button" onclick="copyRoomPrompt()" class="btn-gray btn-sm">📋 Копировать в...</button>
         <button type="button" onclick="closeModal()" class="btn-gray btn-sm" style="border-radius:50%;width:32px;height:32px;padding:0;">✕</button>
@@ -406,6 +434,21 @@ async function addRoomPhoto(inp) {
 }
 function delRoomPhoto(idx) { collectRoomForm(); auditState.rooms[curRoomNum].photos.splice(idx, 1); openRoomModal(curRoomNum); }
 
+async function renameAuditRoom() {
+  collectRoomForm();
+  const nextNum = (prompt('Новый номер помещения:', curRoomNum) || '').trim();
+  if (!nextNum || nextNum === curRoomNum) return;
+  if (auditState.rooms[nextNum]) return alert(`Номер «${nextNum}» уже существует!`);
+  const roomObj = auditState.rooms[curRoomNum];
+  roomObj.num = nextNum;
+  auditState.rooms[nextNum] = roomObj;
+  delete auditState.rooms[curRoomNum];
+  curRoomNum = nextNum;
+  renderRooms();
+  openRoomModal(nextNum);
+  await saveAuditData();
+}
+
 async function saveCurrentRoom() {
   collectRoomForm();
   closeModal();
@@ -415,11 +458,11 @@ async function saveCurrentRoom() {
 
 function copyRoomPrompt() {
   collectRoomForm();
-  const targets = prompt(`Скопировать состав линий и оборудования из № ${curRoomNum} в номера (укажите через запятую, например: 202, 203, 204):`);
+  const targets = prompt(`Скопировать состав линий и оборудования из № ${curRoomNum} в номера (через запятую, напр.: 2, 3, 4):`);
   if (!targets) return;
   const src = auditState.rooms[curRoomNum];
   targets.split(',').map(s => s.trim()).filter(Boolean).forEach(tNum => {
-    if (!auditState.rooms[tNum]) auditState.rooms[tNum] = defaultRoomObj(tNum);
+    if (!auditState.rooms[tNum]) auditState.rooms[tNum] = defaultRoomObj(tNum, detectFloorByNum(src));
     const dst = auditState.rooms[tNum];
     dst.equip = JSON.parse(JSON.stringify(src.equip));
     dst.customEquip = JSON.parse(JSON.stringify(src.customEquip || []));
@@ -430,19 +473,6 @@ function copyRoomPrompt() {
   alert('Шаблон успешно скопирован!');
 }
 
-function openBulkRoomsModal() {
-  openModal(`<h3 style="margin-bottom:8px;">⚙️ Управление списком номеров</h3>
-    <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Сейчас в базе номеров: <strong>${Object.keys(auditState.rooms).length}</strong>. Вы можете добавить диапазон номеров (например, 601–620):</p>
-    <div class="row">
-      <input id="blk-from" type="number" placeholder="С номера (напр. 601)">
-      <input id="blk-to" type="number" placeholder="По номер (напр. 620)">
-    </div>
-    <div class="row">
-      <button type="button" onclick="addBulkRange()" class="btn-blue" style="flex:1.3;">Добавить диапазон</button>
-      <button type="button" onclick="closeModal()" class="btn-gray" style="flex:1;">Закрыть</button>
-    </div>`);
-}
-
 async function addBulkRange() {
   const a = Number(document.getElementById('blk-from')?.value), b = Number(document.getElementById('blk-to')?.value);
   if (!a || !b || b < a || b - a > 200) return alert('Укажите корректный диапазон');
@@ -450,72 +480,158 @@ async function addBulkRange() {
   closeModal(); renderRooms(); await saveAuditData();
 }
 
-function calcSummaryItems() {
-  const totals = {};
-  const add = (key, name, qty, unit = 'шт') => {
+function calcPurchaseAndWorkData() {
+  const purchaseMap = {};
+  const addPurch = (key, name, qty, unit = 'шт') => {
     if (!qty) return;
-    if (!totals[key]) totals[key] = { key, name, qty: 0, unit };
-    totals[key].qty += qty;
+    if (!purchaseMap[key]) purchaseMap[key] = { key, name, qty: 0, unit };
+    purchaseMap[key].qty += qty;
   };
+
+  const workMap = {};
+  const addWork = (key, name, qty, unit = 'шт') => {
+    if (!qty) return;
+    if (!workMap[key]) workMap[key] = { key, name, qty: 0, unit };
+    workMap[key].qty += qty;
+  };
+
+  let inspectedRoomsCount = 0;
   Object.values(auditState.rooms).forEach(r => {
-    BASE_EQUIP.forEach(eq => add(eq.key, eq.name, Number(r.equip?.[eq.key]?.need || 0), eq.unit));
-    (r.customEquip || []).forEach(c => add('cust_' + c.name, c.name, Number(c.need || 0), c.unit || 'шт'));
+    if (r.status !== 'none') inspectedRoomsCount++;
+    BASE_EQUIP.forEach(eq => {
+      const needQty = Number(r.equip?.[eq.key]?.need || 0);
+      addPurch(eq.key, eq.name, needQty, eq.unit);
+      if (needQty > 0) addWork('w_' + eq.key, `Монтаж / установка: ${eq.name}`, needQty, eq.unit);
+    });
+    (r.customEquip || []).forEach(c => {
+      const needQty = Number(c.need || 0);
+      addPurch('cust_' + c.name, c.name, needQty, c.unit || 'шт');
+      if (needQty > 0) addWork('wcust_' + c.name, `Монтаж / установка: ${c.name}`, needQty, c.unit || 'шт');
+    });
     (r.lines || []).forEach(ln => {
-      if (ln.breaker && ln.breaker !== 'none') add('brk_' + ln.breaker, `Автомат / защита: ${ln.breaker}`, 1, 'шт');
-      if (ln.st === 'bad' || ln.st === 'miss') add('fix_line', 'Восстановление / прокладка проблемной линии', 1, 'линия');
+      if (ln.breaker && ln.breaker !== 'none') {
+        addPurch('brk_' + ln.breaker, `Автомат / защита: ${ln.breaker}`, 1, 'шт');
+        addWork('wbrk_' + ln.breaker, `Сборка и расключение в щите (${ln.breaker})`, 1, 'шт');
+      }
+      if (ln.st === 'bad' || ln.st === 'miss') {
+        addWork('w_fix_line', 'Восстановление / перетяжка дефектной кабельной линии', 1, 'линия');
+      }
     });
   });
-  return Object.values(totals);
+
+  if (inspectedRoomsCount > 0) {
+    addWork('w_audit_room', 'Прозвонка, дефектовка и маркировка кабельных линий номера', inspectedRoomsCount, 'номер');
+  }
+  (auditState.extraWorks || []).forEach(ew => addWork(ew.key, ew.name, Number(ew.qty || 0), ew.unit || 'шт'));
+
+  return { purchaseList: Object.values(purchaseMap), workList: Object.values(workMap) };
+}
+
+function addExtraWorkRow() {
+  const name = (document.getElementById('ew-name')?.value || '').trim();
+  const qty = Number(document.getElementById('ew-qty')?.value || 0);
+  const unit = (document.getElementById('ew-unit')?.value || 'шт').trim() || 'шт';
+  if (!name || qty <= 0) return alert('Укажите название работы и количество');
+  if (!Array.isArray(auditState.extraWorks)) auditState.extraWorks = [];
+  auditState.extraWorks.push({ key: 'ew_' + Date.now(), name, qty, unit });
+  renderSummary();
+  saveAuditData();
+}
+
+function delExtraWorkRow(idx) {
+  if (!Array.isArray(auditState.extraWorks)) return;
+  auditState.extraWorks.splice(idx, 1);
+  renderSummary();
+  saveAuditData();
 }
 
 function renderSummary() {
-  const items = calcSummaryItems();
+  const { purchaseList, workList } = calcPurchaseAndWorkData();
   const box = document.getElementById('summary-table');
-  if (!items.length) { box.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;">Пока не отмечено позиций для закупки и доделок</div>'; return; }
-  let grand = 0;
-  const rows = items.map(it => {
+
+  let grandWork = 0;
+  const workRowsHtml = workList.map(it => {
     const pr = Number(auditState.prices[it.key] || 0);
     const sum = pr * it.qty;
-    grand += sum;
+    grandWork += sum;
     return `<div class="list-row" style="gap:6px;">
-      <div style="flex:1;min-width:0;font-size:12.5px;"><strong>${it.name}</strong><br><small style="color:#64748b;">Нужно: ${it.qty} ${it.unit}</small></div>
-      <input type="number" value="${pr || ''}" placeholder="Цена, ₽" oninput="auditState.prices['${it.key}']=Number(this.value)||0;renderSummary();" onblur="saveAuditData()" style="width:82px;margin:0;padding:6px;text-align:right;">
-      <strong style="width:85px;text-align:right;font-size:13px;color:#059669;">${sum.toLocaleString('ru-RU')} ₽</strong>
+      <div style="flex:1;min-width:0;font-size:12.5px;"><strong>${it.name}</strong><br><small style="color:#64748b;">Объём: ${it.qty} ${it.unit}</small></div>
+      <input type="number" value="${pr || ''}" placeholder="Расценка" oninput="auditState.prices['${it.key}']=Number(this.value)||0;renderSummary();" onblur="saveAuditData()" style="width:84px;margin:0;padding:6px;text-align:right;">
+      <strong style="width:86px;text-align:right;font-size:13px;color:#059669;">${sum.toLocaleString('ru-RU')} ₽</strong>
     </div>`;
-  }).join('');
-  box.innerHTML = rows + `<div style="margin-top:10px;padding-top:10px;border-top:2px solid #cbd5e1;display:flex;justify-content:space-between;font-size:15px;"><strong>Итого смета доделок:</strong><strong style="color:#059669;">${grand.toLocaleString('ru-RU')} ₽</strong></div>`;
+  }).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Отметьте номера и линии для расчёта работ</div>';
+
+  const extraListHtml = (auditState.extraWorks || []).map((ew, idx) => `
+    <div style="font-size:11.5px;color:#475569;display:flex;justify-content:space-between;padding:3px 0;">
+      <span>+ Доп. работа: ${ew.name} (${ew.qty} ${ew.unit})</span>
+      <button type="button" onclick="delExtraWorkRow(${idx})" class="btn-red btn-sm" style="padding:2px 6px;">✕</button>
+    </div>`).join('');
+
+  const purchRowsHtml = purchaseList.map(it => `
+    <div class="list-row" style="padding:6px 0;font-size:12.5px;">
+      <span style="flex:1;min-width:0;">${it.name}</span>
+      <strong style="color:#0f172a;white-space:nowrap;">${it.qty} ${it.unit}</strong>
+    </div>`).join('') || '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Автоматика и комплектующие появятся после прозвонки линий</div>';
+
+  box.innerHTML = `
+    <div style="margin-bottom:14px;">
+      <strong style="font-size:13.5px;color:#0f172a;display:block;margin-bottom:6px;">🛠️ Мини-прайс и смета на работы (выставляется заказчику)</strong>
+      ${workRowsHtml}
+      ${extraListHtml}
+      <div class="row" style="gap:5px;margin-top:8px;">
+        <input id="ew-name" placeholder="Добавить свою работу (напр. Маркировка щита)" style="margin:0;flex:1;font-size:12px;padding:7px;">
+        <input id="ew-qty" type="number" min="1" placeholder="Кол-во" style="margin:0;width:64px;font-size:12px;padding:7px;">
+        <input id="ew-unit" value="шт" placeholder="Ед." style="margin:0;width:48px;font-size:12px;padding:7px;">
+        <button type="button" onclick="addExtraWorkRow()" class="btn-blue btn-sm">+</button>
+      </div>
+      <div style="margin-top:10px;padding-top:10px;border-top:2px solid #cbd5e1;display:flex;justify-content:space-between;font-size:15px;">
+        <strong>Итого стоимость работ:</strong>
+        <strong style="color:#059669;">${grandWork.toLocaleString('ru-RU')} ₽</strong>
+      </div>
+    </div>
+
+    <div style="border-top:1px dashed #cbd5e1;padding-top:12px;">
+      <strong style="font-size:13.5px;color:#0f172a;display:block;margin-bottom:6px;">⚡ Ведомость закупки для заказчика (только материалы и автоматы)</strong>
+      ${purchRowsHtml}
+    </div>`;
 }
 
 function exportAuditExcel() {
   if (typeof XLSX === 'undefined') return alert('Библиотека Excel не загружена');
   const wb = XLSX.utils.book_new();
-  const sumItems = calcSummaryItems();
-  const ws1Data = [['Наименование позиции', 'Кол-во', 'Ед. изм.', 'Цена за 1 ед., ₽', 'Сумма, ₽']];
-  let grand = 0;
-  sumItems.forEach(it => {
-    const pr = Number(auditState.prices[it.key] || 0), sum = pr * it.qty;
-    grand += sum;
-    ws1Data.push([it.name, it.qty, it.unit, pr, sum]);
-  });
-  ws1Data.push(['', '', '', 'ИТОГО СМЕТА:', grand]);
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws1Data), 'Сводка и смета');
+  const { purchaseList, workList } = calcPurchaseAndWorkData();
 
-  const ws2Data = [['Номер', 'Статус', 'Кто проверял', 'Кто принял от заказчика', 'Линии и прозвонка', 'Дефекты и комментарии по линиям', 'Докупить оборудование', 'Общее примечание']];
+  const ws1 = [['Наименование работ', 'Объём', 'Ед. изм.', 'Расценка за 1 ед., ₽', 'Сумма, ₽']];
+  let grandWork = 0;
+  workList.forEach(it => {
+    const pr = Number(auditState.prices[it.key] || 0), sum = pr * it.qty;
+    grandWork += sum;
+    ws1.push([it.name, it.qty, it.unit, pr, sum]);
+  });
+  ws1.push(['', '', '', 'ИТОГО ПО РАБОТАМ:', grandWork]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws1), 'Смета на работы');
+
+  const ws2 = [['Наименование комплектующих / оборудования', 'Количество', 'Ед. изм.']];
+  purchaseList.forEach(it => ws2.push([it.name, it.qty, it.unit]));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws2), 'Ведомость закупки заказчику');
+
+  const ws3 = [['Этаж', 'Номер', 'Статус', 'Кто проверял', 'Кто принял от заказчика', 'Линии и прозвонка', 'Дефекты и комментарии', 'Докупить в номер', 'Примечание']];
   const stMap = { none: 'Не осмотрен', ok: 'Прозвонен (норма)', warn: 'Требуются доделки' };
   const lnMap = { ok: 'ОК', bad: 'НЕИСПРАВНА', miss: 'ОТСУТСТВУЕТ' };
-  Object.values(auditState.rooms).sort((a, b) => String(a.num).localeCompare(String(b.num), 'ru', { numeric: true })).forEach(r => {
+  Object.values(auditState.rooms).sort(sortRoomNums).forEach(r => {
     const linesTxt = (r.lines || []).map(l => `${l.name} [${l.breaker}] — ${lnMap[l.st] || l.st}`).join('; ');
     const commTxt = (r.lines || []).filter(l => l.comm).map(l => `${l.name}: ${l.comm}`).join('; ');
     const eqList = [];
     BASE_EQUIP.forEach(eq => { const n = Number(r.equip?.[eq.key]?.need || 0); if (n > 0) eqList.push(`${eq.name}: ${n} шт`); });
     (r.customEquip || []).forEach(c => eqList.push(`${c.name}: ${c.need} шт`));
-    ws2Data.push([r.num, stMap[r.status] || r.status, r.inspector || '', r.clientRep || '', linesTxt, commTxt, eqList.join('; '), r.note || '']);
+    ws3.push([detectFloorByNum(r) + ' этаж', r.num, stMap[r.status] || r.status, r.inspector || '', r.clientRep || '', linesTxt, commTxt, eqList.join('; '), r.note || '']);
   });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws2Data), 'Дефектовка 107 номеров');
-  XLSX.writeFile(wb, `Ревизия_107_номеров_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws3), 'Дефектовка 107 номеров');
+  XLSX.writeFile(wb, `Ревизия_и_смета_107_номеров_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 loadAuditData();
 </script>
 </body>
 </html>
+

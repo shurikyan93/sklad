@@ -3904,7 +3904,7 @@ function renderOverheads() {
   const chartEl = document.getElementById('oh-chart');
   if (!listEl) return;
 
-    const topCard = chartEl?.closest('.card');
+  const topCard = chartEl?.closest('.card');
   if (topCard && !topCard.dataset.rearranged) {
     topCard.dataset.rearranged = '1';
     const addBtn = topCard.querySelector('button[onclick*="openAddOverheadModal"]');
@@ -3933,7 +3933,6 @@ function renderOverheads() {
       window._ohPerBtnRef = perBtn;
     }
   }
-}
 
   const q = String(document.getElementById('oh-search')?.value || '').trim().toLowerCase();
   const curMonth = new Date().toISOString().slice(0, 7);
@@ -3973,13 +3972,10 @@ function renderOverheads() {
   const totalSum = filtered.reduce((s, o) => s + Number(o.amount || 0), 0);
   const inlineTot = document.getElementById('oh-inline-total');
   if (inlineTot) {
-    const labelTxt = ohCatFilter === 'all' ? 'Итого за период:' : `Итого (${ohCatFilter}):`;
-      if (inlineTot) {
     const labelTxt = ohCatFilter === 'all' ? 'Итого:' : `${ohCatFilter}:`;
     inlineTot.innerHTML = `<div style="min-width:0;"><span style="color:#64748b;font-weight:600;">${labelTxt}</span> <span style="color:#0f172a;font-size:14px;white-space:nowrap;">${totalSum.toLocaleString('ru-RU')} ₽</span></div>`;
     if (window._ohPerBtnRef) inlineTot.appendChild(window._ohPerBtnRef);
   }
-
 
   if (!filtered.length) { listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;">Список расходов пуст</div>'; return; }
 
